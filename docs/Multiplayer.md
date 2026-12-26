@@ -1,0 +1,33 @@
+# Multiplayer
+
+Up to eight phones can play together. They connect to each other directly with Wi-Fi Direct, so you don't need a
+router, a server or the internet.
+
+## Starting a game
+
+1. Everyone turns on Wi-Fi and location. Android needs location on for phones to find each other. The game never
+   reads where you are.
+2. One player taps **Local Multiplayer**, then **Host a Game**.
+3. Everyone else taps **Join a Game** and picks the host's phone. The host may have to accept a prompt.
+4. The host chooses the mode, arena and number of bots, then taps **Start Match**.
+
+Phones on the same Wi-Fi network or hotspot find each other too, and show up as "same network" in the list.
+
+Everyone should have the same version of the game.
+
+## Modes
+
+- **Team deathmatch:** blue against red. The first team to 15 kills wins, or the team ahead after eight minutes.
+- **Capture the flag:** the first team to bring the enemy flag home three times wins.
+- **Co-op survival:** everyone against waves of Hollow that keep growing, with a shared number of lives.
+
+All three can also be played alone from **Bot Battle**.
+
+## Arenas
+
+High Orbit, Kuiper Belt, Luna Shipyard, Plasma Nebula (radar is jammed), Saturn Rings, Ion Storm, Titan Surface
+and Hollow Citadel.
+
+## If someone leaves
+
+A bot takes over their ship. If the host leaves, the match ends.

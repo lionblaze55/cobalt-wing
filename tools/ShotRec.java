@@ -1,0 +1,121 @@
+import android.opengl.GLES30;
+import java.io.*;
+import java.net.InetAddress;
+import java.util.*;
+import io.github.lionblaze55.cobaltwing.core.*;
+import io.github.lionblaze55.cobaltwing.game.*;
+import io.github.lionblaze55.cobaltwing.render.*;
+
+/** Plays the real App class on a desktop JVM: taps through screens and records GL frames for tools/replay.html. */
+public class ShotRec {
+    static class Fake implements Platform {
+        public String save; public float[] tiltV = {0, 0}; public boolean sensor = true;
+        public String loadSave() { return save; } public void writeSave(String t) { save = t; }
+        public void promptText(String a, String c, java.util.function.Consumer<String> d) {} public void vibrate(int ms) {}
+        public float[] tilt() { return sensor ? tiltV : null; } public void recenterTilt() {} public boolean consumeShake() { return false; } public void setMaxRefresh(boolean h) {}
+        public final Update up = new Update(); public Update update() { return up; } public void checkForUpdate() {} public void installUpdate() {}
+        public String version() { return "0.8.0"; } public void openUrl(String u) {}
+        public void p2pStartHost() {} public void p2pStartScan() {} public void p2pConnect(String a) {} public void p2pStop() {} public void requestP2pPermission() {}
+        public List<Peer> p2pPeers() { return Arrays.asList(new Peer("GALAXY S24", "aa:bb", true), new Peer("PIXEL 8", "cc:dd", false)); }
+        public InetAddress p2pOwnerAddress() { return null; } public String p2pStatus() { return "WI-FI DIRECT READY"; }
+    }
+    static App app; static Fake plat; static int W = 1560, H = 720; static File dir;
+    static void tap(float vx, float vy) {
+        float k = H / 360f;
+        app.touchEvent(0, 5, vx * k, vy * k); app.frame(1 / 60f); app.touchEvent(2, 5, vx * k, vy * k); app.frame(1 / 60f); app.frame(1 / 60f);
+    }
+    static void shot(String name) throws Exception {
+        PrintWriter w = new PrintWriter(new BufferedWriter(new FileWriter(new File(dir, name + ".frame"))));
+        GLES30.resourcesOnly = false; GLES30.out = w; app.frame(1 / 60f); GLES30.out = setup; GLES30.resourcesOnly = true; w.close();
+        System.out.println("shot " + name + " screen=" + app.debugScreen());
+    }
+    static PrintWriter setup;
+    static float vw() { return 360f * W / H; }
+
+    static void fly(int frames) { for (int i = 0; i < frames; i++) { World w = app.debugWorld(); if (w == null) break; autoFly(w); app.frame(1 / 60f); } }
+
+    public static void main(String[] a) throws Exception {
+        dir = new File(a[0]); dir.mkdirs();
+        setup = new PrintWriter(new BufferedWriter(new FileWriter(new File(dir, "setup.frame"))));
+        GLES30.out = setup; GLES30.resourcesOnly = true;
+        plat = new Fake();
+        app = new App(plat);
+        app.surfaceCreated(); app.surfaceChanged(W, H);
+        for (int i = 0; i < 30; i++) app.frame(1 / 60f);
+        float bx = vw() - 214 + 98, k = H / 360f;
+        shot("01_title");
+        if (a.length > 1 && a[1].equals("site")) { site(); setup.close(); System.exit(0); }
+        if (a.length > 1 && a[1].equals("update")) {
+            app.debugSettings(); shot("u1_settings");
+            plat.up.version = "0.9.0"; plat.up.notes = Update.cleanNotes("- **New arena.** Fly through the wreck of a colony ship, with\n  tight corridors and a reactor core.\n- **Steadier multiplayer.** Ships no longer jump when the signal drops.\n- Missiles are easier to see against the nebula.");
+            plat.up.state = Update.State.AVAILABLE; app.back(); app.frame(.016f); plat.up.state = Update.State.AVAILABLE; shot("u2_popup");
+            plat.up.state = Update.State.DOWNLOADING; plat.up.progress = .42f; shot("u3_download");
+            setup.close(); System.exit(0);
+        }
+        if (a.length > 1) { // Ship beauty shots only.
+            int[] shapes = {0, 3, 5, 2, 8, 9, 10};
+            for (int i = 0; i < shapes.length; i++) for (int v = 0; v < 2; v++) {
+                app.debugShape = shapes[i]; app.debugTeam = i >= 4 ? 1 : 0;
+                app.debugHangar(v == 0 ? 6.9f : 11.2f); app.frame(0);
+                shot("s" + i + "_" + v);
+            }
+            setup.close(); System.exit(0);
+        }
+        tap(bx, 22 + 20); shot("02_map");
+        app.touchEvent(0, 9, 500 * k, 200 * k); app.frame(.016f);
+        for (int i = 1; i <= 10; i++) { app.touchEvent(1, 9, (500 - i * 45) * k, (200 - i * 6) * k); app.frame(.016f); }
+        app.touchEvent(2, 9, 50 * k, 140 * k); app.frame(.016f); app.frame(.016f);
+        shot("03_map_dragged");
+        app.debugMission(6); app.frame(.016f); shot("04_briefing");
+        tap(vw() * .56f + 60, 70); for (int i = 0; i < 4; i++) app.frame(.016f); shot("05_hangar");
+        app.back(); app.frame(.016f); app.frame(.016f);
+        tap(vw() - 80, 360 - 40);
+        for (int i = 0; i < 80; i++) app.frame(1 / 60f);
+        shot("06_intro");
+        app.debugSkipIntro(); app.frame(1 / 60f);
+        fly(100); shot("07_hud_radio");
+        fly(60 * 14); shot("08_hud_fight");
+        for (int tries = 0; tries < 900; tries++) { fly(1); if (app.debugMe() != null && app.debugMe().lockT > .3f && app.debugMe().lockT < .9f && tries % 8 < 4) break; }
+        shot("09_hud_locking");
+        for (int tries = 0; tries < 600; tries++) { fly(1); if (app.debugMe() != null && app.debugMe().lockT >= 1) break; }
+        app.debugAward(); app.frame(1 / 60f);
+        shot("10_hud_locked_award");
+        plat.sensor = false; fly(30); shot("11_hud_touch_stick");
+        setup.close();
+        System.out.println("done");
+        System.exit(0);
+    }
+
+    /** Starts mission m with one of the four ships and skips the opening. */
+    static void start(int m, int ship, int view, float fov) {
+        app.debugShip(ship); app.debugMission(m); app.view = view; app.fov = fov; app.frame(.016f);
+        tap(vw() - 80, 360 - 40);
+        app.debugSkipIntro(); app.frame(1 / 60f);
+    }
+    static void leave() { app.debugSettings(); app.frame(.016f); }
+
+    /** The pictures on the website: several moments from a few missions, to pick from. */
+    static void site() throws Exception {
+        int[][] runs = {{6, 1, 2}, {3, 0, 2}, {8, 2, 2}, {7, 3, 2}, {13, 1, 2}, {15, 2, 2}, {4, 1, 0}, {5, 0, 1}, {12, 1, 0}, {14, 3, 1}};
+        for (int[] r : runs) {
+            start(r[0], r[1], r[2], 55);
+            for (int k = 0; k < 5; k++) {
+                fly(60 * (k == 0 ? 3 : 4));
+                if (app.debugWorld() == null || !app.debugScreen().equals("PLAY")) break;
+                app.debugNoHud = r[2] == 2; shot("m" + r[0] + "_" + k); app.debugNoHud = false;
+            }
+            leave();
+        }
+    }
+
+    /** Steers the player's ship at the nearest enemy the same way a bot would. */
+    static void autoFly(World w) {
+        World.Ship me = app.debugMe();
+        if (me == null || !me.alive) return;
+        World.Ship best = null; float d = 1e9f;
+        for (World.Ship s : w.ships) if (s.alive && s.team != me.team) { float q = s.pos.dist(me.pos); if (q < d) { d = q; best = s; } }
+        if (best == null) return;
+        float[] st = Bot.steer(me, best.pos);
+        plat.tiltV = new float[]{st[0] * .4f, st[1] * .4f};
+    }
+}

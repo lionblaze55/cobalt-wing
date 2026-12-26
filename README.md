@@ -1,0 +1,54 @@
+# Cobalt Wing
+
+A space dogfighting game for Android. Tilt the phone to fly, hold an enemy in the ring until your missiles
+lock, and break away before theirs do. Play the campaign, or fight friends nearby with no internet.
+
+**[Website](https://lionblaze55.github.io/cobalt-wing/)** ·
+**[Download](https://lionblaze55.github.io/cobalt-wing/download.html)** ·
+**[Wiki](https://lionblaze55.github.io/cobalt-wing/wiki/)**
+
+![A dogfight over Saturn's rings](site/assets/shots/saturn.webp)
+
+## Features
+
+- **Tilt or touch:** fly with the phone's motion sensor or an on-screen stick.
+- **Two ways to fly:** interceptors bank and keep the horizon level; fighters roll and pull in any direction.
+- **Four ships** with three guns, three kinds of missile and eight modules to fit.
+- **Campaign:** 14 missions, two tutorials and free flight, all open from the start.
+- **Local multiplayer** for up to eight: phones connect to each other directly, with no router, server or
+  internet. Team deathmatch, capture the flag and co-op survival.
+- **Bots** in every multiplayer mode, so you can play all of it alone.
+- **Eight arenas**, from Earth orbit to the surface of Titan.
+- **First person, cockpit or chase view**, with a field of view slider.
+- **Updates itself** from GitHub releases, if you want it to.
+- Free and open source, no ads, no accounts, no tracking.
+
+## Install
+
+Download the APK from the [download page](https://lionblaze55.github.io/cobalt-wing/download.html) or the
+[releases](https://github.com/lionblaze55/cobalt-wing/releases/latest) on your phone and open it. It needs
+Android 8.0 or newer.
+
+## Building
+
+```
+./gradlew assembleDebug        # the APK
+sh tools/verify.sh             # the game and network tests
+./gradlew testDebugUnitTest    # the updater tests
+```
+
+It's plain Java and OpenGL ES with no libraries. See [Building and testing](docs/Building-and-testing.md) and
+[Architecture](docs/Architecture.md). The whole wiki is in [docs/](docs/Home.md).
+
+## Support
+
+If you enjoy Cobalt Wing, you can support its development on [Ko-fi](https://ko-fi.com/lionblaze55).
+
+## Credits
+
+Cobalt Wing is a tribute to StarPagga by Funsuma Games, a phone game from around 2010 that is no longer
+available. It isn't affiliated with Funsuma Games and uses none of StarPagga's code, art or sound.
+
+## License
+
+GPL-3.0. See [LICENSE](LICENSE).

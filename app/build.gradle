@@ -1,0 +1,50 @@
+plugins {
+    id "com.android.application"
+}
+
+// Release signing. The keystore comes through environment variables (locally for tools/drop-release.sh, on GitHub
+// from repository secrets). Without them, release builds use the debug key so they still install. See docs/Releasing.md.
+def keystore = System.getenv("COBALTWING_KEYSTORE")
+
+android {
+    namespace "io.github.lionblaze55.cobaltwing"
+    compileSdk 35
+
+    defaultConfig {
+        applicationId "io.github.lionblaze55.cobaltwing"
+        minSdk 26
+        // From 33 on, Wi-Fi Direct needs a different permission and has to be tested again on real phones first.
+        targetSdk 32
+        versionCode 8
+        versionName "0.8.0"
+    }
+
+    signingConfigs {
+        if (keystore) release {
+            storeFile file(keystore)
+            storePassword System.getenv("COBALTWING_KEYSTORE_PASSWORD")
+            keyAlias System.getenv("COBALTWING_KEY_ALIAS")
+            keyPassword System.getenv("COBALTWING_KEY_PASSWORD")
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig keystore ? signingConfigs.release : signingConfigs.debug
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+
+    lint { disable "ExpiredTargetSdkVersion" } // Google Play's rule; the game is not on Google Play.
+}
+
+// The game itself has no dependencies on purpose: nothing but the Android framework. These are for the unit tests.
+dependencies {
+    testImplementation "junit:junit:4.13.2"
+    testImplementation "org.json:json:20240303"
+}

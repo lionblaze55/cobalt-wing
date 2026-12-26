@@ -1,0 +1,230 @@
+package io.github.lionblaze55.cobaltwing.render;
+
+import static android.opengl.GLES30.*;
+
+import java.util.HashMap;
+
+/**
+ * 2D drawing in virtual units: height is always 360, width follows the screen aspect. All text is a stroke
+ * font drawn from line segments, so the game ships with no font or texture files and stays sharp on any screen.
+ */
+public final class Ui {
+    private final int prog, uScale;
+    private final Gfx.Batch b;
+    public float w = 640, h = 360;
+    private int pxW = 1, pxH = 1;
+
+    // Palette: phosphor on deep blue, used for all interface drawing.
+    public static final int INK = 0xE6F2FF, DIM = 0x7F95B5, AMBER = 0xFFB340, COBALT = 0x4A8CFF, RED = 0xFF4B3E, GREEN = 0x5CF2A0, PANEL = 0x0A1830;
+
+    // Polylines on a 4x6 grid. Each pair of digits is x then y; a space lifts the pen.
+    private static final HashMap<Character, String> G = new HashMap<>();
+    static {
+        String[][] d = {
+            {"A", "0602204246 0343"}, {"B", "0006 003041423303 334445360606"}, {"C", "4130100105163645"}, {"D", "00304145360600"}, {"E", "40000646 0333"}, {"F", "400006 0333"},
+            {"G", "41301001051636454323"}, {"H", "0006 4046 0343"}, {"I", "1030 2026 1636"}, {"J", "4045361605"}, {"K", "0006 4003 0346"}, {"L", "000646"},
+            {"M", "0600234046"}, {"N", "06004640"}, {"O", "103041453616050110"}, {"P", "06003041423303"}, {"Q", "103041453616050110 2546"}, {"R", "06003041423303 2346"},
+            {"S", "413010010213334445361605"}, {"T", "0040 2026"}, {"U", "000516364540"}, {"V", "002640"}, {"W", "0016233640"}, {"X", "0046 4006"},
+            {"Y", "0023 4023 2326"}, {"Z", "00400646"}, {"0", "103041453616050110 3115"}, {"1", "1120 2026 1636"}, {"2", "01103041420646"}, {"3", "01103041423323 334445361605"},
+            {"4", "300343 3036"}, {"5", "400003334445361605"}, {"6", "4130100105163645443303"}, {"7", "004016"}, {"8", "103041423313020110 1304051636454433"}, {"9", "4130100102133342 4145361605"},
+            {".", "2526"}, {",", "252615"}, {":", "2122 2425"}, {"-", "0343"}, {"+", "0343 2124"}, {"/", "0640"},
+            {"!", "2023 2526"}, {"?", "01103041422324 2526"}, {"'", "2022"}, {"%", "0640 0011 3546"}, {"(", "30212536"}, {")", "10212516"},
+            {">", "102316"}, {"<", "302336"}, {"_", "0646"}, {"*", "1135 3115 0343"}, {"=", "0242 0444"},
+        };
+        for (String[] e : d) G.put(e[0].charAt(0), e[1]);
+    }
+    private static final HashMap<Character, float[][]> PARSED = new HashMap<>();
+    private static float[][] glyph(char c) {
+        float[][] p = PARSED.get(c);
+        if (p != null) return p;
+        String s = G.get(c);
+        if (s == null) { p = new float[0][]; PARSED.put(c, p); return p; }
+        java.util.ArrayList<float[]> lines = new java.util.ArrayList<>();
+        for (String part : s.split(" ")) {
+            for (int i = 0; i + 3 < part.length(); i += 2) {
+                lines.add(new float[]{part.charAt(i) - '0', part.charAt(i + 1) - '0', part.charAt(i + 2) - '0', part.charAt(i + 3) - '0'});
+            }
+        }
+        p = lines.toArray(new float[0][]);
+        PARSED.put(c, p);
+        return p;
+    }
+
+    public Ui() {
+        prog = Gfx.program(Gfx.UI_VS, Gfx.UI_FS);
+        uScale = glGetUniformLocation(prog, "uScale");
+        b = new Gfx.Batch(60000, new int[]{2, 4});
+    }
+
+    public void size(int pw, int ph) { pxW = pw; pxH = ph; h = 360; w = 360f * pw / Math.max(1, ph); }
+
+    public void begin() {
+        glDisable(GL_DEPTH_TEST); glDisable(GL_CULL_FACE); glDepthMask(false);
+        glEnable(GL_BLEND); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+        glUseProgram(prog);
+        glUniform2f(uScale, 2f / w, 2f / h);
+    }
+    public void end() { b.flush(); glDisable(GL_BLEND); glDepthMask(true); }
+
+    private void v(float x, float y, float r, float g, float bl, float a) {
+        float[] d = b.data; int n = b.n;
+        d[n] = x; d[n + 1] = y; d[n + 2] = r; d[n + 3] = g; d[n + 4] = bl; d[n + 5] = a;
+        b.n = n + 6;
+    }
+
+    public void quad(float x0, float y0, float x1, float y1, float x2, float y2, float x3, float y3, int rgb, float a) {
+        if (!b.room(6)) b.flush();
+        float r = (rgb >> 16 & 255) / 255f, g = (rgb >> 8 & 255) / 255f, bl = (rgb & 255) / 255f;
+        v(x0, y0, r, g, bl, a); v(x1, y1, r, g, bl, a); v(x2, y2, r, g, bl, a);
+        v(x0, y0, r, g, bl, a); v(x2, y2, r, g, bl, a); v(x3, y3, r, g, bl, a);
+    }
+
+    public void rect(float x, float y, float rw, float rh, int rgb, float a) { quad(x, y, x + rw, y, x + rw, y + rh, x, y + rh, rgb, a); }
+
+    public void gradV(float x, float y, float rw, float rh, int rgb, float a0, float a1) {
+        if (!b.room(6)) b.flush();
+        float r = (rgb >> 16 & 255) / 255f, g = (rgb >> 8 & 255) / 255f, bl = (rgb & 255) / 255f;
+        v(x, y, r, g, bl, a0); v(x + rw, y, r, g, bl, a0); v(x + rw, y + rh, r, g, bl, a1);
+        v(x, y, r, g, bl, a0); v(x + rw, y + rh, r, g, bl, a1); v(x, y + rh, r, g, bl, a1);
+    }
+
+    public void gradH(float x, float y, float rw, float rh, int rgb, float a0, float a1) {
+        if (!b.room(6)) b.flush();
+        float r = (rgb >> 16 & 255) / 255f, g = (rgb >> 8 & 255) / 255f, bl = (rgb & 255) / 255f;
+        v(x, y, r, g, bl, a0); v(x + rw, y, r, g, bl, a1); v(x + rw, y + rh, r, g, bl, a1);
+        v(x, y, r, g, bl, a0); v(x + rw, y + rh, r, g, bl, a1); v(x, y + rh, r, g, bl, a0);
+    }
+
+    public void line(float x0, float y0, float x1, float y1, float th, int rgb, float a) {
+        float dx = x1 - x0, dy = y1 - y0, l = (float) Math.sqrt(dx * dx + dy * dy);
+        if (l < 1e-4f) return;
+        float nx = -dy / l * th * .5f, ny = dx / l * th * .5f;
+        float ex = dx / l * th * .5f, ey = dy / l * th * .5f; // Square caps so strokes join cleanly.
+        quad(x0 + nx - ex, y0 + ny - ey, x1 + nx + ex, y1 + ny + ey, x1 - nx + ex, y1 - ny + ey, x0 - nx - ex, y0 - ny - ey, rgb, a);
+    }
+
+    public void box(float x, float y, float rw, float rh, float th, int rgb, float a) {
+        rect(x, y, rw, th, rgb, a); rect(x, y + rh - th, rw, th, rgb, a);
+        rect(x, y + th, th, rh - 2 * th, rgb, a); rect(x + rw - th, y + th, th, rh - 2 * th, rgb, a);
+    }
+
+    public void circle(float cx, float cy, float r, float th, int rgb, float a) { arc(cx, cy, r, 0, 6.2832f, th, rgb, a); }
+
+    public void arc(float cx, float cy, float r, float a0, float a1, float th, int rgb, float alpha) {
+        int seg = Math.max(6, (int) (Math.abs(a1 - a0) * r / 3f));
+        seg = Math.min(seg, 64);
+        float px = cx + (float) Math.cos(a0) * r, py = cy + (float) Math.sin(a0) * r;
+        for (int i = 1; i <= seg; i++) {
+            float t = a0 + (a1 - a0) * i / seg;
+            float x = cx + (float) Math.cos(t) * r, y = cy + (float) Math.sin(t) * r;
+            float nx0 = px - cx, ny0 = py - cy, nx1 = x - cx, ny1 = y - cy, k = th * .5f / r;
+            quad(px + nx0 * k, py + ny0 * k, x + nx1 * k, y + ny1 * k, x - nx1 * k, y - ny1 * k, px - nx0 * k, py - ny0 * k, rgb, alpha);
+            px = x; py = y;
+        }
+    }
+
+    public void disc(float cx, float cy, float r, int rgb, float a) {
+        int seg = 28;
+        for (int i = 0; i < seg; i++) {
+            double t0 = i * 2 * Math.PI / seg, t1 = (i + 1) * 2 * Math.PI / seg;
+            float x0 = cx + (float) Math.cos(t0) * r, y0 = cy + (float) Math.sin(t0) * r, x1 = cx + (float) Math.cos(t1) * r, y1 = cy + (float) Math.sin(t1) * r;
+            quad(cx, cy, x0, y0, x1, y1, x1, y1, rgb, a);
+        }
+    }
+
+    /** Text width at glyph height h. */
+    public static float textW(String s, float h) { return s.length() * h * .92f - h * .25f; }
+
+    /** align: 0 left, 1 center, 2 right. y is the top of the capitals. */
+    public void text(String s, float x, float y, float size, int rgb, float a, int align) { textT(s, x, y, size, rgb, a, align, 1); }
+
+    /** Text with a stroke-weight multiplier. */
+    public void textT(String s, float x, float y, float size, int rgb, float a, int align, float weight) {
+        float unit = size / 6f, adv = size * .92f, th = Math.max(.8f, size * .13f) * weight;
+        float cx = align == 0 ? x : align == 1 ? x - textW(s, size) / 2 : x - textW(s, size);
+        for (int i = 0; i < s.length(); i++) {
+            char c = Character.toUpperCase(s.charAt(i));
+            float[][] g = glyph(c);
+            for (float[] l : g) line(cx + l[0] * unit, y + l[1] * unit, cx + l[2] * unit, y + l[3] * unit, th, rgb, a);
+            cx += adv;
+        }
+    }
+
+    /** Text with a soft halo behind it, for titles and lit buttons. */
+    public void glowText(String s, float x, float y, float size, int rgb, int halo, float a, int align) {
+        float th = Math.max(.8f, size * .13f); // The halo is a fixed few units wide, so big titles stay crisp.
+        textT(s, x, y, size, halo, a * .14f, align, (th + 5) / th);
+        textT(s, x, y, size, halo, a * .24f, align, (th + 2.2f) / th);
+        text(s, x, y, size, rgb, a, align);
+    }
+
+    public static int mix(int a, int b, float t) {
+        int r = (int) ((a >> 16 & 255) + ((b >> 16 & 255) - (a >> 16 & 255)) * t), g = (int) ((a >> 8 & 255) + ((b >> 8 & 255) - (a >> 8 & 255)) * t), bl = (int) ((a & 255) + ((b & 255) - (a & 255)) * t);
+        return r << 16 | g << 8 | bl;
+    }
+
+    /** Rounded rectangle filled with a top-to-bottom gradient. r = h / 2 makes a pill. */
+    public void rrect(float x, float y, float w, float h, float r, int top, int bottom, float a) {
+        r = Math.max(0, Math.min(r, Math.min(w, h) / 2));
+        int n = r < .5f ? 0 : 5, mid = 4, count = 2 * n + mid + 1;
+        float[] ys = new float[count], ins = new float[count];
+        int k = 0;
+        for (int i = 0; i < n; i++) { float yy = r * (1 - (float) Math.cos(i * Math.PI / 2 / n)); ys[k] = yy; ins[k++] = r - (float) Math.sqrt(Math.max(0, r * r - (r - yy) * (r - yy))); }
+        for (int i = 0; i <= mid; i++) { ys[k] = r + (h - 2 * r) * i / mid; ins[k++] = 0; }
+        for (int i = n - 1; i >= 0; i--) { float yy = r * (1 - (float) Math.cos(i * Math.PI / 2 / n)); ys[k] = h - yy; ins[k++] = r - (float) Math.sqrt(Math.max(0, r * r - (r - yy) * (r - yy))); }
+        for (int i = 0; i + 1 < k; i++) {
+            int c = mix(top, bottom, (ys[i] + ys[i + 1]) / 2 / h);
+            quad(x + ins[i], y + ys[i], x + w - ins[i], y + ys[i], x + w - ins[i + 1], y + ys[i + 1], x + ins[i + 1], y + ys[i + 1], c, a);
+        }
+    }
+
+    /** Outline of a rounded rectangle. */
+    public void rrectLine(float x, float y, float w, float h, float r, float th, int rgb, float a) {
+        r = Math.max(0, Math.min(r, Math.min(w, h) / 2));
+        line(x + r, y, x + w - r, y, th, rgb, a); line(x + r, y + h, x + w - r, y + h, th, rgb, a);
+        line(x, y + r, x, y + h - r, th, rgb, a); line(x + w, y + r, x + w, y + h - r, th, rgb, a);
+        if (r < .5f) return;
+        arc(x + r, y + r, r, 3.1416f, 4.7124f, th, rgb, a); arc(x + w - r, y + r, r, 4.7124f, 6.2832f, th, rgb, a);
+        arc(x + w - r, y + h - r, r, 0, 1.5708f, th, rgb, a); arc(x + r, y + h - r, r, 1.5708f, 3.1416f, th, rgb, a);
+    }
+
+    /** A lit edge: a crisp outline over two soft, wider ones. */
+    public void rrectGlow(float x, float y, float w, float h, float r, int rgb, float a) {
+        rrectLine(x, y, w, h, r, 6, rgb, a * .10f);
+        rrectLine(x, y, w, h, r, 3.2f, rgb, a * .20f);
+        rrectLine(x, y, w, h, r, 1.2f, rgb, a);
+    }
+
+    /** Dark glass panel used behind groups of text. */
+    public void panel(float x, float y, float w, float h, float a) {
+        rrect(x, y, w, h, 8, 0x143056, 0x081428, a);
+        rrectLine(x, y, w, h, 8, 1, COBALT, .55f);
+    }
+
+    /** Wrap to a pixel width; returns the height used. */
+    public float wrapped(String s, float x, float y, float width, float size, int rgb, float a) {
+        float cy = y;
+        for (String line : lines(s, width, size)) { text(line, x, cy, size, rgb, a, 0); cy += size * 1.55f; }
+        return cy - y;
+    }
+
+    /** The lines that wrapped() would draw. */
+    public static java.util.List<String> lines(String s, float width, float size) {
+        int perLine = Math.max(4, (int) (width / (size * .92f)));
+        java.util.ArrayList<String> out = new java.util.ArrayList<>();
+        StringBuilder line = new StringBuilder();
+        for (String word : s.split(" ")) {
+            if (line.length() + word.length() + 1 > perLine && line.length() > 0) {
+                out.add(line.toString());
+                line.setLength(0);
+            }
+            if (line.length() > 0) line.append(' ');
+            line.append(word);
+        }
+        if (line.length() > 0) out.add(line.toString());
+        return out;
+    }
+
+    public int pxW() { return pxW; }
+    public int pxH() { return pxH; }
+}

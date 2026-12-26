@@ -1,0 +1,538 @@
+package io.github.lionblaze55.cobaltwing.core;
+
+import java.io.IOException;
+import java.net.DatagramPacket;
+import java.net.DatagramSocket;
+import java.net.InetAddress;
+import java.net.InetSocketAddress;
+import java.net.InterfaceAddress;
+import java.net.NetworkInterface;
+import java.net.SocketAddress;
+import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.Enumeration;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Random;
+import java.util.concurrent.ConcurrentLinkedQueue;
+
+import io.github.lionblaze55.cobaltwing.core.Data.Loadout;
+import io.github.lionblaze55.cobaltwing.core.World.Body;
+import io.github.lionblaze55.cobaltwing.core.World.Event;
+import io.github.lionblaze55.cobaltwing.core.World.Missile;
+import io.github.lionblaze55.cobaltwing.core.World.Ship;
+import io.github.lionblaze55.cobaltwing.core.World.Slot;
+
+/**
+ * Peer-to-peer multiplayer over UDP on a local link (Wi-Fi Direct, phone hotspot or shared Wi-Fi).
+ * No server and no internet: the phone that hosts runs the simulation and the others connect to it.
+ *
+ * The host is authoritative. Clients send stick input at 30 Hz and get world snapshots at 20 Hz. A client
+ * predicts its own ship and smooths everyone else. Events (shots, explosions) are repeated in several
+ * snapshots and de-duplicated by sequence number, so a dropped packet costs nothing.
+ */
+public final class Net {
+    private Net() {}
+
+    public static final int GAME_PORT = 47011, BEACON_PORT = 47012, MAX_HUMANS = 8, MAX_SHIPS = 16;
+    private static final short MAGIC = (short) 0xC0B1;
+    private static final byte VERSION = 2;
+    private static final byte T_HELLO = 1, T_LOBBY = 2, T_INPUT = 3, T_SNAP = 4, T_BEACON = 5, T_BYE = 6;
+    private static final int MTU = 1300;
+    private static final float TIMEOUT = 6f;
+
+    /** Test hook: fraction of incoming packets to drop. */
+    public static volatile float testDropRate = 0;
+
+    private static final class Packet { final SocketAddress from; final ByteBuffer data; Packet(SocketAddress f, ByteBuffer d) { from = f; data = d; } }
+
+    /** A UDP socket with a background reader. Packets are handled on the game thread. */
+    private static final class Link {
+        final DatagramSocket sock;
+        final ConcurrentLinkedQueue<Packet> in = new ConcurrentLinkedQueue<>();
+        final Random dropRng = new Random();
+        volatile boolean open = true;
+        Link(int port) throws IOException {
+            sock = port > 0 ? new DatagramSocket(null) : new DatagramSocket();
+            if (port > 0) { sock.setReuseAddress(true); sock.bind(new InetSocketAddress(port)); }
+            sock.setBroadcast(true);
+            Thread t = new Thread(new Runnable() { @Override public void run() { read(); } }, "cw-net");
+            t.setDaemon(true);
+            t.start();
+        }
+        private void read() {
+            byte[] buf = new byte[2048];
+            while (open) {
+                try {
+                    DatagramPacket p = new DatagramPacket(buf, buf.length);
+                    sock.receive(p);
+                    if (testDropRate > 0 && dropRng.nextFloat() < testDropRate) continue;
+                    if (in.size() > 512) in.poll();
+                    in.add(new Packet(p.getSocketAddress(), ByteBuffer.wrap(Arrays.copyOf(p.getData(), p.getLength()))));
+                } catch (IOException e) { if (!open) return; }
+            }
+        }
+        void send(ByteBuffer b, SocketAddress to) {
+            try { sock.send(new DatagramPacket(b.array(), b.position(), to)); } catch (IOException | RuntimeException e) { /* Link hiccup: UDP is best effort. */ }
+        }
+        void close() { open = false; sock.close(); }
+    }
+
+    private static ByteBuffer begin(byte type) {
+        ByteBuffer b = ByteBuffer.allocate(MTU + 300);
+        b.putShort(MAGIC); b.put(VERSION); b.put(type);
+        return b;
+    }
+    private static byte header(ByteBuffer b) {
+        if (b.remaining() < 4 || b.getShort() != MAGIC || b.get() != VERSION) return 0;
+        return b.get();
+    }
+    private static void putStr(ByteBuffer b, String s) {
+        byte[] d = s.getBytes(StandardCharsets.UTF_8);
+        int n = Math.min(d.length, 60);
+        b.put((byte) n); b.put(d, 0, n);
+    }
+    private static String getStr(ByteBuffer b) {
+        int n = b.get() & 255; byte[] d = new byte[n]; b.get(d);
+        return new String(d, StandardCharsets.UTF_8);
+    }
+    private static String cleanName(String s) {
+        String t = s == null ? "" : s.replaceAll("[^A-Za-z0-9 _\\-]", "").trim().toUpperCase(java.util.Locale.ROOT);
+        if (t.isEmpty()) t = "PILOT";
+        return t.length() > 12 ? t.substring(0, 12) : t;
+    }
+
+    // ---- Lobby settings shared by both ends -----------------------------------------------
+    public static final class Lobby {
+        public int mode = World.MODE_TDM, env = Data.E_ORBIT, bots = 4, phase, matchNo, scoreLimit = 15;
+        public long seed = 1;
+        public final ArrayList<String> names = new ArrayList<>();
+        public final ArrayList<Slot> roster = new ArrayList<>();
+    }
+
+    private static void writeLobby(ByteBuffer b, Lobby l) {
+        b.put((byte) l.mode).put((byte) l.env).put((byte) l.bots).put((byte) l.phase).put((byte) l.matchNo).put((byte) l.scoreLimit).putLong(l.seed);
+        b.put((byte) l.names.size());
+        for (String n : l.names) putStr(b, n);
+        b.put((byte) l.roster.size());
+        for (Slot s : l.roster) {
+            putStr(b, s.name); b.put((byte) s.team); b.put((byte) (s.bot ? 1 : 0)); putStr(b, s.loadout.encode());
+        }
+    }
+    private static void readLobby(ByteBuffer b, Lobby l) {
+        l.mode = b.get(); l.env = b.get(); l.bots = b.get(); l.phase = b.get(); l.matchNo = b.get() & 255; l.scoreLimit = b.get(); l.seed = b.getLong();
+        l.names.clear();
+        int n = b.get();
+        for (int i = 0; i < n; i++) l.names.add(getStr(b));
+        l.roster.clear();
+        int r = b.get();
+        for (int i = 0; i < r; i++) {
+            String name = getStr(b); int team = b.get(); boolean bot = b.get() != 0;
+            l.roster.add(new Slot(name, team, Loadout.decode(getStr(b)), bot));
+        }
+    }
+
+    public static World buildWorld(Lobby l, boolean authoritative) {
+        World.Config c = new World.Config();
+        c.mode = l.mode; c.env = l.env; c.seed = l.seed; c.scoreLimit = l.scoreLimit; c.roster = l.roster;
+        return new World(c, authoritative);
+    }
+
+    // ---- Host -----------------------------------------------------------------------------
+    public static final class Host {
+        private static final class Peer {
+            final SocketAddress addr; String name; Loadout loadout; float quiet; int ship = -1, lastSeq = -1;
+            Peer(SocketAddress a) { addr = a; }
+        }
+        private final Link link;
+        private final Link beacon;
+        private final Map<SocketAddress, Peer> peers = new HashMap<>();
+        public final Lobby lobby = new Lobby();
+        public final String hostName; public Loadout hostLoadout;
+        public World world;
+        private float lobbyT, beaconT, snapT;
+        /** Extra beacon targets; tests use loopback. */
+        public final List<SocketAddress> extraBeaconTargets = new ArrayList<>();
+
+        public Host(String name, Loadout l, int port) throws IOException {
+            hostName = cleanName(name); hostLoadout = l;
+            link = new Link(port);
+            beacon = new Link(0);
+            lobby.seed = new Random().nextLong() & 0xffffff;
+            rebuildNames();
+        }
+
+        public int humans() { return peers.size() + 1; }
+
+        private void rebuildNames() {
+            lobby.names.clear(); lobby.names.add(hostName);
+            for (Peer p : peers.values()) if (p.name != null) lobby.names.add(p.name);
+        }
+
+        public void start() {
+            lobby.matchNo = (lobby.matchNo + 1) & 255;
+            lobby.seed = lobby.seed * 31 + lobby.matchNo;
+            lobby.phase = 1;
+            lobby.roster.clear();
+            int t = 0;
+            boolean coop = lobby.mode == World.MODE_SURVIVAL;
+            lobby.roster.add(new Slot(hostName, 0, hostLoadout, false));
+            for (Peer p : peers.values()) {
+                t++;
+                p.ship = lobby.roster.size();
+                lobby.roster.add(new Slot(p.name, coop ? 0 : t % 2, p.loadout, false));
+            }
+            int[] counts = new int[2];
+            for (Slot s : lobby.roster) counts[s.team]++;
+            Random r = new Random(lobby.seed);
+            String[] names = {"ARGUS", "BANE", "CINDER", "DUSK", "EMBER", "FLINT", "GALE", "HAVOC"};
+            for (int i = 0; i < lobby.bots && lobby.roster.size() < MAX_SHIPS; i++) {
+                int team = coop ? 0 : counts[0] <= counts[1] ? 0 : 1;
+                counts[team]++;
+                Loadout l = new Loadout(r.nextInt(Data.PLAYABLE_SHIPS), r.nextInt(3), r.nextInt(2), Data.MOD_SHIELD, Data.MOD_BURNER, Data.MOD_THRUST);
+                l.fighter = r.nextBoolean();
+                lobby.roster.add(new Slot(names[i % names.length], team, l, true));
+            }
+            world = buildWorld(lobby, true);
+            sendLobby();
+        }
+
+        public void backToLobby() { lobby.phase = 0; world = null; for (Peer p : peers.values()) p.ship = -1; sendLobby(); }
+
+        private void sendLobby() {
+            ByteBuffer b = begin(T_LOBBY);
+            writeLobby(b, lobby);
+            for (Peer p : peers.values()) {
+                int start = b.position();
+                b.put((byte) p.ship); // The recipient's own ship id goes last.
+                link.send(b, p.addr);
+                b.position(start);
+            }
+        }
+
+        /** Call once per rendered frame. Advances network state; the caller steps the world. */
+        public void update(float dt) {
+            Packet p;
+            while ((p = link.in.poll()) != null) {
+                try { handle(p); } catch (RuntimeException e) { /* Malformed packet: ignore it. */ }
+            }
+            ArrayList<SocketAddress> gone = null;
+            for (Peer q : peers.values()) {
+                q.quiet += dt;
+                if (q.quiet > TIMEOUT) { if (gone == null) gone = new ArrayList<>(); gone.add(q.addr); }
+            }
+            if (gone != null) for (SocketAddress a : gone) drop(a);
+            lobbyT -= dt;
+            if (lobbyT <= 0) { lobbyT = lobby.phase == 0 ? .25f : .75f; sendLobby(); }
+            beaconT -= dt;
+            if (beaconT <= 0 && lobby.phase == 0) { beaconT = 1; sendBeacon(); }
+            if (world != null) {
+                snapT -= dt;
+                if (snapT <= 0) { snapT += .05f; if (snapT < 0) snapT = .05f; sendSnapshot(); }
+            }
+        }
+
+        private void drop(SocketAddress a) {
+            Peer q = peers.remove(a);
+            if (q == null) return;
+            if (world != null && q.ship >= 0) { Ship s = world.ships.get(q.ship); s.bot = true; s.human = false; s.name = s.name + " BOT"; }
+            rebuildNames();
+        }
+
+        private void handle(Packet p) {
+            byte type = header(p.data);
+            if (type == T_HELLO) {
+                String name = cleanName(getStr(p.data));
+                Loadout l = Loadout.decode(getStr(p.data));
+                if (l.ship >= Data.PLAYABLE_SHIPS) l.ship = 1;
+                Peer q = peers.get(p.from);
+                if (q == null) {
+                    if (lobby.phase != 0 || peers.size() + 1 >= MAX_HUMANS) return;
+                    q = new Peer(p.from); peers.put(p.from, q);
+                }
+                q.name = name; q.loadout = l; q.quiet = 0;
+                rebuildNames();
+            } else if (type == T_INPUT) {
+                Peer q = peers.get(p.from);
+                if (q == null) return;
+                q.quiet = 0;
+                int seq = p.data.getInt();
+                if (seq <= q.lastSeq) return;
+                q.lastSeq = seq;
+                float pitch = p.data.getFloat(), roll = p.data.getFloat(), th = p.data.getFloat(); int btn = p.data.get();
+                if (world != null && q.ship >= 0) {
+                    World.Input in = world.ships.get(q.ship).in;
+                    in.pitch = V3.clamp(pitch, -1, 1); in.roll = V3.clamp(roll, -1, 1); in.throttle = V3.clamp(th, 0, 1); in.buttons = btn;
+                }
+            } else if (type == T_BYE) {
+                drop(p.from);
+            }
+        }
+
+        private void sendBeacon() {
+            ByteBuffer b = begin(T_BEACON);
+            putStr(b, hostName); b.put((byte) lobby.mode); b.put((byte) humans());
+            try {
+                Enumeration<NetworkInterface> e = NetworkInterface.getNetworkInterfaces();
+                while (e != null && e.hasMoreElements()) {
+                    NetworkInterface n = e.nextElement();
+                    if (!n.isUp() || n.isLoopback()) continue;
+                    for (InterfaceAddress a : n.getInterfaceAddresses()) {
+                        if (a.getBroadcast() != null) beacon.send(b, new InetSocketAddress(a.getBroadcast(), BEACON_PORT));
+                    }
+                }
+            } catch (IOException | RuntimeException e) { /* No usable interface yet. */ }
+            for (SocketAddress t : extraBeaconTargets) beacon.send(b, t);
+        }
+
+        private void sendSnapshot() {
+            ByteBuffer b = begin(T_SNAP);
+            World w = world;
+            b.putInt(w.tick).put((byte) w.state).putShort((short) w.score[0]).putShort((short) w.score[1]).putShort((short) w.wave);
+            b.putFloat(w.timeLeft);
+            b.put((byte) w.flagCarrier[0]).put((byte) w.flagCarrier[1]);
+            for (int f = 0; f < 2; f++) { b.putFloat(w.flagPos[f].x).putFloat(w.flagPos[f].y).putFloat(w.flagPos[f].z); }
+            int nShips = 0;
+            for (Ship s : w.ships) if (s.active) nShips++;
+            b.put((byte) nShips);
+            for (Ship s : w.ships) if (s.active) writeShip(b, s);
+            int nm = Math.min(w.missiles.size(), 12);
+            b.put((byte) nm);
+            for (int i = 0; i < nm; i++) {
+                Missile m = w.missiles.get(i);
+                b.putShort((short) m.id).put((byte) m.kind).put((byte) m.team).putShort((short) m.target);
+                b.putFloat(m.pos.x).putFloat(m.pos.y).putFloat(m.pos.z);
+                b.putShort((short) m.vel.x).putShort((short) m.vel.y).putShort((short) m.vel.z);
+            }
+            b.put((byte) w.bodies.size());
+            for (Body o : w.bodies) b.putShort((short) (o.alive ? Math.ceil(o.hp) : -1));
+            int nPos = b.position();
+            b.put((byte) 0);
+            int count = 0;
+            for (int i = w.events.size() - 1; i >= 0 && count < 40 && b.position() < MTU - 40; i--) {
+                Event e = w.events.get(i);
+                if (w.eventSeq - e.seq > 64) break;
+                b.putInt(e.seq).put((byte) e.type).putShort((short) e.a).putShort((short) e.b);
+                b.putFloat(e.x).putFloat(e.y).putFloat(e.z);
+                b.putShort((short) e.vx).putShort((short) e.vy).putShort((short) e.vz);
+                count++;
+            }
+            b.put(nPos, (byte) count);
+            for (Peer p : peers.values()) link.send(b, p.addr);
+        }
+
+        private static void writeShip(ByteBuffer b, Ship s) {
+            int flags = (s.alive ? 1 : 0) | (s.cloaked() ? 2 : 0) | (s.boosting ? 4 : 0);
+            b.put((byte) s.id).put((byte) flags).put((byte) s.loadout.ship);
+            b.putFloat(s.pos.x).putFloat(s.pos.y).putFloat(s.pos.z);
+            b.putShort((short) (s.rot.x * 32767)).putShort((short) (s.rot.y * 32767)).putShort((short) (s.rot.z * 32767)).putShort((short) (s.rot.w * 32767));
+            b.putShort((short) s.vel.x).putShort((short) s.vel.y).putShort((short) s.vel.z);
+            b.putShort((short) s.hull).putShort((short) s.shield);
+            b.put((byte) s.ammo).put((byte) s.evades).put((byte) s.batteries).put((byte) (s.fuel * 100));
+            b.putShort((short) s.target).put((byte) (s.lockT * 100));
+            b.putShort((short) s.kills).putShort((short) s.deaths).put((byte) (s.respawnT * 10));
+            b.put((byte) Math.max(0, s.cloakCd));
+        }
+
+        public void close() {
+            ByteBuffer b = begin(T_BYE);
+            for (int i = 0; i < 3; i++) for (Peer p : peers.values()) link.send(b, p.addr);
+            link.close(); beacon.close();
+        }
+    }
+
+    // ---- Client ---------------------------------------------------------------------------
+    public static final class Client {
+        private final Link link;
+        private final SocketAddress host;
+        private final String name; private volatile Loadout loadout;
+        public final Lobby lobby = new Lobby();
+        public World world; public int myShip = -1;
+        public boolean connected, hostLeft; public float quiet;
+        private float helloT, inputT; private int seq, lastEvent, builtMatch = -1;
+        private final ArrayList<Event> pending = new ArrayList<>();
+
+        public Client(InetAddress addr, int port, String name, Loadout l) throws IOException {
+            link = new Link(0);
+            host = new InetSocketAddress(addr, port);
+            this.name = name; loadout = l;
+        }
+
+        /** A changed ship is sent with the next lobby hello. */
+        public void setLoadout(Loadout l) { loadout = l; }
+
+        /** Call once per frame. in = the local player's input for this frame. */
+        public void update(float dt, World.Input in) {
+            quiet += dt;
+            if (quiet > TIMEOUT && connected) hostLeft = true;
+            Packet p;
+            while ((p = link.in.poll()) != null) {
+                try { handle(p); } catch (RuntimeException e) { /* Malformed packet: ignore it. */ }
+            }
+            helloT -= dt;
+            if (helloT <= 0 && lobby.phase == 0) {
+                helloT = .4f;
+                ByteBuffer b = begin(T_HELLO);
+                putStr(b, name); putStr(b, loadout.encode());
+                link.send(b, host);
+            }
+            inputT -= dt;
+            if (inputT <= 0) {
+                inputT = 1 / 30f;
+                ByteBuffer b = begin(T_INPUT);
+                b.putInt(++seq).putFloat(in.pitch).putFloat(in.roll).putFloat(in.throttle).put((byte) in.buttons);
+                link.send(b, host);
+            }
+        }
+
+        private void handle(Packet p) {
+            byte type = header(p.data);
+            if (type == T_LOBBY) {
+                quiet = 0; connected = true;
+                readLobby(p.data, lobby);
+                myShip = p.data.get();
+                if (lobby.phase == 1 && lobby.matchNo != builtMatch && myShip >= 0) {
+                    builtMatch = lobby.matchNo;
+                    world = buildWorld(lobby, false);
+                    lastEvent = 0;
+                    for (Ship s : world.ships) s.human = s.id == myShip;
+                }
+                if (lobby.phase == 0) world = null;
+            } else if (type == T_SNAP) {
+                quiet = 0; connected = true;
+                if (world != null) readSnapshot(p.data);
+            } else if (type == T_BYE) {
+                hostLeft = true;
+            }
+        }
+
+        private void readSnapshot(ByteBuffer b) {
+            World w = world;
+            b.getInt();
+            w.state = b.get(); w.score[0] = b.getShort(); w.score[1] = b.getShort(); w.wave = b.getShort();
+            w.timeLeft = b.getFloat();
+            w.flagCarrier[0] = b.get(); w.flagCarrier[1] = b.get();
+            for (int f = 0; f < 2; f++) w.flagPos[f].set(b.getFloat(), b.getFloat(), b.getFloat());
+            int n = b.get() & 255;
+            for (int i = 0; i < n; i++) readShip(b, w);
+            int nm = b.get() & 255;
+            ArrayList<Missile> old = new ArrayList<>(w.missiles);
+            w.missiles.clear();
+            for (int i = 0; i < nm; i++) {
+                int id = b.getShort() & 0xffff; int kind = b.get(), team = b.get(), target = b.getShort();
+                V3 pos = new V3(b.getFloat(), b.getFloat(), b.getFloat());
+                V3 vel = new V3(b.getShort(), b.getShort(), b.getShort());
+                Missile m = null;
+                for (Missile o : old) if (o.id == id) { m = o; break; }
+                if (m == null) { m = new Missile(); m.id = id; m.pos.set(pos); }
+                m.kind = kind; m.team = team; m.target = target; m.netPos.set(pos); m.vel.set(vel); m.life = 5;
+                w.missiles.add(m);
+            }
+            int nb = b.get() & 255;
+            for (int i = 0; i < nb && i < w.bodies.size(); i++) {
+                int hp = b.getShort();
+                Body o = w.bodies.get(i);
+                o.alive = hp >= 0; o.hp = Math.max(0, hp);
+            }
+            int ne = b.get() & 255;
+            pending.clear();
+            for (int i = 0; i < ne; i++) {
+                Event e = new Event();
+                e.seq = b.getInt(); e.type = b.get(); e.a = b.getShort(); e.b = b.getShort();
+                e.x = b.getFloat(); e.y = b.getFloat(); e.z = b.getFloat();
+                e.vx = b.getShort(); e.vy = b.getShort(); e.vz = b.getShort();
+                if (e.seq > lastEvent) pending.add(e);
+            }
+            Collections.sort(pending, new java.util.Comparator<Event>() {
+                @Override public int compare(Event x, Event y) { return x.seq - y.seq; }
+            });
+            for (Event e : pending) { w.applyRemoteEvent(e); lastEvent = e.seq; w.eventSeq = e.seq; }
+        }
+
+        private void readShip(ByteBuffer b, World w) {
+            int id = b.get() & 255;
+            Ship s = id < w.ships.size() ? w.ships.get(id) : null;
+            int flags = b.get(); int cls = b.get();
+            float x = b.getFloat(), y = b.getFloat(), z = b.getFloat();
+            Quat q = new Quat(b.getShort() / 32767f, b.getShort() / 32767f, b.getShort() / 32767f, b.getShort() / 32767f).normalize();
+            float vx = b.getShort(), vy = b.getShort(), vz = b.getShort();
+            float hull = b.getShort(), shield = b.getShort();
+            int ammo = b.get(), ev = b.get(), bat = b.get(); float fuel = b.get() / 100f;
+            int target = b.getShort(); float lock = b.get() / 100f;
+            int kills = b.getShort(), deaths = b.getShort(); float respawn = (b.get() & 255) / 10f;
+            float cloakCd = b.get();
+            if (s == null) return;
+            if (s.loadout.ship != cls) s.setLoadout(new Loadout(cls, Data.GUN_PULSE, Data.SEC_MISSILE));
+            boolean wasAlive = s.alive;
+            s.active = true;
+            s.alive = (flags & 1) != 0; s.cloakT = (flags & 2) != 0 ? 1 : 0; s.boosting = (flags & 4) != 0;
+            if (hull < s.hull || shield < s.shield - 1) s.hitFlash = 1;
+            s.hull = hull; s.shield = shield; s.ammo = ammo; s.evades = ev; s.batteries = bat; s.fuel = fuel;
+            s.target = target; s.lockT = lock; s.kills = kills; s.deaths = deaths; s.respawnT = respawn; s.cloakCd = cloakCd;
+            s.netPos.set(x, y, z); s.netVel.set(vx, vy, vz); s.netRot.set(q);
+            if (s.alive && !wasAlive) { // Just spawned: jump there instead of sliding across the map.
+                s.pos.set(x, y, z); s.vel.set(vx, vy, vz); s.rot.set(q);
+                syncFlightAngles(s, q);
+            }
+            if (id == myShip) {
+                // Own ship is predicted locally. Pull it toward the host's answer, harder as the error grows.
+                float err = s.pos.dist(s.netPos);
+                if (err > 120) { s.pos.set(s.netPos); s.vel.set(s.netVel); s.rot.set(q); syncFlightAngles(s, q); }
+                else s.pos.lerpTo(s.netPos.plus(s.netVel.times(.03f)), Math.min(.5f, .08f + err * .004f));
+            }
+        }
+
+        private static void syncFlightAngles(Ship s, Quat q) {
+            V3 f = q.forward();
+            s.yaw = (float) Math.atan2(-f.x, -f.z);
+            s.pitch = (float) Math.asin(V3.clamp(f.y, -1, 1));
+            s.bank = 0;
+        }
+
+        /** Advance visuals between snapshots. Call at the fixed simulation rate, before world.step(). */
+        public void smooth(float dt) {
+            if (world == null) return;
+            for (Ship s : world.ships) {
+                if (s.id == myShip || !s.alive) continue;
+                s.netPos.addScaled(s.netVel, dt);
+                s.pos.lerpTo(s.netPos, 1 - (float) Math.exp(-dt * 14));
+                s.vel.set(s.netVel);
+                s.rot.nlerp(s.netRot, 1 - (float) Math.exp(-dt * 14));
+            }
+        }
+
+        public void close() {
+            ByteBuffer b = begin(T_BYE);
+            for (int i = 0; i < 3; i++) link.send(b, host); // UDP can drop it; the timeout is the backstop.
+            link.close();
+        }
+    }
+
+    // ---- Discovery ------------------------------------------------------------------------
+    /** Listens for hosts announcing themselves on the local link. */
+    public static final class Discovery {
+        public static final class Found { public InetAddress addr; public String name; public int mode, humans; public float age; }
+        private final Link link;
+        public final ArrayList<Found> found = new ArrayList<>();
+        public Discovery() throws IOException { link = new Link(BEACON_PORT); }
+        public void update(float dt) {
+            Packet p;
+            while ((p = link.in.poll()) != null) {
+                try {
+                    if (header(p.data) != T_BEACON) continue;
+                    InetAddress a = ((InetSocketAddress) p.from).getAddress();
+                    Found f = null;
+                    for (Found x : found) if (x.addr.equals(a)) f = x;
+                    if (f == null) { f = new Found(); f.addr = a; found.add(f); }
+                    f.name = cleanName(getStr(p.data)); f.mode = p.data.get(); f.humans = p.data.get(); f.age = 0;
+                } catch (RuntimeException e) { /* Malformed packet: ignore it. */ }
+            }
+            for (int i = found.size() - 1; i >= 0; i--) { found.get(i).age += dt; if (found.get(i).age > 4) found.remove(i); }
+        }
+        public void close() { link.close(); }
+    }
+}

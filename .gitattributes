@@ -1,0 +1,4 @@
+# Keep Unix line endings on scripts when the repo is checked out on Windows, or CI cannot run them.
+gradlew text eol=lf
+*.sh text eol=lf
+*.bat text eol=crlf
