@@ -40,7 +40,7 @@ public final class Net {
 
     public static final int GAME_PORT = 47011, BEACON_PORT = 47012, MAX_HUMANS = 8, MAX_SHIPS = 16;
     private static final short MAGIC = (short) 0xC0B1;
-    private static final byte VERSION = 3;
+    private static final byte VERSION = 4;
     private static final byte T_HELLO = 1, T_LOBBY = 2, T_INPUT = 3, T_SNAP = 4, T_BEACON = 5, T_BYE = 6;
     private static final int MTU = 1300;
     private static final float TIMEOUT = 6f;

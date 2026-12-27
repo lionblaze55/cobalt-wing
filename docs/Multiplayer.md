@@ -13,7 +13,7 @@ router, a server or the internet.
 
 Phones on the same Wi-Fi network or hotspot find each other too, and show up as "same network" in the list.
 
-Everyone needs the same version of the game: 0.9.0 changed the rules, so it can't join older versions.
+Everyone needs the same version of the game: 0.10.0 changed the rules, so it can't join older versions.
 
 ## Modes
 

@@ -20,7 +20,8 @@ lock, and break away before theirs do. Play the campaign, or fight friends nearb
 - **Bots** in every multiplayer mode, so you can play all of it alone.
 - **Eight arenas**, from Earth orbit to the surface of Titan.
 - **First person, cockpit or chase view**, with a field of view slider.
-- **Sound made entirely by code**, in stereo, with music that builds as enemies close in.
+- **Sound made entirely by code**, in stereo. Nine pieces of music, one for each part of the game, with battle
+  music that builds as enemies close in.
 - **Updates itself** from GitHub releases, if you want it to.
 - Free and open source, no ads, no accounts, no tracking.
 

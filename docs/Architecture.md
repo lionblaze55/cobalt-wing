@@ -9,7 +9,7 @@ Everything is under `app/src/main/java/io/github/lionblaze55/cobaltwing`.
 
 | Package | What's in it |
 |---|---|
-| `core` | The rules and content: `World` (simulation), `Bot`, `Data` (ships, weapons, arenas, missions), `Net`, the sound (`Synth` mixes, `Sfx` holds the recipe for each effect), and the vector math. No Android imports. |
+| `core` | The rules and content: `World` (simulation), `Bot`, `Data` (ships, weapons, arenas, missions), `Net`, the sound (`Synth` mixes, `Sfx` holds the recipe for each effect, `Score` holds the music as text and `Music` plays it), and the vector math. No Android imports. |
 | `render` | OpenGL ES 3: `Scene` (camera, world and effects), `Ships` (the ship models), `Meshes` (every other model), `Gfx` (shaders and buffers), `Ui` (menus and the line font). |
 | `game` | `App` holds the screens, flight display, input and frame loop. `Platform` is everything it needs from Android. `Update` is what the update popup shows. |
 | `android` | `MainActivity` (window, touch, sensors, audio, saves), `WifiDirect`, and the updater: `Releases` talks to GitHub, `Installer` hands the APK to Android. |
@@ -36,6 +36,14 @@ several times and counted once, so a lost packet doesn't matter. If you change w
 - **A mission:** add it to `Data.MISSIONS`. Medals are saved by position, so only add at the end.
 - **A module or gun:** add its name, description and numbers in `Data`, and its effect in `Data.Stats` or `World`.
 - **A ship:** add it to `Data.SHIPS`, build its model in `Ships.build` from the parts kit there, and list its engines in `Ships.NOZZLES`.
-- **A sound:** add its recipe to `Sfx.render`. Keep to sines and filtered noise: bare square or sawtooth waves are what made the old sound harsh.
+- **A sound:** give it a number in `Synth`, add its recipe to `Sfx.render` and play it from `App` (`reactToEvents`
+  for things that happen in the world, `updateAudio` for what your own ship is doing). Build it the way the action
+  happens: a hard start, a body, a tail. Crunch comes from short doses of squared-off tones, `crush`, `crackle` and a
+  hard final squeeze. Keep it out of anything long or steady, which is what made the old sound harsh, and keep most
+  of the energy above 150 Hz, because a phone speaker plays nothing below that. `java SoundDemo <folder>` writes every
+  sound, and a mock fight, to WAV files.
+- **A piece of music:** add a track to `Score`: a chord per bar, a melody, and bass, arpeggio and drum patterns, all
+  written as text. The notes at the top of that file explain the format. Give it a number in `Score` and `Synth`,
+  and choose where it plays in `App.updateMusic`. `java MusicDemo <folder>` writes every piece to a WAV file.
 
 Run `sh tools/verify.sh` afterwards: it plays bot matches in every arena and the whole campaign.

@@ -108,9 +108,19 @@ public final class Ui {
         rect(x, y + th, th, rh - 2 * th, rgb, a); rect(x + rw - th, y + th, th, rh - 2 * th, rgb, a);
     }
 
+    /**
+     * Above 0, text gets a dark backing and lighter colors, and circles and arcs a dark edge. The flight display
+     * turns it on where the sky is bright, so nothing washes out.
+     */
+    public float outline;
+
     public void circle(float cx, float cy, float r, float th, int rgb, float a) { arc(cx, cy, r, 0, 6.2832f, th, rgb, a); }
 
     public void arc(float cx, float cy, float r, float a0, float a1, float th, int rgb, float alpha) {
+        if (outline > 0) ring(cx, cy, r, a0, a1, th + 1.6f, 0x040A14, alpha * outline * .8f);
+        ring(cx, cy, r, a0, a1, th, rgb, alpha);
+    }
+    private void ring(float cx, float cy, float r, float a0, float a1, float th, int rgb, float alpha) {
         int seg = Math.max(6, (int) (Math.abs(a1 - a0) * r / 3f));
         seg = Math.min(seg, 64);
         float px = cx + (float) Math.cos(a0) * r, py = cy + (float) Math.sin(a0) * r;
@@ -142,6 +152,10 @@ public final class Ui {
     public void textT(String s, float x, float y, float size, int rgb, float a, int align, float weight) {
         float unit = size / 6f, adv = size * .92f, th = Math.max(.8f, size * .13f) * weight;
         float cx = align == 0 ? x : align == 1 ? x - textW(s, size) / 2 : x - textW(s, size);
+        if (outline > 0) {
+            rgb = rgb == DIM ? INK : rgb == COBALT ? 0xA6CAFF : rgb == RED ? 0xFF9C90 : rgb;
+            if (!s.isEmpty()) rect(cx - 2.5f, y - 2, textW(s, size) + 5, size + 4, 0x040A14, a * outline * .75f);
+        }
         for (int i = 0; i < s.length(); i++) {
             char c = Character.toUpperCase(s.charAt(i));
             float[][] g = glyph(c);

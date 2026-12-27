@@ -6,6 +6,11 @@
 Press **CENTER** at any time to make the way you're holding the phone the new neutral. About 18 degrees of tilt
 is full steering at 100% sensitivity.
 
+**The edge of the combat zone:** each arena is a box, and a blue grid appears on whichever side of it you are
+getting close to, above and below included. It turns amber near the edge. The display shows how far the edge is
+and an arrow pointing back to the middle. If you cross it anyway, the ship is pulled back toward the middle, harder
+the further out you go. You keep control the whole time.
+
 **Touch stick:** choose it in Settings or from the pause menu. Put a thumb down on the left half of the screen
 and drag. The stick appears where you touch and follows your thumb if you slide past its edge. Sensitivity sets how
 far the thumb travels for a full turn.

@@ -21,7 +21,7 @@ public final class Scene {
     private final int litP, unlitP, glowP;
     private final int uLitVP, uLitM, uSun, uSunCol, uAmb, uCam, uFogCol, uFog, uTint, uFlash, uRim, uUnlitVP, uGlowVP;
     private final Gfx.Batch glow;
-    private final Gfx.Mesh[][] shipMesh = new Gfx.Mesh[11][2];
+    private final Gfx.Mesh[][] shipMesh = new Gfx.Mesh[11][2 * Data.PAINTS.length];
     private final Gfx.Mesh[] rockMesh = new Gfx.Mesh[4], girderMesh = new Gfx.Mesh[3];
     private final Gfx.Mesh[] bodyMesh = new Gfx.Mesh[6];
     private Gfx.Mesh skyMesh, starMesh, planetMesh, ringMesh, terrainMesh;
@@ -36,7 +36,7 @@ public final class Scene {
     private boolean inCockpit;
     private float aspect = 2, fovDeg = DEFAULT_FOV;
     private final float[] cockpitProj = new float[16], cockpitView = new float[16], cockpitVP = new float[16];
-    private final Gfx.Mesh[][] cockpitMesh = new Gfx.Mesh[2][2];
+    private final Gfx.Mesh[][] cockpitMesh = new Gfx.Mesh[2][2 * Data.PAINTS.length];
     private final V3 eye = new V3();
     public float lightning;
     private int lastEvent;
@@ -64,9 +64,10 @@ public final class Scene {
         for (int i = 0; i < 6; i++) bodyMesh[i] = Meshes.body(i);
     }
 
-    public Gfx.Mesh shipMesh(int shape, int team) {
-        if (shipMesh[shape][team] == null) shipMesh[shape][team] = Ships.build(shape, team);
-        return shipMesh[shape][team];
+    public Gfx.Mesh shipMesh(int shape, int team, int paint) {
+        int k = paint * 2 + team;
+        if (shipMesh[shape][k] == null) shipMesh[shape][k] = Ships.build(shape, team, Data.PAINTS[paint]);
+        return shipMesh[shape][k];
     }
 
     /** Prepare backdrop meshes for an environment. Heavy only when the environment changes. */
@@ -489,7 +490,7 @@ public final class Scene {
             if (inCockpit && s.id == viewerId) continue; // You are sitting inside it.
             if (s.hitFlash > 0) { float f = Math.max(0, s.hitFlash) * .55f; glUniform3f(uFlash, f * .3f, f * .6f, f); }
             if (s.team == 0) glUniform3f(uRim, .015f, .07f, .18f); else glUniform3f(uRim, .18f, .04f, .02f); // A team-colored edge light.
-            drawMesh(shipMesh(Data.SHIPS[s.loadout.ship].shape, s.team), drawnRot(s), s.pos, 1f);
+            drawMesh(shipMesh(Data.SHIPS[s.loadout.ship].shape, s.team, s.loadout.paint), drawnRot(s), s.pos, 1f);
             if (s.hitFlash > 0) glUniform3f(uFlash, 0, 0, 0);
         }
         glDisable(GL_CULL_FACE);
@@ -497,7 +498,7 @@ public final class Scene {
 
     private void m4Identity() { java.util.Arrays.fill(m4, 0); m4[0] = m4[5] = m4[10] = m4[15] = 1; }
 
-    public void drawShipPreview(int shape, int team, Quat rot) {
+    public void drawShipPreview(int shape, int team, int paint, Quat rot) {
         Data.Env e = Data.ENVS[Data.E_ORBIT];
         glEnable(GL_DEPTH_TEST); glDepthMask(true); glEnable(GL_CULL_FACE); glCullFace(GL_BACK);
         litState(e);
@@ -507,7 +508,7 @@ public final class Scene {
         glUniform3f(uSunCol, 1.7f, 1.62f, 1.5f);
         glUniform3f(uAmb, .30f, .33f, .42f);
         glUniform3f(uRim, .02f, .09f, .22f);
-        drawMesh(shipMesh(shape, team), rot, new V3(0, 0, 0), 1);
+        drawMesh(shipMesh(shape, team, paint), rot, new V3(0, 0, 0), 1);
         glDisable(GL_CULL_FACE);
     }
 
@@ -564,32 +565,40 @@ public final class Scene {
         glDisable(GL_BLEND);
     }
 
+    private static final float FENCE_FROM = 480, FENCE_CELL = 60;
+
+    /**
+     * The edge of the combat zone: a grid on every face of the box the player is getting close to, the ceiling
+     * and floor included. It shows from well back, brightens on the way in, turns amber near the edge and red
+     * once the ship is through it. Lines stop at the corners of the box, so two walls meet in a visible corner.
+     */
     private void drawFence(World w, Ship me) {
         if (me == null) return;
-        float a = w.env.arena;
-        float[] offs = {me.pos.x - a, -me.pos.x - a, me.pos.z - a, -me.pos.z - a};
-        for (int side = 0; side < 4; side++) {
-            float near = offs[side] + 260;
-            if (near <= 0) continue;
-            float k = Math.min(1, near / 260) * .9f;
-            float cx = side == 0 ? a : side == 1 ? -a : me.pos.x, cz = side == 2 ? a : side == 3 ? -a : me.pos.z;
-            for (int i = -5; i <= 5; i++) {
-                float t = i * 60;
-                float s = k * (1 - Math.abs(i) * .15f);
-                V3 v0, v1, h0, h1;
-                float qx = (float) Math.floor((side < 2 ? me.pos.z : me.pos.x) / 60) * 60 + t;
-                float qy = (float) Math.floor(me.pos.y / 60) * 60 + t;
-                if (side < 2) {
-                    v0 = new V3(cx, me.pos.y - 300, qx); v1 = new V3(cx, me.pos.y + 300, qx);
-                    h0 = new V3(cx, qy, me.pos.z - 300); h1 = new V3(cx, qy, me.pos.z + 300);
-                } else {
-                    v0 = new V3(qx, me.pos.y - 300, cz); v1 = new V3(qx, me.pos.y + 300, cz);
-                    h0 = new V3(me.pos.x - 300, qy, cz); h1 = new V3(me.pos.x + 300, qy, cz);
-                }
-                beam(v0, v1, 1.1f, .15f * s, .5f * s, 1f * s, 1);
-                beam(h0, h1, 1.1f, .15f * s, .5f * s, 1f * s, 1);
+        float[] lim = w.zone(), p = {me.pos.x, me.pos.y, me.pos.z};
+        for (int axis = 0; axis < 3; axis++) for (int sign = -1; sign <= 1; sign += 2) {
+            if (axis == 1 && sign < 0 && w.env.ground) continue; // The ground is the floor there.
+            float d = lim[axis] - sign * p[axis]; // How far the wall is. Negative once through it.
+            if (d > FENCE_FROM) continue;
+            float k = .18f + .72f * V3.clamp(1 - d / FENCE_FROM, 0, 1), warn = V3.clamp(1 - d / 160, 0, 1);
+            float r = .15f + .95f * warn, g = .5f + .1f * warn, b = 1 - .88f * warn;
+            if (d < 0) { r = 1.3f; g = .22f; b = .16f; }
+            int u = (axis + 1) % 3, v = (axis + 2) % 3;
+            float wall = sign * lim[axis], reach = FENCE_CELL * 8;
+            float cu = (float) Math.floor(p[u] / FENCE_CELL) * FENCE_CELL, cv = (float) Math.floor(p[v] / FENCE_CELL) * FENCE_CELL;
+            float u0 = Math.max(-lim[u], p[u] - reach), u1 = Math.min(lim[u], p[u] + reach), v0 = Math.max(-lim[v], p[v] - reach), v1 = Math.min(lim[v], p[v] + reach);
+            for (int i = -8; i <= 9; i++) {
+                float lu = cu + i * FENCE_CELL, lv = cv + i * FENCE_CELL;
+                float su = k * Math.max(0, 1 - Math.abs(lu - p[u]) / reach), sv = k * Math.max(0, 1 - Math.abs(lv - p[v]) / reach);
+                if (Math.abs(lu) <= lim[u] && su > .01f && v1 > v0) beam(at(axis, wall, u, lu, v, v0), at(axis, wall, u, lu, v, v1), 1.2f, r * su, g * su, b * su, 1);
+                if (Math.abs(lv) <= lim[v] && sv > .01f && u1 > u0) beam(at(axis, wall, v, lv, u, u0), at(axis, wall, v, lv, u, u1), 1.2f, r * sv, g * sv, b * sv, 1);
             }
         }
+    }
+    /** A point given as three (axis, value) pairs. */
+    private static V3 at(int a0, float c0, int a1, float c1, int a2, float c2) {
+        float[] q = new float[3];
+        q[a0] = c0; q[a1] = c1; q[a2] = c2;
+        return new V3(q[0], q[1], q[2]);
     }
 
     /** A few drifting specks around the camera give a sense of speed in empty space. */
@@ -612,7 +621,8 @@ public final class Scene {
     public void drawCockpit(Ship s, Data.Env e) {
         boolean fighter = s.loadout.fighter;
         int kind = fighter ? 1 : 0;
-        if (cockpitMesh[kind][s.team] == null) cockpitMesh[kind][s.team] = Ships.cockpit(fighter, s.team);
+        int look = s.loadout.paint * 2 + s.team;
+        if (cockpitMesh[kind][look] == null) cockpitMesh[kind][look] = Ships.cockpit(fighter, s.team, Data.PAINTS[s.loadout.paint]);
         glDepthMask(true);
         glClear(GL_DEPTH_BUFFER_BIT);
         glEnable(GL_DEPTH_TEST);
@@ -627,7 +637,7 @@ public final class Scene {
         // Mounted at the unshaken eye point, so a hit rattles the view against the frame.
         camRot.toMat4(m4, eye, 1);
         glUniformMatrix4fv(uLitM, 1, false, m4, 0);
-        cockpitMesh[kind][s.team].draw();
+        cockpitMesh[kind][look].draw();
         glUniform3f(uFlash, 0, 0, 0);
     }
 

@@ -1,5 +1,6 @@
 package io.github.lionblaze55.cobaltwing.render;
 
+import io.github.lionblaze55.cobaltwing.core.Data;
 import static android.opengl.GLES30.GL_TRIANGLES;
 
 import java.util.ArrayList;
@@ -244,20 +245,20 @@ public final class Ships {
      * Cobalt Squadron ships are pale with dark machinery, team paint (blue, or red for the red team) and lit
      * trim along the hull and the front of the wings. The Hollow's are dark, with glowing edges.
      */
-    public static Gfx.Mesh build(int shape, int team) {
+    public static Gfx.Mesh build(int shape, int team, Data.PaintJob job) {
         Kit k = new Kit();
         boolean hollow = shape >= 8, red = team == 1;
-        final float[] W = hollow ? c(.23f, .22f, .27f) : c(.80f, .83f, .88f);  // Hull
-        final float[] S = hollow ? c(.13f, .125f, .16f) : c(.40f, .44f, .51f); // Shadowed panels and bellies
+        final float[] W = hollow ? c(.23f, .22f, .27f) : job.hull != null ? c(job.hull[0], job.hull[1], job.hull[2]) : c(.80f, .83f, .88f);  // Hull
+        final float[] S = hollow ? c(.13f, .125f, .16f) : job.hull != null ? c(job.hull[0] * .5f, job.hull[1] * .5f, job.hull[2] * .52f) : c(.40f, .44f, .51f); // Shadowed panels and bellies
         final float[] D = hollow ? c(.05f, .05f, .065f) : c(.10f, .11f, .14f); // Machinery
-        final float[] P = red ? c(.80f, .10f, .08f) : c(.05f, .25f, .88f);     // Team paint
+        final float[] P = job.trim != null ? c(job.trim[0], job.trim[1], job.trim[2]) : red ? c(.80f, .10f, .08f) : c(.05f, .25f, .88f); // Paint
         final float[] G = red ? lit(1.5f, .20f, .07f) : lit(.30f, .85f, 1.5f); // Lamps and engine glow
         final float[] E = {1.25f, .10f, .04f, .75f};                              // The Hollow's glowing edges
         final float[] GLASS = hollow ? lit(1.4f, .22f, .08f) : new float[]{.05f, .10f, .17f, .2f};
         // On the hulls, the faces just above the widest point are lit: that draws a line of light down each side.
         final Paint shadow = (x, y, z) -> S, dark = (x, y, z) -> D, glass = (x, y, z) -> GLASS, plain = (x, y, z) -> y < -.04f ? S : W;
         switch (shape) {
-            case 2: { // RESILIENT: a broad armored block with a shield emitter on each wingtip.
+            case 2: { // BULWARK: a broad armored block with a shield emitter on each wingtip.
                 k.body(0, new float[][]{s(-6.4f, .42f, .3f, .3f, 0, 3), s(-5.6f, .9f, .52f, .48f, .04f, 3.6f), s(-4.6f, 1.4f, .8f, .7f, .08f, 3.8f), s(-1.4f, 2.05f, 1.1f, .9f, .15f, 4), s(1, 2.16f, 1.16f, .93f, .15f, 4), s(2, 2.2f, 1.18f, .94f, .15f, 4), s(3, 2.25f, 1.2f, .95f, .15f, 4), s(5.2f, 1.9f, 1, .85f, .15f, 3.6f)},
                     16, (x, y, z) -> z < -5.6f ? P : y < -.2f ? S : z > 1 && z < 2 ? P : y > .2f && y < .62f && Math.abs(x) > 1 ? G : W);
                 k.body(0, new float[][]{s(-4.8f, .05f, .04f, 0, .68f, 2), s(-3.5f, .66f, .34f, 0, .84f, 2), s(-1.6f, .72f, .4f, 0, 1.06f, 2), s(-.2f, .5f, .26f, 0, 1.12f, 2), s(.8f, .05f, .04f, 0, 1.14f, 2)}, 10, glass);
@@ -273,7 +274,7 @@ public final class Ships {
                 }
                 break;
             }
-            case 3: { // AVENGER: a needle-nosed cockpit pod between two engine booms, on a sharp delta. Four missiles underneath.
+            case 3: { // TALON: a needle-nosed cockpit pod between two engine booms, on a sharp delta. Four missiles underneath.
                 k.body(0, new float[][]{s(-7.4f, .05f, .05f, .05f, 0, 2), s(-6.2f, .24f, .2f, .16f, 0, 2.2f), s(-5, .42f, .34f, .26f, 0, 2.4f), s(-2.6f, .7f, .52f, .38f, .04f, 2.8f), s(0, .78f, .56f, .42f, .06f, 2.8f), s(2.2f, .6f, .44f, .36f, .06f, 2.6f), s(3.9f, .2f, .16f, .14f, .06f, 2.2f)},
                     16, (x, y, z) -> z < -6.2f ? P : y < -.1f ? S : y > .1f && y < .3f && Math.abs(x) > .25f && z > -5 && z < 2.2f ? G : W);
                 k.body(0, new float[][]{s(-4.4f, .05f, .04f, 0, .3f, 2), s(-3.2f, .36f, .3f, 0, .42f, 2), s(-1.6f, .42f, .38f, 0, .5f, 2), s(-.2f, .3f, .26f, 0, .54f, 2), s(.8f, .05f, .04f, 0, .5f, 2)}, 10, glass);
@@ -292,7 +293,7 @@ public final class Ships {
                 }
                 break;
             }
-            case 5: { // BATTLESTAR: four wings in a cross, with a long cannon on the end of each.
+            case 5: { // BROADSIDE: four wings in a cross, with a long cannon on the end of each.
                 k.body(0, new float[][]{s(-6.3f, .16f, .14f, .14f, 0, 2.2f), s(-5.4f, .44f, .34f, .3f, 0, 2.4f), s(-4.6f, .66f, .5f, .42f, 0, 2.6f), s(-1.6f, 1.2f, .84f, .66f, .08f, 3), s(1.6f, 1.3f, .9f, .69f, .1f, 3.2f), s(2.4f, 1.32f, .91f, .7f, .1f, 3.2f), s(3, 1.34f, .92f, .7f, .1f, 3.2f), s(5, 1.04f, .74f, .6f, .1f, 2.8f)},
                     16, (x, y, z) -> z < -5.4f ? P : y < -.16f ? S : z > 1.6f && z < 2.4f ? P : y > .14f && y < .46f && Math.abs(x) > .4f && z > -4.4f ? G : W);
                 k.body(0, new float[][]{s(-3.8f, .05f, .04f, 0, .44f, 2), s(-2.6f, .46f, .3f, 0, .62f, 2), s(-.8f, .5f, .36f, 0, .8f, 2), s(.4f, .34f, .24f, 0, .86f, 2), s(1.4f, .05f, .04f, 0, .88f, 2)}, 10, glass);
@@ -332,7 +333,7 @@ public final class Ships {
                 for (int e = -1; e <= 1; e += 2) k.body(e * 1.3f, new float[][]{s(-6.6f, .03f, .03f, .03f, -.1f, 2), s(-5.4f, .1f, .08f, .08f, -.1f, 2), s(-1.5f, .2f, .16f, .16f, -.1f, 2), s(1.2f, .34f, .28f, .28f, -.1f, 2), s(3.8f, .36f, .3f, .3f, -.1f, 2), s(4.7f, .18f, .16f, .16f, -.1f, 2)}, 6, (x, y, z) -> z < -5.4f ? E : D);
                 break;
             }
-            default: { // SCOUT: a needle-nosed dart with canards, gun prongs, one big engine and angled tails.
+            default: { // DART: a needle-nosed dart with canards, gun prongs, one big engine and angled tails.
                 k.body(0, new float[][]{s(-8.8f, .05f, .05f, .05f, 0, 2), s(-7.2f, .2f, .16f, .14f, 0, 2.1f), s(-6, .3f, .24f, .2f, 0, 2.2f), s(-3, .66f, .5f, .4f, .03f, 2.6f), s(0, .9f, .66f, .5f, .08f, 2.8f), s(2.2f, .9f, .66f, .5f, .08f, 2.8f), s(3, .86f, .64f, .5f, .08f, 2.7f), s(5, .64f, .52f, .46f, .05f, 2.4f)},
                     16, (x, y, z) -> z < -7.2f || z > 2.2f && z < 3 ? P : y < -.1f ? S : y > .1f && y < .32f && Math.abs(x) > .3f && z > -5.6f ? G : W);
                 k.body(0, new float[][]{s(-4.6f, .05f, .04f, 0, .28f, 2), s(-3.3f, .36f, .3f, 0, .4f, 2), s(-1.5f, .42f, .4f, 0, .54f, 2), s(-.2f, .3f, .24f, 0, .62f, 2), s(.7f, .05f, .04f, 0, .64f, 2)}, 10, glass);
@@ -358,11 +359,11 @@ public final class Ships {
      * nose ahead, and a dash with three lit screens. Nothing rises above the dash near the middle, so the view
      * and the reticle stay clear. Fighters get a tighter canopy than interceptors.
      */
-    public static Gfx.Mesh cockpit(boolean fighter, int team) {
+    public static Gfx.Mesh cockpit(boolean fighter, int team, Data.PaintJob job) {
         Kit k = new Kit();
         boolean red = team == 1;
-        final float[] frame = c(.075f, .08f, .10f), deck = c(.045f, .048f, .06f), bezel = c(.11f, .12f, .15f), hull = c(.3f, .32f, .37f);
-        final float[] paint = red ? c(.62f, .09f, .07f) : c(.05f, .2f, .68f);
+        final float[] frame = c(.075f, .08f, .10f), deck = c(.045f, .048f, .06f), bezel = c(.11f, .12f, .15f), hull = job.hull != null ? c(job.hull[0] * .4f, job.hull[1] * .4f, job.hull[2] * .42f) : c(.3f, .32f, .37f);
+        final float[] paint = job.trim != null ? c(job.trim[0] * .7f, job.trim[1] * .7f, job.trim[2] * .7f) : red ? c(.62f, .09f, .07f) : c(.05f, .2f, .68f);
         final float[] trim = red ? new float[]{.9f, .2f, .08f, .8f} : new float[]{.12f, .5f, 1, .8f};
         final float[] glass = {.02f, .06f, .12f, .6f}, cyan = {.15f, .7f, 1, .9f}, amber = {1, .62f, .16f, .9f}, green = {.25f, 1, .55f, .9f};
         final float dashY = fighter ? -.34f : -.36f, sill = fighter ? .78f : .92f, topX = fighter ? .42f : .58f, topY = fighter ? .46f : .52f;

@@ -75,7 +75,7 @@ public final class App {
     private void unlock(int bit, String name) {
         if ((awards >> bit & 1) != 0) return;
         awards |= 1 << bit; awardText = name; awardT = 4.5f;
-        synth.play(Synth.S_LOCKED, .9f);
+        synth.play(Synth.S_AWARD, .9f);
         save();
     }
     private int awardsHeld() { return Integer.bitCount(awards & ((1 << AWARD_COUNT) - 1)); }
@@ -91,7 +91,7 @@ public final class App {
         HashMap<String, String> m = new HashMap<>();
         for (String line : s.split("\n")) { int e = line.indexOf('='); if (e > 0) m.put(line.substring(0, e), line.substring(e + 1)); }
         try {
-            control = ival(m, "control", control); difficulty = ival(m, "difficulty", difficulty); boolean old = !m.containsKey("save"); currentShip = old ? Data.AVENGER : Math.max(0, Math.min(Data.PLAYABLE_SHIPS - 1, ival(m, "ship", currentShip)));
+            control = ival(m, "control", control); difficulty = ival(m, "difficulty", difficulty); boolean old = !m.containsKey("save"); currentShip = old ? Data.TALON : Math.max(0, Math.min(Data.PLAYABLE_SHIPS - 1, ival(m, "ship", currentShip)));
             totalKills = ival(m, "kills", 0); awards = ival(m, "awards", 0);
             sensitivity = fval(m, "sens", sensitivity); volume = fval(m, "vol", volume); musicVol = fval(m, "music", musicVol);
             fov = V3.clamp(fval(m, "fov", fov), FOV_MIN, FOV_MAX); 
@@ -102,6 +102,7 @@ public final class App {
             for (int i = 0; i < hangar.length && !old; i++) if (m.containsKey("load" + i)) { hangar[i] = Loadout.decode(m.get("load" + i)); hangar[i].ship = i; hangar[i].sanitize(); }
             // Saves from before the mission map had no free flight or second tutorial, so their medals sit two places earlier.
             for (int i = 0; i < medals.length; i++) { int from = old ? (i == 1 ? 0 : i >= Data.FIRST_MISSION ? i - 2 : -1) : i; medals[i] = from < 0 ? 0 : ival(m, "medal" + from, 0); }
+            for (Loadout l : hangar) if (Data.PAINTS[l.paint].points > Data.medalPoints(medals)) l.paint = 0;
         } catch (RuntimeException e) { /* Corrupt save: keep what parsed. */ }
     }
     private static int ival(HashMap<String, String> m, String k, int d) { String v = m.get(k); return v == null ? d : Integer.parseInt(v.trim()); }
@@ -285,6 +286,40 @@ public final class App {
             case RESULT: frameResult(dt); break;
             default: frameMenu(dt, back);
         }
+        updateMusic();
+    }
+
+    // ---- Music -----------------------------------------------------------------------------
+    /** Which battle piece plays in each arena, in the order of Data.ENVS. */
+    private static final int[] BATTLE_MUSIC = {Synth.M_INTERCEPT, Synth.M_SLINGSHOT, Synth.M_INTERCEPT, Synth.M_DRIFT, Synth.M_SLINGSHOT, Synth.M_DRIFT, Synth.M_SIEGE, Synth.M_SIEGE};
+
+    private int musicTest = -1; private float musicTestAt; // The piece picked in Settings, or -1.
+
+    /** Picks the piece of music for where the player is. How hot a battle piece plays is set in updateAudio. */
+    private void updateMusic() {
+        int piece = Synth.M_HANGAR;
+        float tension = 0;
+        switch (screen) {
+            case TITLE: case HOWTO: piece = Synth.M_TITLE; break;
+            case SETTINGS: piece = musicTest >= 0 ? musicTest : Synth.M_TITLE; break;
+            case CAMPAIGN: case BRIEFING: piece = Synth.M_BRIEF; break;
+            case PLAY: case PAUSE:
+                if (world == null || me == null) break;
+                for (int i = 0; i < Data.ENVS.length; i++) if (Data.ENVS[i] == world.env) piece = BATTLE_MUSIC[i];
+                // An enemy ace, or a ship that is close to breaking up, puts an edge on the music.
+                for (Ship s : world.ships) if (s.alive && s.active && s.ace && s.team != me.team) tension = 1;
+                if (me.alive && me.hull < me.st.hull * .3f) tension = Math.max(tension, .6f);
+                break;
+            case RESULT:
+                if (world == null) break;
+                piece = resultWon || world.cfg.mode == World.MODE_SURVIVAL && world.wave >= 4 ? Synth.M_VICTORY : Synth.M_DEFEAT;
+                break;
+            default:
+        }
+        if (screen != Screen.SETTINGS) musicTest = -1;
+        // While testing, a battle piece builds up from quiet to full, as it would in a fight.
+        else if (musicTest >= 0) synth.intensity = V3.clamp((time - musicTestAt - 4) / 16, 0, 1);
+        synth.track = piece; synth.tension = tension; synth.muffle = screen == Screen.PAUSE ? 1 : 0;
     }
 
     // ---- Immediate-mode widgets ------------------------------------------------------------
@@ -310,7 +345,9 @@ public final class App {
         float size = Math.min(h * .32f, Math.max(7, (w - 16) / Math.max(1, label.length()) / .92f));
         // Dark lettering on the filled buttons: it reads better than white on blue or amber.
         ui.textT(label, x + w / 2, y + h / 2 - size / 2, size, primary ? 0x041226 : Ui.INK, 1, 1, primary ? 1.25f : 1);
-        return tappedIn(x, y, w, h);
+        boolean tapped = tappedIn(x, y, w, h);
+        if (tapped && primary) synth.play(Synth.S_CONFIRM, .7f); // The buttons that start something get a heavier sound.
+        return tapped;
     }
 
     /** Label on the left, current value on the right. Tapping cycles forward. */
@@ -377,10 +414,10 @@ public final class App {
         if (screen == Screen.HANGAR) {
             V3 target = new V3(8.8f, -1.9f, 0);
             scene.lookAt(new V3(8.8f, 6.2f, 23), target);
-            scene.drawShipPreview(debugShape >= 0 ? debugShape : Data.SHIPS[currentShip].shape, debugTeam, previewRot);
+            scene.drawShipPreview(debugShape >= 0 ? debugShape : Data.SHIPS[currentShip].shape, debugTeam, hangar[currentShip].paint, previewRot);
         } else if (screen == Screen.TITLE) {
             scene.lookAt(new V3(-6.2f, 7.5f, 24), new V3(-3.6f, 1.9f, 0));
-            scene.drawShipPreview(Data.SHIPS[currentShip].shape, 0, Quat.axis(0, 1, 0, .9f).mul(Quat.axis(0, 0, 1, (float) Math.sin(time * .6f) * .18f - .25f)));
+            scene.drawShipPreview(Data.SHIPS[currentShip].shape, 0, hangar[currentShip].paint, Quat.axis(0, 1, 0, .9f).mul(Quat.axis(0, 0, 1, (float) Math.sin(time * .6f) * .18f - .25f)));
         }
         ui.begin();
         if (screen == Screen.TITLE) { askName(); autoCheck(); }
@@ -476,6 +513,7 @@ public final class App {
         ui.gradV(0, 0, W, 46, 0x000000, .75f, 0);
         ui.text("SELECT MISSION", 62, 15, 15, Ui.INK, 1, 0);
         if (button("<", 12, 9, 38, 30, Ui.COBALT, false)) { mapPlaced = false; goBack(Screen.TITLE); }
+        ui.text("MEDAL POINTS " + Data.medalPoints(medals) + "/" + Data.MOST_POINTS, W - 14, 18, 7, Ui.AMBER, 1, 2);
         ui.text("DRAG TO EXPLORE", W - 14, H - 18, 7, Ui.COBALT, 1, 2);
     }
     private static int medalColor(int m) { return m == 3 ? 0xFFD54A : m == 2 ? 0xC8D4E0 : 0xC9803F; }
@@ -488,6 +526,14 @@ public final class App {
         ui.panel(14, 54, W * .56f, H - 68, .86f);
         ui.text(missionLabel(missionIdx) + "  /  " + Data.ENVS[m.env].name, 26, 64, 8, Ui.AMBER, 1, 0);
         ui.wrapped(m.brief, 26, 82, W * .56f - 26, 10, Ui.INK, 1);
+        if (missionIdx > 0) {
+            String[] need = {"FINISH THE MISSION", "WITHOUT LOSING YOUR SHIP", "SAME, OVER HALF HULL, PILOT OR ACE"};
+            for (int i = 0; i < 3; i++) {
+                boolean got = medals[missionIdx] > i;
+                ui.disc(31, H - 135 + i * 12, 3.5f, medalColor(i + 1), got ? 1 : .3f);
+                ui.text(need[i], 41, H - 138 + i * 12, 6, got ? Ui.INK : Ui.DIM, 1, 0);
+            }
+        }
         ui.rect(26, H - 94, W * .56f - 24, 1, Ui.DIM, .6f);
         ui.text("OBJECTIVE", 26, H - 86, 7, Ui.DIM, 1, 0);
         ui.wrapped(m.goal, 26, H - 73, W * .56f - 26, 9, Ui.GREEN, 1);
@@ -545,7 +591,7 @@ public final class App {
         ui.text("GUNS " + c.guns + "  PYLONS " + c.pylons + "  BAYS " + c.modules, sx + 8, sy + 70, 6.5f, Ui.DIM, 1, 0);
         ui.text("AMMO " + st.ammo + "  ROLLS " + st.evades, sx + 8, sy + 84, 6.5f, Ui.DIM, 1, 0);
         // Right: fitting
-        float x = W * .53f, w = W - x - 14, y = 48, rh = 33;
+        float x = W * .53f, w = W - x - 14, y = 48, rh = c.modules > 2 ? 32 : 33;
         if (row("FLIGHT", l.fighter ? "FIGHTER" : "INTERCEPTOR", x, y, w, rh)) { l.fighter = !l.fighter; hangarDetail = 9; save(); } y += rh + 4;
         if (row("GUN", Data.GUN_NAMES[l.gun], x, y, w, rh)) { l.gun = (l.gun + 1) % 3; hangarDetail = 0; save(); } y += rh + 4;
         if (row("PYLON", Data.SEC_NAMES[l.secondary], x, y, w, rh)) { l.secondary = (l.secondary + 1) % 3; hangarDetail = 1; save(); } y += rh + 4;
@@ -553,8 +599,18 @@ public final class App {
             if (row("BAY " + (i + 1), Data.MOD_NAMES[l.mods[i]], x, y, w, rh)) { cycleModule(l, i); hangarDetail = 2 + i; save(); }
             y += rh + 4;
         }
-        String info = hangarDetail == 9 ? (l.fighter ? "Fighter: rolls and pulls with no level flight. Harder, and turns tighter." : "Interceptor: banks to turn and keeps the horizon level.") : hangarDetail == 0 ? Data.GUN_INFO[l.gun] : hangarDetail == 1 ? Data.SEC_INFO[l.secondary] : hangarDetail >= 2 && hangarDetail - 2 < c.modules ? Data.MOD_INFO[l.mods[hangarDetail - 2]] : c.blurb;
+        int points = Data.medalPoints(medals);
+        if (row("PAINT", Data.PAINTS[l.paint].name, x, y, w, rh)) {
+            do l.paint = (l.paint + 1) % Data.PAINTS.length; while (Data.PAINTS[l.paint].points > points);
+            hangarDetail = 10; save();
+        }
+        y += rh + 4;
+        String info = hangarDetail == 10 ? paintInfo(points) : hangarDetail == 9 ? (l.fighter ? "Fighter: rolls and pulls with no level flight. Harder, and turns tighter." : "Interceptor: banks to turn and keeps the horizon level.") : hangarDetail == 0 ? Data.GUN_INFO[l.gun] : hangarDetail == 1 ? Data.SEC_INFO[l.secondary] : hangarDetail >= 2 && hangarDetail - 2 < c.modules ? Data.MOD_INFO[l.mods[hangarDetail - 2]] : c.blurb;
         ui.wrapped(info, x + 2, y + 5, w, 8, Ui.AMBER, 1);
+    }
+    private static String paintInfo(int points) {
+        for (Data.PaintJob p : Data.PAINTS) if (p.points > points) return "Next: " + p.name + " at " + p.points + " medal points. You have " + points + ". Bronze is 1, silver 2, gold 3.";
+        return "Every paint earned.";
     }
     private void cycleModule(Loadout l, int slot) {
         int v = l.mods[slot];
@@ -590,7 +646,10 @@ public final class App {
         if (row("MUSIC", Math.round(musicVol * 100) + "%", x1, y0 + 2 * (rh + g), colW, rh)) { musicVol = musicVol >= .95f ? 0 : musicVol + .25f; applyAudio(); save(); }
         if (row("DIFFICULTY", Data.DIFFICULTY[difficulty], x1, y0 + 3 * (rh + g), colW, rh)) { difficulty = (difficulty + 1) % 3; save(); }
         if (row("FRAME RATE", maxRefresh ? "DISPLAY MAXIMUM" : "60", x1, y0 + 4 * (rh + g), colW, rh)) { maxRefresh = !maxRefresh; plat.setMaxRefresh(maxRefresh); save(); }
-        fov = slider("VERTICAL FIELD OF VIEW", Math.round(fov) + " DEG", fov, FOV_MIN, FOV_MAX, x0, y0 + 5 * (rh + g), W - 28, 44);
+        fov = slider("VERTICAL FIELD OF VIEW", Math.round(fov) + " DEG", fov, FOV_MIN, FOV_MAX, x0, y0 + 5 * (rh + g), colW, 44);
+        if (row("MUSIC TEST", musicVol <= 0 ? "MUSIC IS OFF" : musicTest < 0 ? "PLAY" : (musicTest + 1) + "/" + Synth.M_COUNT + "  " + Synth.trackName(musicTest).toUpperCase(java.util.Locale.ROOT), x1, y0 + 5 * (rh + g), colW, 44)) {
+            musicTest = musicTest + 1 >= Synth.M_COUNT ? -1 : musicTest + 1; musicTestAt = time; synth.intensity = 0;
+        }
         float y1 = y0 + 5 * (rh + g) + 49, w3 = (W - 28 - 16) / 3;
         if (row("UPDATE CHECK", autoUpdate ? "ON OPENING" : "OFF", x0, y1, w3, rh)) { autoUpdate = !autoUpdate; save(); }
         Update.State us = plat.update().state;
@@ -795,7 +854,8 @@ public final class App {
 
     private void beginMatch(World w, Ship m) {
         world = w; me = m; acc = 0; screen = Screen.PLAY; resultApplied = false;
-        throttleSet = .7f; lastComm = w.commSeq - w.comm.size(); commQueue.clear(); feed.clear();
+        throttleSet = .7f; lastComm = w.commSeq - w.comm.size(); commQueue.clear(); feed.clear(); edgeTaught = false;
+        heardAlive = m.alive; heardShield = m.shield; heardSpeed = 0; heardCloak = false; heardLowHull = false; heardButtons = 0; heardNear = 0;
         scene.loadEnv(w.mission != null ? w.mission.env : w.cfg.env, w);
         scene.snapCamera(m);
         plat.recenterTilt();
@@ -986,17 +1046,54 @@ public final class App {
     private float hitMarkT, hitSoundAt, killT, killAt = -99;
     private int streak;
     private String killText = "";
+    // What the ship was doing last frame, so a change can be given its sound.
+    private float heardShield, heardSpeed, lastGunAt = -9, lastOtherShotAt = -9, lastWhizAt = -9, myLaunchAt = -9;
+    private boolean heardAlive = true, heardCloak, heardLowHull;
+    private int heardButtons, heardNear;
+
+    /**
+     * The sounds that follow from what the ship is doing, rather than from an event: the engine, boost, the
+     * shield going down and coming back, cloak, bumps, buttons that can't do anything, near misses and locks.
+     */
     private void updateAudio(float dt) {
         synth.engineLevel = me.alive ? .55f + me.throttle * .45f : 0;
         synth.engineBoost = me.alive && me.boosting ? 1 : 0;
-        if (synth.engineBoost > 0 && !wasBoosting) synth.play(Synth.S_BOOST, .5f);
-        wasBoosting = synth.engineBoost > 0;
+        boolean boosting = synth.engineBoost > 0;
+        if (boosting && !wasBoosting) synth.play(Synth.S_BOOST, .55f);
+        if (!boosting && wasBoosting && me.alive) synth.play(Synth.S_BOOST_END, .4f);
+        wasBoosting = boosting;
         synth.enginePitch = me.alive ? me.speed / 220f : 0;
         float danger = 0;
         for (Ship s : world.ships) if (s.alive && s.team != me.team && s.pos.dist(me.pos) < 600) danger += .3f;
+        for (World.Missile m : world.missiles) if (m.target == me.id && me.alive) danger += .4f;
         synth.intensity += (Math.min(1, danger) - synth.intensity) * Math.min(1, dt * .8f);
+
+        if (me.alive && !heardAlive) synth.play(Synth.S_SPAWN, .7f);
+        if (!me.alive && heardAlive) synth.play(Synth.S_DEATH, .9f);
+        if (me.alive && heardAlive) {
+            if (heardShield > 0 && me.shield <= 0) synth.play(Synth.S_SHIELD_DOWN, .8f);
+            else if (me.shield - heardShield > me.st.shield * .3f) synth.play(Synth.S_CELL, .7f); // Only a cell fills it that fast.
+            else if (heardShield <= 0 && me.shield > 0) synth.play(Synth.S_SHIELD_UP, .5f);
+            boolean low = me.hull < me.st.hull * .3f;
+            if (low && !heardLowHull) synth.play(Synth.S_ALARM, .7f);
+            heardLowHull = low;
+            if (me.cloaked() != heardCloak) synth.play(Synth.S_CLOAK, .6f, 0, me.cloaked() ? 1 : 1.35f);
+            // Losing a third of your speed in an instant only happens by flying into something.
+            if (heardSpeed > 30 && me.speed < heardSpeed * .72f) { synth.play(Synth.S_BUMP, .95f); plat.vibrate(40); scene.addShake(.3f); }
+            // A press that could do nothing gets a flat knock, so it doesn't feel ignored.
+            int pressed = me.in.buttons & ~heardButtons;
+            if ((pressed & World.BTN_EVADE) != 0 && me.rollT < World.ROLL_TIME - .2f) synth.play(Synth.S_DENY, .6f);
+            if ((pressed & World.BTN_MISSILE) != 0 && time - myLaunchAt > .3f && me.missileCd <= 0) synth.play(Synth.S_DENY, .6f);
+            // Enemy shots passing close by.
+            int near = 0; float side = 0;
+            for (World.Bolt b : world.bolts) if (b.team != me.team && b.pos.dist2(me.pos) < 18 * 18) { near++; side = b.pos.minus(me.pos).dot(scene.camRight); }
+            if (near > heardNear && time - lastWhizAt > .11f) { synth.play(Synth.S_WHIZ, .5f, V3.clamp(side / 10, -1, 1)); lastWhizAt = time; }
+            heardNear = near;
+        } else { heardLowHull = false; heardNear = 0; }
+        heardAlive = me.alive; heardShield = me.shield; heardSpeed = me.speed; heardCloak = me.cloaked(); heardButtons = me.in.buttons;
+
         lockSoundT -= dt;
-        if (me.alive && me.lockT > 0 && me.lockT < 1 && lockSoundT <= 0) { lockSoundT = .32f - me.lockT * .22f; synth.play(Synth.S_LOCK, .5f); }
+        if (me.alive && me.lockT > 0 && me.lockT < 1 && lockSoundT <= 0) { lockSoundT = .32f - me.lockT * .22f; synth.play(Synth.S_LOCK, .5f, 0, 1 + me.lockT * .25f); } // The pips climb as it closes.
         boolean locked = me.alive && me.lockT >= 1;
         if (locked && !wasLocked) synth.play(Synth.S_LOCKED, .7f);
         wasLocked = locked;
@@ -1005,30 +1102,51 @@ public final class App {
         if (missileWarn > 0 && ((int) (time * 6)) != ((int) ((time - dt) * 6)) && ((int) (time * 6)) % 2 == 0) synth.play(Synth.S_WARN, .6f);
     }
 
+    /** The sounds of things that happen in the world, placed left or right and quieter with distance. */
     private void reactToEvents() {
         for (Event e : scene.freshEvents) {
             float d = me.pos.dist(new V3(e.x, e.y, e.z));
             float g = Math.max(.05f, 1 - d / 900f);
             float pan = d < 1 ? 0 : new V3(e.x, e.y, e.z).minus(me.pos).dot(scene.camRight) / d;
+            Ship by = e.a >= 0 && e.a < world.ships.size() ? world.ships.get(e.a) : null;
             switch (e.type) {
                 case World.EV_SHOT: {
-                    boolean mine = e.a == me.id;
                     int kind = e.b & 15, team = (e.b >> 4) & 15;
-                    if (mine) synth.play(kind == Data.GUN_BEAM ? Synth.S_BEAM : kind == Data.GUN_SCATTER ? Synth.S_SCATTER : Synth.S_PULSE, .6f);
-                    else if (d < 500) synth.play(team == 1 ? Synth.S_ENEMY : Synth.S_PULSE, g * .3f, pan);
+                    if (e.a == me.id) {
+                        // A ship with four guns fires them together: that is one sound, not four on top of each other.
+                        if (time - lastGunAt < .045f) break;
+                        lastGunAt = time;
+                        synth.play(kind == Data.GUN_BEAM ? Synth.S_BEAM : kind == Data.GUN_SCATTER ? Synth.S_SCATTER : Synth.S_PULSE, kind == Data.GUN_PULSE ? .6f : .72f);
+                    } else if (d < 500 && time - lastOtherShotAt > .03f) {
+                        lastOtherShotAt = time;
+                        if (team == me.team) synth.play(kind == Data.GUN_BEAM ? Synth.S_BEAM : kind == Data.GUN_SCATTER ? Synth.S_SCATTER : Synth.S_PULSE, g * .28f, pan);
+                        else {
+                            // Bigger enemies fire deeper: drones yap, hunters and aces bark, turrets thud.
+                            float pitch = by == null ? .7f : by.loadout.ship == Data.DRONE ? 1.25f : by.loadout.ship == Data.HUNTER ? .82f : 1;
+                            synth.play(Synth.S_ENEMY, g * .34f, pan, by != null && by.ace ? pitch * .85f : pitch);
+                        }
+                    }
                     break;
                 }
-                case World.EV_BOOM: synth.play(e.b > 90 ? Synth.S_BIG_BOOM : Synth.S_BOOM, Math.max(.2f, g), pan); break;
+                case World.EV_BOOM: synth.play(e.b < 30 ? Synth.S_POP : e.b > 90 ? Synth.S_BIG_BOOM : Synth.S_BOOM, e.a == me.id ? 1 : Math.max(.2f, g), pan); break;
                 case World.EV_HIT:
-                    if (e.a >= 2 && e.b == me.id) { synth.play(Synth.S_HIT, 1); plat.vibrate(25); hurtFlash = 1; }
-                    else if ((int) e.vx == me.id && e.a >= 1) { // One of my shots landed.
+                    if (e.a >= 2 && e.b == me.id) { // Something hit me: the shield takes it with a buzz, the hull with a crunch.
+                        synth.play(me.shield > 0 ? Synth.S_SHIELD_HIT : Synth.S_HIT, e.a == 3 ? 1 : .85f, pan * .6f, e.a == 3 ? .8f : 1);
+                        plat.vibrate(e.a == 3 ? 60 : 25); hurtFlash = 1;
+                    } else if ((int) e.vx == me.id && e.a >= 1) { // One of my shots landed.
                         hitMarkT = .16f;
-                        if (time - hitSoundAt > .07f) { synth.play(Synth.S_TICK, .5f); hitSoundAt = time; }
+                        Ship hit = e.a >= 2 && e.b >= 0 && e.b < world.ships.size() ? world.ships.get(e.b) : null;
+                        if (time - hitSoundAt > .07f) { synth.play(hit != null && hit.shield > 0 ? Synth.S_TICK : Synth.S_TICK_HULL, .55f); hitSoundAt = time; }
                     }
-                    else if (d < 300) synth.play(Synth.S_HIT, g * .5f, pan);
+                    else if (d < 300) synth.play(Synth.S_TICK_HULL, g * .35f, pan, .8f);
                     break;
-                case World.EV_LAUNCH: synth.play(Synth.S_LAUNCH, e.a == me.id ? .9f : g * .5f, e.a == me.id ? 0 : pan); break;
-                case World.EV_FLARE: synth.play(Synth.S_FLARE, e.a == me.id ? 1 : g * .4f, e.a == me.id ? 0 : pan); break;
+                case World.EV_LAUNCH: {
+                    boolean mine = e.a == me.id;
+                    if (mine) myLaunchAt = time;
+                    synth.play(e.b == Data.SEC_TORPEDO ? Synth.S_TORP : Synth.S_LAUNCH, mine ? .9f : g * .5f, mine ? 0 : pan, e.b == Data.SEC_ANTIMATTER ? .8f : 1);
+                    break;
+                }
+                case World.EV_FLARE: synth.play(Synth.S_ROLL, e.a == me.id ? .9f : g * .4f, e.a == me.id ? (e.b == 1 ? .5f : -.5f) : pan); break;
                 case World.EV_LIGHTNING: synth.play(Synth.S_THUNDER, .8f); break;
                 case World.EV_KILL: {
                     String killer = e.a >= 0 && e.a < world.ships.size() ? world.ships.get(e.a).name : "CRASH";
@@ -1038,7 +1156,7 @@ public final class App {
                     if (e.a == me.id && foe) {
                         streak = time - killAt < 10 ? streak + 1 : 1;
                         killAt = time; killT = 2.4f; killText = victim + " DESTROYED"; hitMarkT = .35f;
-                        synth.play(Synth.S_KILL, .7f); scene.addShake(.25f);
+                        synth.play(Synth.S_KILL, .7f, 0, Math.min(1.34f, 1 + (streak - 1) * .06f)); scene.addShake(.25f); // Each kill in a row rings a little higher.
                     }
                     if (world.mission == null || e.a == me.id) { feed.add(new String[]{killer, victim}); feedT.add(4f); if (feed.size() > 3) { feed.remove(0); feedT.remove(0); } }
                     if (e.b == me.id) plat.vibrate(220);
@@ -1051,7 +1169,7 @@ public final class App {
                 case World.EV_FLAG:
                     String who = e.a >= 0 && e.a < world.ships.size() ? world.ships.get(e.a).name : "";
                     status(e.b == 0 ? who + " HAS THE FLAG" : e.b == 1 ? who + " RETURNED A FLAG" : who + " SCORED");
-                    synth.play(Synth.S_LOCKED, .8f);
+                    synth.play(e.b == 2 ? Synth.S_AWARD : Synth.S_LOCKED, .8f);
                     break;
                 default:
             }
@@ -1074,18 +1192,61 @@ public final class App {
             ui.gradH(0, 0, 70, H, Ui.RED, hurtFlash * .45f, 0); ui.gradH(W - 70, 0, 70, H, Ui.RED, 0, hurtFlash * .45f);
             ui.gradV(0, 0, W, 50, Ui.RED, hurtFlash * .35f, 0); ui.gradV(0, H - 50, W, 50, Ui.RED, 0, hurtFlash * .35f);
         }
+        ui.outline = world.env.ground ? .75f : 0; // Titan's sky is bright orange.
         targets();
         arrows();
         if (me.alive) crosshair(dt);
         radar();
+        objectiveBar();
+        topInfo(dt);
+        zoneWarning();
+        float edge = ui.outline;
+        ui.outline = 0; // These have plates of their own.
         killBanner(dt);
         gaugeAndButtons();
-        objectiveBar();
         comms(dt);
-        topInfo(dt);
         awardPopup(dt);
-        if (me.alive && me.boundaryT > 0) ui.text("RETURNING TO COMBAT ZONE", W / 2, H * .2f, 10, Ui.AMBER, 1, 1);
+        ui.outline = edge;
         if (missileWarn > 0 && ((int) (time * 6)) % 2 == 0) { ui.text("MISSILE", W / 2, H * .68f, 15, Ui.RED, 1, 1); }
+        ui.outline = 0;
+    }
+
+    private boolean wasNearEdge, edgeTaught;
+
+    /**
+     * Says the edge of the combat zone is coming before the ship reaches it, with the distance, and points an
+     * arrow back toward the middle. Past the edge the ship is being pulled back in: say that instead. In free
+     * flight and the tutorials, Varga explains it the first time.
+     */
+    private void zoneWarning() {
+        if (!me.alive) { wasNearEdge = false; return; }
+        float W = ui.w, H = ui.h;
+        boolean returning = me.boundaryT > 0;
+        float[] lim = world.zone(), p = {me.pos.x, me.pos.y, me.pos.z}, v = {me.vel.x, me.vel.y, me.vel.z};
+        float soonest = 99, dist = 0;
+        for (int axis = 0; axis < 3; axis++) for (int sign = -1; sign <= 1; sign += 2) {
+            if (axis == 1 && sign < 0 && world.env.ground) continue;
+            float d = lim[axis] - sign * p[axis], closing = sign * v[axis];
+            if (d > 0 && closing > 8 && d / closing < soonest) { soonest = d / closing; dist = d; }
+        }
+        boolean near = !returning && soonest < 3.2f;
+        if (near && !wasNearEdge) synth.play(Synth.S_EDGE, .7f);
+        wasNearEdge = near;
+        if (!near && !returning) return;
+        if (!edgeTaught && world.mission != null && missionIdx < Data.FIRST_MISSION && host == null && client == null) {
+            edgeTaught = true;
+            commQueue.add(0, "VARGA: That grid is the edge of the combat zone. Turn the way the arrow points.");
+        }
+        String msg = returning ? "OUTSIDE THE COMBAT ZONE" : "ZONE EDGE " + (int) (dist / 10) * 10 + "M   TURN BACK";
+        if (returning || soonest > 1.2f || ((int) (time * 7)) % 2 == 0) ui.text(msg, W / 2, H * .2f, 10, returning ? Ui.RED : Ui.AMBER, 1, 1);
+        // The arrow beside the message points at the middle of the zone. Up here it never covers the ship.
+        V3 to = new V3(-me.pos.x, (world.env.ground ? world.height(0, 0) + 200 : 0) - me.pos.y, -me.pos.z);
+        float x = to.dot(scene.camRight), y = to.dot(scene.camUp), l = (float) Math.sqrt(x * x + y * y);
+        if (l < 1 || to.dot(scene.camFwd) > .96f * to.len()) return; // Already pointing at it.
+        x /= l; y /= l;
+        float cx = W / 2 - Ui.textW(msg, 10) / 2 - 22, cy = H * .2f + 5, s = 8;
+        if (ui.outline > 0) ui.disc(cx, cy, 14, 0x040A14, .5f);
+        ui.quad(cx + x * s * 1.5f, cy - y * s * 1.5f, cx - x * s + y * s, cy + y * s + x * s, cx - x * s * .3f, cy + y * s * .3f, cx - x * s - y * s, cy + y * s - x * s, returning ? Ui.RED : Ui.AMBER, 1);
     }
 
     private static final float ARC = .82f; // Half the sweep of the status arcs, in radians.
@@ -1117,10 +1278,8 @@ public final class App {
             if (i == me.evades) ui.arc(x, y, r1, a1 - seg * Math.min(1, me.evadeRegen / me.st.evadeRegen), a1, 1.8f, Ui.DIM, 1); // Recharging
         }
         float lx = (float) Math.cos(ARC) * (r2 + 4), ly = (float) Math.sin(ARC) * (r2 + 4) + 3;
-        if (killT <= 0 || y + ly + 14 < ui.h - 82) { // They give way to the kill banner when it would cover them.
             ui.text("SHIELD", x - lx, y + ly, 5, Ui.COBALT, .8f, 2); ui.text("HULL " + (int) Math.ceil(me.hull), x - lx, y + ly + 8, 5, low ? Ui.RED : Ui.DIM, .9f, 2);
             ui.text("BOOST", x + lx, y + ly, 5, Ui.AMBER, .8f, 0); ui.text("ROLL " + me.evades, x + lx, y + ly + 8, 5, Ui.DIM, .9f, 0);
-        }
 
         // Horizon bars either side: they tilt as you bank and slide as you climb or dive.
         float hx = scene.camUp.y, hy = scene.camRight.y, hl2 = (float) Math.sqrt(hx * hx + hy * hy);
@@ -1150,16 +1309,17 @@ public final class App {
         }
     }
 
-    /** Under the reticle: what you just destroyed, and what it paid. */
+    /** At the left edge, clear of the ship and the reticle: what you just destroyed, and what it paid. */
     private void killBanner(float dt) {
         if (killT <= 0) return;
         killT -= dt;
-        float W = ui.w, y = ui.h - 76, a = Math.min(1, killT * 2.5f);
-        String bonus = (streak == 2 ? "DOUBLE KILL   " : streak == 3 ? "TRIPLE KILL   " : streak > 3 ? streak + " IN A ROW   " : "") + "SHIELD AND MISSILES RESTORED";
-        float bw = Math.max(Ui.textW(killText, 9), Ui.textW(bonus, 6)) + 28;
-        ui.plate(W / 2 - bw / 2, y - 6, bw, 34, 7, 0x071226, .78f * a); ui.rect(W / 2 - bw / 2, y - 6, 2, 27, Ui.AMBER, a);
-        ui.text(killText, W / 2, y, 9, Ui.AMBER, a, 1);
-        ui.text(bonus, W / 2, y + 14, 6, Ui.INK, a * .9f, 1);
+        float x = 10, y = 126, a = Math.min(1, killT * 2.5f);
+        String run = streak == 2 ? "DOUBLE KILL" : streak == 3 ? "TRIPLE KILL" : streak > 3 ? streak + " IN A ROW" : "", pay = "SHIELD AND MISSILES RESTORED";
+        float bw = Math.max(Ui.textW(killText, 9), Ui.textW(pay, 5.5f)) + 24, bh = run.isEmpty() ? 34 : 46;
+        ui.plate(x, y - 7, bw, bh, 7, 0x071226, .78f * a); ui.rect(x, y - 7, 2, bh - 7, Ui.AMBER, a);
+        ui.text(killText, x + 11, y, 9, Ui.AMBER, a, 0);
+        if (!run.isEmpty()) ui.text(run, x + 11, y + 14, 7, Ui.INK, a, 0);
+        ui.text(pay, x + 11, y + (run.isEmpty() ? 14 : 27), 5.5f, Ui.INK, a * .9f, 0);
     }
 
     private void targets() {
@@ -1397,7 +1557,7 @@ public final class App {
     /** Radio strip across the top: the commander's portrait and her words typed out, as in the original. */
     private void comms(float dt) {
         commT -= dt;
-        if (commT <= 0 && !commQueue.isEmpty()) { commNow = commQueue.remove(0); commDur = 3.5f + commNow.length() * .05f; commT = commDur; synth.play(Synth.S_CLICK, .5f); }
+        if (commT <= 0 && !commQueue.isEmpty()) { commNow = commQueue.remove(0); commDur = 3.5f + commNow.length() * .05f; commT = commDur; synth.play(Synth.S_RADIO, .5f); }
         if (commT <= 0 || commNow.isEmpty()) return;
         float x = 126, y = 8, w = ui.w - x - 122, h = 42, a = Math.min(1, commT * 2);
         ui.rect(x, y, w, h, 0x061226, .72f * a); ui.rect(x, y + h - 1, w, 1, Ui.COBALT, .8f * a);
@@ -1472,9 +1632,9 @@ public final class App {
     }
 
     // ---- End of match ----------------------------------------------------------------------
-    private float resultT;
+    private float resultT; private String newPaint = "";
     private void endMatch() {
-        screen = Screen.RESULT; resultT = 0;
+        screen = Screen.RESULT; resultT = 0; newPaint = "";
         save(); // Keeps the kill count.
         synth.engineLevel = 0;
         boolean teamWon = (world.state == World.TEAM0_WON) == (me.team == 0);
@@ -1485,7 +1645,10 @@ public final class App {
             if (me.deaths == 0) m = 2;
             if (me.deaths == 0 && me.hull > me.st.hull * .5f && difficulty > 0) m = 3;
             resultMedal = m;
+            int before = Data.medalPoints(medals);
             medals[missionIdx] = Math.max(medals[missionIdx], m);
+            int after = Data.medalPoints(medals);
+            for (Data.PaintJob p : Data.PAINTS) if (p.points > before && p.points <= after) newPaint = p.name;
             if (missionIdx >= Data.FIRST_MISSION) unlock(6, "FIRST MISSION COMPLETE");
             boolean all = true;
             for (int i = Data.FIRST_MISSION; i < medals.length; i++) if (medals[i] == 0) all = false;
@@ -1527,6 +1690,7 @@ public final class App {
             ui.disc(W / 2 - 54, y + 7, 7, medalColor(resultMedal), 1);
             ui.text(names[resultMedal] + " MEDAL", W / 2 + 8, y + 2, 10, medalColor(resultMedal), 1, 1);
             y += 24;
+            if (!newPaint.isEmpty()) { ui.text("NEW PAINT: " + newPaint + ". FIT IT IN THE HANGAR.", W / 2, y - 2, 7, Ui.AMBER, 1, 1); y += 16; }
         }
         ArrayList<Ship> list = new ArrayList<>();
         for (Ship s : world.ships) if (s.active && !s.name.startsWith("HOLLOW")) list.add(s);
@@ -1576,6 +1740,8 @@ public final class App {
     public void debugKill() { killT = 2.4f; killText = "ACE BANE DESTROYED"; streak = 2; hitMarkT = .35f; }
     public float debugThrottle = -1; // 0 to 1 holds the throttle there; 2 also boosts.
     public void debugSettings() { screen = Screen.SETTINGS; }
+    public void debugMedals(int m) { java.util.Arrays.fill(medals, m); medals[0] = 0; }
+    public void debugPaint(int p) { for (Loadout l : hangar) l.paint = p; }
     public void debugHangar(float t) { screen = Screen.HANGAR; time = t; }
     public void debugAward() { awards = 0; unlock(0, "5 ENEMIES DESTROYED"); }
     public void debugShip(int ship) { currentShip = ship; }

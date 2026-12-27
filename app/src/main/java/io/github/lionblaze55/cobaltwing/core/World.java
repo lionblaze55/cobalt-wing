@@ -206,7 +206,7 @@ public final class World {
         for (int[] w : m.waves) max = Math.max(max, w[0] + w[1] + w[2]);
         String[] wing = {"VOSS", "TANAKA", "OKAFOR"};
         for (int i = 0; i < m.wingmen; i++) {
-            Ship s = addShip(wing[i], 0, new Loadout(i == 0 ? Data.AVENGER : i == 1 ? Data.BATTLESTAR : Data.RESILIENT, Data.GUN_PULSE, Data.SEC_MISSILE, Data.MOD_SHIELD), true);
+            Ship s = addShip(wing[i], 0, new Loadout(i == 0 ? Data.TALON : i == 1 ? Data.BROADSIDE : Data.BULWARK, Data.GUN_PULSE, Data.SEC_MISSILE, Data.MOD_SHIELD), true);
             s.aim = 0.75f;
         }
         reservePool(max);
@@ -316,18 +316,34 @@ public final class World {
         }
     }
 
+    /**
+     * The combat zone is a box around the middle of the arena: this far out along x, y and z. Over ground the
+     * floor is the ground itself, and the ceiling is a little higher.
+     */
+    public float[] zone() { return new float[]{env.arena, env.arena + (env.ground ? 150 : 0), env.arena}; }
+
+    /** The most of the stick the edge of the zone ever takes. */
+    private static final float EDGE_LEAN = .65f;
+    /** How far a coordinate is beyond the limit, keeping its sign; 0 inside. */
+    private static float past(float v, float lim) { return v > lim ? v - lim : v < -lim ? v + lim : 0; }
+
     /** Runs flight physics. Clients also use it to predict their own ship. */
     public void flight(Ship s, float dt) {
         Input in = s.in;
         float inPitch = in.pitch, inRoll = in.roll;
-        float a = env.arena;
-        boolean out = Math.abs(s.pos.x) > a || Math.abs(s.pos.z) > a || Math.abs(s.pos.y) > a + (env.ground ? 150 : 0);
-        if (out) s.boundaryT = 2.2f;
-        if (s.boundaryT > 0) {
-            s.boundaryT -= dt;
+        // Past the edge of the zone the ship leans toward the middle, more the deeper it goes, but the pilot always
+        // keeps some of the stick. A drift back inside that grows with depth is what actually holds the line.
+        float[] lim = zone();
+        float ox = past(s.pos.x, lim[0]), oy = past(s.pos.y, lim[1]), oz = past(s.pos.z, lim[2]);
+        float deep = Math.max(Math.abs(ox), Math.max(Math.abs(oy), Math.abs(oz)));
+        if (deep > 0) {
+            s.boundaryT = .4f;
+            float lean = Math.min(EDGE_LEAN, .15f + deep / 150 * .5f);
             float[] st = Bot.steer(s, new V3(0, env.ground ? height(0, 0) + 200 : 0, 0));
-            inPitch = st[0]; inRoll = st[1];
-        }
+            inPitch = V3.clamp(inPitch, -1, 1) * (1 - lean) + st[0] * lean;
+            inRoll = V3.clamp(inRoll, -1, 1) * (1 - lean) + st[1] * lean;
+            s.pos.x -= ox * dt; s.pos.y -= oy * dt; s.pos.z -= oz * dt;
+        } else if (s.boundaryT > 0) s.boundaryT -= dt;
         float turn = s.st.turn;
         if (!s.loadout_fighter()) {
             float want = V3.clamp(inRoll, -1, 1) * 1.05f;

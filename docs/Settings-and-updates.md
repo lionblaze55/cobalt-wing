@@ -8,9 +8,30 @@
 | View | First person, cockpit or chase. You can also switch in flight. |
 | Callsign | Your name in multiplayer. The game asks for it the first time it opens. |
 | Sound, Music | Volume. |
+| Music test | Plays each piece in turn. Battle pieces build from quiet to full over about 20 seconds. |
 | Difficulty | Cadet, Pilot or Ace: how hard enemies hit and how well they aim. |
 | Frame rate | Display maximum, or 60 to save battery. |
 | Vertical field of view | 40 to 90 degrees. |
+
+## Music
+
+Each part of the game has its own piece. They are all played by the game's synthesizer; there are no audio files.
+
+| Piece | Where it plays |
+|---|---|
+| Cobalt Wing | The title screen, Settings and How to fly. |
+| Hangar Deck | The hangar, bot battle setup and the multiplayer screens. |
+| Briefing | The mission map and briefings. |
+| Intercept | Battles in High Orbit and Luna Shipyard. |
+| Slingshot | Battles in the Kuiper Belt and Saturn's rings. |
+| Drift | Battles in the Plasma Nebula and the Ion Storm. |
+| Siege | Battles over Titan and at the Hollow Citadel. |
+| Mission Complete | A fanfare, then the score screen after a win. |
+| Adrift | The score screen after a loss. |
+
+Battle pieces start with only a few instruments. Bass, drums and the lead come in as enemies get close or a missile
+is chasing you, and drop out again when the sky is clear. An enemy ace, or a badly damaged ship, adds an edge.
+The music is muffled while the game is paused.
 
 ## Updates
 

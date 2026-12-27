@@ -69,12 +69,34 @@ public class SimTest {
           for (int t = 0; t < 60; t++) w.step();
           check(i.pos.x > i0.x + 10, "Interceptor stick right turns right (dx " + (i.pos.x - i0.x) + ")");
           check(f.pos.y > f0.y + 10, "Fighter stick back climbs (dy " + (f.pos.y - f0.y) + ")"); }
+        // The edge of the zone: a pilot who flies straight out at full boost is held, always keeps some steering, and one who lets go comes home.
+        for (int env : new int[]{0, 6}) for (int fighter = 0; fighter < 2; fighter++) for (int face = 0; face < 3; face++) {
+            float worst = 0; int home = -1; float differ = 0;
+            for (int run = 0; run < 3; run++) { // 0 fights the pull, 1 lets go, 2 steers the other way from 0
+                Config c = new Config(); c.mode = World.MODE_TDM; c.env = env; Loadout l = new Loadout(0, 0, 0, Data.MOD_BURNER); l.fighter = fighter == 1;
+                c.roster.add(new Slot("P", 0, l, false)); World w = new World(c, true); Ship p = w.ships.get(0); float[] lim = w.zone();
+                p.pos.set(face == 0 ? new V3(lim[0] - 50, 400, 0) : face == 1 ? new V3(0, lim[1] - 50, 0) : new V3(0, 400, lim[2] - 50));
+                p.yaw = face == 0 ? -1.5708f : face == 2 ? 3.1416f : 0; p.pitch = face == 1 ? 1.4f : 0; p.rot.set(Quat.yawPitchBank(p.yaw, p.pitch, 0));
+                for (int t = 0; t < 60 * 20; t++) {
+                    p.in.throttle = 1; p.in.buttons = World.BTN_BOOST; p.in.roll = run == 0 ? 1 : run == 2 ? -1 : 0; p.in.pitch = run == 0 && face == 1 ? 1 : 0;
+                    w.step();
+                    float out = Math.max(Math.abs(p.pos.x) - lim[0], Math.max(Math.abs(p.pos.y) - lim[1], Math.abs(p.pos.z) - lim[2]));
+                    if (run == 0) worst = Math.max(worst, out);
+                    if (run == 1 && home < 0 && t > 60 && out < 0) home = t;
+                }
+                if (run == 0) differ = p.pos.x + p.pos.z; if (run == 2) differ = Math.abs(differ - p.pos.x - p.pos.z);
+            }
+            check(worst < 300 && home > 0 && home < 60 * 12 && differ > 1, Data.ENVS[env].name + " edge " + (fighter == 1 ? "fighter" : "interceptor") + " face " + face + ": at most " + (int) worst + "m out, home in " + home / 60 + "s");
+        }
         // Loadouts change stats and network garbage is rejected.
         { Loadout l = new Loadout(3, 1, 2, Data.MOD_SHIELD, Data.MOD_ARMOR); l.fighter = true;
           Data.Stats st = new Data.Stats(l), base = new Data.Stats(new Loadout(3, 0, 0));
           check(st.hull > base.hull && st.shield > base.shield && st.ammo == 4, "Loadout modules change stats");
           Loadout b = Loadout.decode("99,-3,77,50,1,1,1"); check(b.ship == 1 && b.gun == 0 && b.mods[0] == 0, "Bad loadout data is sanitized");
           check(Loadout.decode(l.encode()).encode().equals(l.encode()), "Loadout survives save and load"); }
+        { Loadout l = new Loadout(2, 0, 0); l.paint = 5; check(Loadout.decode(l.encode()).paint == 5 && Loadout.decode("1,0,0,0,0,0,0,0").paint == 0 && Loadout.decode("1,0,0,0,0,0,0,0,99").paint == 0, "Paint survives saving, and old or bad data gets the default");
+          int[] gold = new int[Data.MISSIONS.length]; java.util.Arrays.fill(gold, 3); gold[0] = 0;
+          check(Data.medalPoints(gold) == Data.MOST_POINTS && Data.PAINTS[Data.PAINTS.length - 1].points <= Data.MOST_POINTS, "Every paint can be earned"); }
         System.out.println(fails == 0 ? "ALL PASS" : fails + " FAILED");
         System.exit(fails == 0 ? 0 : 1);
     }

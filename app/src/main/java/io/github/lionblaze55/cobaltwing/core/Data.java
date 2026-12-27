@@ -19,18 +19,18 @@ public final class Data {
     }
 
     public static final ShipClass[] SHIPS = {
-        // The four roles StarPagga offered. Any of them can fly as an interceptor or a fighter.
-        new ShipClass("SCOUT", "Gives up heavy weapons and shields for speed and agility.", false, 70, 60, 165, 1.5f, 3.4f, 2, 1, 2, 0),
-        new ShipClass("AVENGER", "Carries more missiles and a targeting system that locks faster.", false, 100, 90, 140, 1.25f, 3f, 2, 2, 2, 3),
-        new ShipClass("BATTLESTAR", "A bigger reactor powers double the pulse lasers.", false, 110, 85, 136, 1.2f, 2.9f, 4, 1, 2, 5),
-        new ShipClass("RESILIENT", "Extra shield generators. Takes far more punishment.", false, 150, 180, 118, 1f, 2.6f, 2, 1, 3, 2),
+        // Any of the first four can fly as an interceptor or a fighter.
+        new ShipClass("DART", "Gives up heavy weapons and shields for speed and agility.", false, 70, 60, 165, 1.5f, 3.4f, 2, 1, 2, 0),
+        new ShipClass("TALON", "Carries more missiles and a targeting system that locks faster.", false, 100, 90, 140, 1.25f, 3f, 2, 2, 2, 3),
+        new ShipClass("BROADSIDE", "A bigger reactor powers double the pulse lasers.", false, 110, 85, 136, 1.2f, 2.9f, 4, 1, 2, 5),
+        new ShipClass("BULWARK", "Extra shield generators. Takes far more punishment.", false, 150, 180, 118, 1f, 2.6f, 2, 1, 3, 2),
         // Enemy classes
         new ShipClass("DRONE", "", false, 45, 0, 110, 0.9f, 3f, 1, 0, 0, 8),
         new ShipClass("RAIDER", "", false, 70, 35, 130, 1.1f, 3f, 1, 1, 0, 9),
         new ShipClass("HUNTER", "", true, 90, 70, 145, 1.4f, 3f, 2, 1, 0, 10),
     };
     /** Index 0-3 are selectable. 4+ are the Hollow, flown only by the enemy. */
-    public static final int PLAYABLE_SHIPS = 4, SCOUT = 0, AVENGER = 1, BATTLESTAR = 2, RESILIENT = 3, DRONE = 4, RAIDER = 5, HUNTER = 6;
+    public static final int PLAYABLE_SHIPS = 4, DART = 0, TALON = 1, BROADSIDE = 2, BULWARK = 3, DRONE = 4, RAIDER = 5, HUNTER = 6;
 
     // ---- Equipment ------------------------------------------------------------------------
     public static final int GUN_PULSE = 0, GUN_BEAM = 1, GUN_SCATTER = 2;
@@ -54,6 +54,27 @@ public final class Data {
         "+2 barrel rolls that recharge faster, 25% less blast damage.", "Twice the boost, and it recharges faster.", "+18% turn and roll rate.",
         "Locks 40% faster. Better lead marker.", "6 seconds hidden from radar and locks.", "+40% hull."};
 
+    // ---- Paint ----------------------------------------------------------------------------
+    /** A paint job, earned with medal points. Lamps, engine glow and edge light always keep the team's color. */
+    public static final class PaintJob {
+        public final String name; public final int points;
+        public final float[] trim, hull; // Null keeps the squadron's own color.
+        PaintJob(String n, int points, float[] trim, float[] hull) { name = n; this.points = points; this.trim = trim; this.hull = hull; }
+    }
+    private static float[] rgb(float r, float g, float b) { return new float[]{r, g, b}; }
+    public static final PaintJob[] PAINTS = {
+        new PaintJob("SQUADRON", 0, null, null),
+        new PaintJob("JADE", 3, rgb(.03f, .46f, .27f), null),
+        new PaintJob("AMBER", 8, rgb(.86f, .43f, .03f), null),
+        new PaintJob("VIOLET", 14, rgb(.36f, .12f, .72f), null),
+        new PaintJob("ONYX", 21, rgb(.62f, .66f, .72f), rgb(.12f, .13f, .16f)),
+        new PaintJob("SANDSTORM", 29, rgb(.30f, .17f, .08f), rgb(.66f, .54f, .36f)),
+        new PaintJob("GOLD", 38, rgb(.10f, .10f, .13f), rgb(.86f, .60f, .16f)),
+    };
+    /** Bronze is worth 1, silver 2 and gold 3. Free flight has no medal. */
+    public static int medalPoints(int[] medals) { int n = 0; for (int i = 1; i < medals.length; i++) n += medals[i]; return n; }
+    public static final int MOST_POINTS = 48; // Gold in every tutorial and mission.
+
     /** One saved ship: hull choice plus fitted equipment. */
     public static final class Loadout {
         public String name = "";
@@ -61,6 +82,8 @@ public final class Data {
         public int[] mods = {MOD_SHIELD, MOD_BURNER, 0, 0};
         /** Flight model: false banks to turn with a level horizon, true rolls and pulls. */
         public boolean fighter;
+        /** Which of PAINTS the ship wears. Looks only. */
+        public int paint;
 
         public Loadout() {}
         public Loadout(int ship, int gun, int sec, int... m) {
@@ -82,6 +105,7 @@ public final class Data {
             if (ship < 0 || ship >= SHIPS.length) ship = 1;
             if (gun < 0 || gun > 2) gun = 0;
             if (secondary < 0 || secondary > 2) secondary = 0;
+            if (paint < 0 || paint >= PAINTS.length) paint = 0;
             for (int i = 0; i < 4; i++) {
                 if (mods[i] < 0 || mods[i] >= MOD_COUNT) mods[i] = 0;
                 if (i >= SHIPS[ship].modules) mods[i] = 0;
@@ -91,7 +115,7 @@ public final class Data {
         }
 
         public String encode() {
-            return ship + "," + gun + "," + secondary + "," + mods[0] + "," + mods[1] + "," + mods[2] + "," + mods[3] + "," + (fighter ? 1 : 0);
+            return ship + "," + gun + "," + secondary + "," + mods[0] + "," + mods[1] + "," + mods[2] + "," + mods[3] + "," + (fighter ? 1 : 0) + "," + paint;
         }
 
         public static Loadout decode(String s) {
@@ -102,6 +126,7 @@ public final class Data {
                 l.ship = Integer.parseInt(p[0]); l.gun = Integer.parseInt(p[1]); l.secondary = Integer.parseInt(p[2]);
                 for (int i = 0; i < 4; i++) l.mods[i] = Integer.parseInt(p[3 + i]);
                 if (p.length > 7) flight = Integer.parseInt(p[7].trim());
+                if (p.length > 8) l.paint = Integer.parseInt(p[8].trim());
             } catch (RuntimeException e) { /* keep defaults for corrupt data */ }
             l.sanitize();
             l.fighter = flight < 0 ? SHIPS[l.ship].fighter : flight == 1;
@@ -122,7 +147,7 @@ public final class Data {
             speed = c.speed;
             float t = l.has(MOD_THRUST) ? 1.18f : 1;
             turn = c.turn * t * (l.fighter && l.ship < PLAYABLE_SHIPS ? 1.2f : 1); roll = c.roll * t;
-            lockScale = (l.has(MOD_COMPUTER) ? 0.6f : 1) * (l.ship == AVENGER ? 0.6f : 1);
+            lockScale = (l.has(MOD_COMPUTER) ? 0.6f : 1) * (l.ship == TALON ? 0.6f : 1);
             blastScale = l.has(MOD_MATRIX) ? 0.75f : 1;
             ammo = c.pylons * SEC_PER_PYLON[l.secondary];
             evades = 2 + (l.has(MOD_MATRIX) ? 2 : 0); // Barrel rolls. One comes back every evadeRegen seconds.
@@ -196,11 +221,14 @@ public final class Data {
     }
     public static final Mission[] MISSIONS = {
         new Mission("FREE FLIGHT", "Open space and no enemies. Fly as long as you like, then leave from the pause menu.", "Fly freely", E_ORBIT, OBJ_FREE, 0, w(), 0, 0, 0, 0)
-            .tips("Tilt or use the stick to steer. Slide the gauge on the right to change speed.", "Slower speeds turn tighter. Try both flight models from the briefing screen."),
+            .tips("Tilt or use the stick to steer. Slide the gauge on the right to change speed.", "Slower speeds turn tighter. Try both flight models from the briefing screen.",
+                "A grid marks the edge of the combat zone. Cross it and something pulls you back, so follow the arrow home."),
         new Mission("BOOT CAMP", "Welcome to Cobalt Squadron. Destroy the practice drones. They do not shoot back.", "Destroy all practice drones", E_ORBIT, OBJ_TRAINING, 0, w(4, 0, 0), 0, 0, 0, 0)
-            .tips("Steer until a drone sits inside the ring.", "Hold the laser button, bottom right, and aim at the amber box ahead of the drone.", "The arrows at the edge of the ring point at drones you cannot see.", "Slide the speed gauge down to turn tighter."),
+            .tips("Steer until a drone sits inside the ring.", "Hold the laser button, bottom right, and aim at the amber box ahead of the drone.",
+                "Hold BOOST to catch a drone that is getting away. It refills when you let go.",
+                "Press ROLL while you steer to one side. You slide that way, out of the line of fire.", "The arrows at the edge of the ring point at drones you cannot see.", "Slide the speed gauge down to turn tighter."),
         new Mission("DOGFIGHTING", "These drones shoot back. Use missiles, and break their locks when they fire at you.", "Destroy the live drones", E_ORBIT, OBJ_ELIMINATE, 0, w(1, 0, 0, 2, 0, 0), 0, 0, 0, 0)
-            .tips("Keep a drone inside the ring. White brackets will close on it.", "When the brackets stop flashing, press the missile button.", "If MISSILE flashes, shake the phone or press EVADE to break the lock.", "Shields recharge when you stay out of fire for a few seconds."),
+            .tips("Keep a drone inside the ring. White brackets will close on it.", "When the brackets stop flashing, press the missile button.", "If MISSILE flashes, shake the phone or press ROLL. That breaks the lock.", "Shields recharge when you stay out of fire for a few seconds."),
         new Mission("FIRST CONTACT", "Unknown craft crossed the lunar line. We call them the Hollow. Intercept them.", "Destroy all raiders", E_ORBIT, OBJ_ELIMINATE, 1, w(3, 0, 0), 0, 0, 0, 0),
         new Mission("OUTER PATROL", "A second group followed the first. Expect a wave behind them.", "Clear both waves", E_ORBIT, OBJ_ELIMINATE, 1, w(3, 0, 0, 2, 2, 0), 0, 0, 0, 0),
         new Mission("ROCK HOPPING", "They are hiding in the Kuiper Belt. Fly tight and watch your nose.", "Clear the asteroid field", E_BELT, OBJ_ELIMINATE, 1, w(2, 2, 0, 3, 2, 0), 0, 0, 0, 0),

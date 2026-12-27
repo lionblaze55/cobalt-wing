@@ -144,6 +144,40 @@ def strip_first_heading(text):
 
 
 # ---------------------------------------------------------------------------------------------
+# Lettering
+
+# The game's letter shapes, read straight from its source so the site can't drift from it. Each letter is
+# a few polylines on a 4x6 grid: pairs of digits are x then y, and a space lifts the pen.
+GLYPHS = dict(re.findall(r'\{"(.)", "([0-9 ]+)"\}', (ROOT / "app/src/main/java/io/github/lionblaze55/cobaltwing/render/Ui.java").read_text()))
+ADVANCE = 5.52  # from one letter to the next, as in Ui.textT
+
+
+def lettering(text):
+    """The text drawn in the game's letters, one drawing per word, with the words kept for screen readers.
+    Text with a character the game has no shape for comes back as plain text."""
+    words = text.upper().split()
+    if not GLYPHS or any(ch not in GLYPHS for w in words for ch in w):
+        return html.escape(text)
+    out = []
+    for w in words:
+        d = []
+        for i, ch in enumerate(w):
+            for line in GLYPHS[ch].split(" "):
+                pts = [f"{i * ADVANCE + int(line[k]):g} {line[k + 1]}" for k in range(0, len(line), 2)]
+                d.append("M" + "L".join(pts))
+        width = len(w) * ADVANCE - 1.52
+        out.append(f'<svg viewBox="0 0 {width:g} 6" style="width:{width / 6:.3f}em" aria-hidden="true"><path d="{"".join(d)}"/></svg>')
+    return f'<span class="gt"><span class="vh">{html.escape(text)}</span>{"".join(out)}</span>'
+
+
+def letter_title(page_html):
+    """Draws a text page's main heading in the game's letters."""
+    def repl(m):
+        return f'<h1{m.group(1)}>{lettering(html.unescape(m.group(2)))}</h1>'
+    return re.sub(r'<h1([^>]*)>([^<]+)(?:<a class="headerlink"[^>]*>[^<]*</a>)?</h1>', repl, page_html, count=1)
+
+
+# ---------------------------------------------------------------------------------------------
 # Template
 
 TEMPLATE = (SITE / "template.html").read_text()
@@ -160,6 +194,7 @@ def page(out_rel, title, body, active="", description="", extra_head=""):
            .replace("{{repo}}", REPO_URL)
            .replace("{{extra_head}}", extra_head)
            .replace("{{year}}", str(datetime.now().year)))
+    doc = re.sub(r"\{\{gt:([^}]+)\}\}", lambda m: lettering(m.group(1)), doc)
     for key in ["home", "wiki", "download", "changelog"]:
         doc = doc.replace("{{active_" + key + "}}", ' aria-current="page"' if key == active else "")
     target = OUT / out_rel
@@ -178,28 +213,31 @@ def download_buttons(release):
         f = files.get(platform)
         href = f["url"] if f else f"{REPO_URL}/releases/latest"
         size = f' <small data-size>{mb(f["size"])}</small>' if f else " <small data-size></small>"
-        out.append(f'<a class="btn{" primary" if i == 0 else ""}" href="{href}" data-download="{platform}">Download for {platform}{size}</a>')
+        out.append(f'<a class="btn{" primary" if i == 0 else ""}" href="{href}" data-download="{platform}">{lettering("Download for " + platform)}{size}</a>')
     return "\n".join(out)
 
 
 def build_index(releases):
     latest = next((r for r in releases if not r["prerelease"]), None)
     body = (SITE / "pages" / "index.html").read_text()
-    meta = f'Version {latest["version"]} · {nice_date(latest["date"])}' if latest else "From GitHub releases"
-    body = body.replace("{{download_buttons}}", download_buttons(latest)).replace("{{download_meta}}", f"<span data-latest-meta>{meta}</span>")
+    # The status line under the menu, as on the game's title screen. site.js rewrites it if a newer
+    # release is out than the one this build knew about.
+    meta = f'Version {latest["version"]} / {nice_date(latest["date"])}' if latest else "From GitHub releases"
+    status = f'<p class="status" data-latest-meta data-version="{latest["version"] if latest else ""}">{lettering(meta + " / Android 8.0 or newer / Free and open source")}</p>'
+    body = body.replace("{{download_buttons}}", download_buttons(latest)).replace("{{status}}", status)
     page("index.html", "Cobalt Wing · space dogfighting game for Android", body, "home")
 
 
 def build_download(releases):
     latest = next((r for r in releases if not r["prerelease"]), None)
-    parts = ['<section class="wrap narrow prose-page">', "<h1>Download</h1>"]
+    parts = ['<section class="wrap narrow prose-page">', f"<h1>{lettering('Download')}</h1>"]
     if latest:
         parts.append(f'''
 <div class="release-card latest">
   <div class="release-head">
     <div>
-      <p class="eyebrow">Latest version</p>
-      <h2>Cobalt Wing {html.escape(latest["version"])}</h2>
+      <p class="eyebrow">{lettering("Latest version")}</p>
+      <h2>{lettering("Cobalt Wing " + latest["version"])}</h2>
       <p class="muted">{nice_date(latest["date"])}</p>
     </div>
     <div class="cta">{download_buttons(latest)}</div>
@@ -210,7 +248,7 @@ def build_download(releases):
         parts.append(f'<p>Releases are published on <a href="{REPO_URL}/releases">GitHub</a>.</p>')
 
     parts.append('''
-<h2>Installing</h2>
+<h2>{{gt:Installing}}</h2>
 <ol>
   <li>Download the APK on your phone.</li>
   <li>Open it. Android asks once if your browser may install apps. Allow it.</li>
@@ -220,7 +258,7 @@ def build_download(releases):
 
     older = [r for r in releases if r is not latest]
     if older:
-        parts.append("<h2>Earlier versions</h2>")
+        parts.append("<h2>{{gt:Earlier versions}}</h2>")
         for r in older:
             parts.append(f'''
 <details class="release-card">
@@ -236,13 +274,13 @@ def build_download(releases):
 
 def build_changelog():
     text = (ROOT / "CHANGELOG.md").read_text()
-    body = f'<section class="wrap narrow prose-page"><div class="prose">{fix_links(md(text), False)}</div></section>'
+    body = f'<section class="wrap narrow prose-page"><div class="prose">{letter_title(fix_links(md(text), False))}</div></section>'
     page("changelog.html", "Changelog · Cobalt Wing", body, "changelog")
 
 
 def build_privacy():
     text = (SITE / "pages" / "privacy.md").read_text()
-    body = f'<section class="wrap narrow prose-page"><div class="prose">{md(text)}</div></section>'
+    body = f'<section class="wrap narrow prose-page"><div class="prose">{letter_title(md(text))}</div></section>'
     page("privacy.html", "Privacy · Cobalt Wing", body)
 
 
@@ -257,13 +295,13 @@ def build_wiki():
             continue
         text = src.read_text()
         title = first_heading(text, label)
-        content = fix_links(md(text), True)
+        content = letter_title(fix_links(md(text), True))
         side = "\n".join(link.replace("{cur_" + n + "}", ' aria-current="page"' if n == name else "") for n, link in nav)
         edit = f'{REPO_URL}/edit/main/docs/{name}.md'
         body = f'''
 <div class="wrap wiki">
   <nav class="wiki-nav" aria-label="Wiki pages">
-    <p class="eyebrow">Wiki</p>
+    <p class="eyebrow">{lettering("Wiki")}</p>
     {side}
   </nav>
   <article class="prose">

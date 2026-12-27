@@ -46,6 +46,8 @@ Settings.
 - **Silver:** finish without losing your ship.
 - **Gold:** the same, with more than half your hull left, on Pilot or Ace difficulty.
 
+Medals are worth points that unlock [paint for your ships](Ships-and-loadouts.md#paint).
+
 ## Awards
 
 There are eight: for 5, 10, 25, 50, 100 and 250 enemies destroyed, for your first mission, and for finishing the

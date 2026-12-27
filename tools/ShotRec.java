@@ -14,7 +14,7 @@ public class ShotRec {
         public void promptText(String a, String c, java.util.function.Consumer<String> d) {} public void vibrate(int ms) {}
         public float[] tilt() { return sensor ? tiltV : null; } public void recenterTilt() {} public boolean consumeShake() { return false; } public void setMaxRefresh(boolean h) {}
         public final Update up = new Update(); public Update update() { return up; } public void checkForUpdate() {} public void installUpdate() {}
-        public String version() { return "0.9.0"; } public void openUrl(String u) {}
+        public String version() { return "0.10.0"; } public void openUrl(String u) {}
         public void p2pStartHost() {} public void p2pStartScan() {} public void p2pConnect(String a) {} public void p2pStop() {} public void requestP2pPermission() {}
         public List<Peer> p2pPeers() { return Arrays.asList(new Peer("GALAXY S24", "aa:bb", true), new Peer("PIXEL 8", "cc:dd", false)); }
         public InetAddress p2pOwnerAddress() { return null; } public String p2pStatus() { return "WI-FI DIRECT READY"; }
@@ -55,13 +55,37 @@ public class ShotRec {
             app.touchEvent(0, 7, 20 * 2, 330 * 2); app.frame(1 / 60f); app.touchEvent(1, 7, 120 * 2, 300 * 2); for (int f = 0; f < 20; f++) app.frame(1 / 60f); shot("h5_stick"); app.touchEvent(2, 7, 0, 0); app.frame(1 / 60f); leave();
             setup.close(); System.exit(0);
         }
+        if (a.length > 1 && a[1].equals("extras")) { // Paint, medals, music test, and the flight display over Titan.
+            app.debugMedals(2);
+            for (int p = 1; p < 7; p++) { app.debugPaint(p); app.debugShip(p % 4); app.debugHangar(3.6f); for (int i = 0; i < 3; i++) app.frame(.016f); shot("e" + p + "_paint"); }
+            tap(vw() * .53f + 60, 48 + 5 * 36 + 16); shot("e6b_paint_info");
+            app.debugMission(5); app.frame(.016f); shot("e7_briefing");
+            app.debugSettings(); app.frame(.016f); for (int i = 0; i < 4; i++) tap(vw() - 60, 50 + 5 * 41 + 20); shot("e8_music_test");
+            app.debugPaint(6); app.debugPaint(0); start(12, 1, 2, 58); fly(60 * 3); app.debugKill(); shot("e9_titan_chase"); leave();
+            start(12, 1, 0, 58); fly(60 * 3); for (int i = 0; i < 9; i++) { fly(18); shot("e9b" + i); } leave();
+            start(1, 1, 1, 58); fly(60 * 2); World w = app.debugWorld(); World.Ship me = app.debugMe(); plat.tiltV = new float[]{0, 0};
+            me.pos.set(new V3(0, 0, -(w.zone()[2] - 260))); me.yaw = .5f; me.pitch = 0; for (int f = 0; f < 70; f++) app.frame(1 / 60f); shot("eA_edge_taught");
+            leave(); setup.close(); System.exit(0);
+        }
+        if (a.length > 1 && a[1].equals("zone")) { // The edge of the combat zone: ceiling, a wall beside you, a corner, and past it.
+            start(0, 1, 2, 58);
+            World w = app.debugWorld(); World.Ship me = app.debugMe(); float[] lim = w.zone();
+            plat.tiltV = new float[]{0, 0};
+            me.pos.set(new V3(0, lim[1] - 430, 0)); me.yaw = 0; me.pitch = 1.1f; for (int f = 0; f < 40; f++) app.frame(1 / 60f); shot("z0_ceiling_far");
+            for (int f = 0; f < 75; f++) app.frame(1 / 60f); shot("z1_ceiling_near");
+            for (int f = 0; f < 70; f++) app.frame(1 / 60f); shot("z2_ceiling_through");
+            me.boundaryT = 0; me.pos.set(new V3(lim[0] - 140, 0, 0)); me.yaw = 0; me.pitch = 0; for (int f = 0; f < 40; f++) app.frame(1 / 60f); shot("z3_wall_beside");
+            me.boundaryT = 0; me.pos.set(new V3(lim[0] - 200, 0, -(lim[2] - 520))); me.yaw = 0; me.pitch = 0; for (int f = 0; f < 40; f++) app.frame(1 / 60f); shot("z4_corner");
+            app.view = 1; me.boundaryT = 0; me.pos.set(new V3(0, 100, -(lim[2] - 330))); me.yaw = 0; me.pitch = 0; for (int f = 0; f < 50; f++) app.frame(1 / 60f); shot("z5_cockpit_wall");
+            leave(); setup.close(); System.exit(0);
+        }
         if (a.length > 1 && a[1].equals("exhaust")) { exhaust(); setup.close(); System.exit(0); }
         if (a.length > 1 && a[1].equals("site")) { site(); setup.close(); System.exit(0); }
         if (a.length > 1 && a[1].equals("update")) {
             app.debugSettings(); shot("u1_settings");
             start(3, 1, 2, 55); app.back(); app.frame(.016f); shot("u0_pause"); app.back(); app.frame(.016f); leave();
             app.debugSettings(); app.frame(.016f);
-            plat.up.version = "0.9.0"; plat.up.notes = Update.cleanNotes("- **New arena.** Fly through the wreck of a colony ship, with\n  tight corridors and a reactor core.\n- **Steadier multiplayer.** Ships no longer jump when the signal drops.\n- Missiles are easier to see against the nebula.");
+            plat.up.version = "0.11.0"; plat.up.notes = Update.cleanNotes("- **New arena.** Fly through the wreck of a colony ship, with\n  tight corridors and a reactor core.\n- **Steadier multiplayer.** Ships no longer jump when the signal drops.\n- Missiles are easier to see against the nebula.");
             plat.up.state = Update.State.AVAILABLE; app.back(); app.frame(.016f); plat.up.state = Update.State.AVAILABLE; shot("u2_popup");
             plat.up.state = Update.State.DOWNLOADING; plat.up.progress = .42f; shot("u3_download");
             setup.close(); System.exit(0);

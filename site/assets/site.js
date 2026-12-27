@@ -15,8 +15,14 @@
         b.href = file.browser_download_url;
         b.querySelector("[data-size]").textContent = Math.round(file.size / 1024) + " KB";
       });
+      // The status line was drawn when the site was built. Only replace it if a newer release is out.
+      var version = rel.tag_name.replace(/^v/, "");
       var date = new Date(rel.published_at).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" });
-      document.querySelectorAll("[data-latest-meta]").forEach(function (m) { m.textContent = "Version " + rel.tag_name.replace(/^v/, "") + " · " + date; });
+      document.querySelectorAll("[data-latest-meta]").forEach(function (m) {
+        if (m.dataset.version === version) return;
+        m.textContent = "Version " + version + " / " + date + " / Android 8.0 or newer / Free and open source";
+        m.classList.add("plain");
+      });
     })
     .catch(function () {});
 })();

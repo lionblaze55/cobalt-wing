@@ -38,3 +38,22 @@ javac -d /tmp/shots tools/gl/GLES30.java $J/core/*.java $J/render/*.java $J/game
 java -cp /tmp/shots ShotRec /tmp/frames          # add "site" for the website's pictures, "ships" for the models
 node tools/replay.js /tmp/frames /tmp/png
 ```
+
+## Music and sound without a phone
+
+`tools/MusicDemo.java` plays every piece through the game's synthesizer and writes each one to a WAV file. Battle
+pieces are played the way a fight goes: quiet, then heating up, then with an ace about.
+
+```
+J=app/src/main/java/io/github/lionblaze55/cobaltwing
+javac -d /tmp/music $J/core/*.java tools/MusicDemo.java
+java -cp /tmp/music MusicDemo /tmp/wav
+```
+
+`tools/SoundDemo.java` does the same for the sound effects: one WAV per sound, and `scenes.wav`, which plays them in
+the order and rhythm of a fight.
+
+```
+javac -d /tmp/music $J/core/*.java tools/SoundDemo.java
+java -cp /tmp/music SoundDemo /tmp/sounds
+```

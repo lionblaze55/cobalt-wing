@@ -1,5 +1,38 @@
 # Changelog
 
+## 0.10.0
+
+- **New music.** Nine pieces in place of the single loop: a title theme, hangar, briefing, four battle pieces for
+  different arenas, a fanfare for a win and a quiet piece for a loss. Each has a melody, bass, arpeggio and drums.
+  The mood is dark and tense: minor keys, low leads and bass that holds its ground.
+- **New sound effects.** All of them are rebuilt to hit harder: a sharp start, a gritty body and a tail, with far more
+  of their energy where a phone speaker can play it.
+- **A sound for everything you do.** There are 36 now, up from 17. Shots landing on a shield zap and on a hull crunch,
+  and the same goes for hits on you. Your shield going down, coming back and being refilled each have a sound, as do
+  bumping into things, shots that just miss, boost running out, the cloak, torpedoes, your ship dying and coming back,
+  the hull alarm, the zone edge, the radio, and pressing ROLL or the missile button when it can't do anything.
+- Enemy guns sound different by ship: drones high, hunters and aces low, turrets lowest. Kills in a row ring higher,
+  lock pips climb as the lock closes, and explosions push the music down for a moment.
+- **Battle music follows the fight.** It starts with a few instruments and adds bass, drums and the lead as enemies
+  close in or a missile chases you. An enemy ace or a badly damaged ship adds an edge.
+- The music is muffled behind the pause menu, and pieces fade into each other.
+- **The edge of the combat zone makes sense.** The grid now shows on the ceiling and floor as well as the four
+  walls, from twice as far away, and turns amber as you close on it. A warning gives the distance before you reach
+  the edge, and an arrow points back to the middle. Before, flying up or down out of the zone turned you around
+  with no grid in front of you.
+- **The edge no longer takes the controls.** Past it the ship is pulled back toward the middle, harder the further out
+  you go, and you keep steering the whole time.
+- **Ships have new names.** Scout is now Dart, Avenger is Talon, Battlestar is Broadside and Resilient is Bulwark.
+  Your loadouts carry over.
+- **Paint.** Six paint jobs to earn with campaign medals: 1 point for bronze, 2 for silver, 3 for gold. Medals you
+  already have count. The briefing shows what each medal needs.
+- **Tutorials cover boost, rolls and the zone edge.**
+- **Music test** in Settings plays all nine pieces.
+- The flight display has a dark backing over Titan, where it used to fade into the sky, and the kill banner no longer covers
+  your ship.
+- Multiplayer needs 0.10.0 on every phone.
+- **New website.** It is built from the game's own menu parts: cut-corner plates, rows, and the game's lettering.
+
 ## 0.9.0
 
 - **New ships.** All seven keep their shapes but are rebuilt as solid models: thick wings, canopies, intakes,
