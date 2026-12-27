@@ -63,6 +63,20 @@ public final class Bot {
         }
         boolean extending = isCombat && s.extendT > 0;
         if (extending) aimAt = s.pos.plus(s.extendDir.times(600));
+
+        // Someone close behind with their nose on us: after a moment (shorter for better pilots), break hard
+        // across their path instead of flying straight and taking it.
+        boolean drone = w.mission != null && w.mission.objective == Data.OBJ_TRAINING && s.team == 1;
+        float skill = s.aim;
+        s.breakT -= dt; s.jinkT -= dt;
+        s.chasedT = !drone && chased(w, s) ? s.chasedT + dt : 0;
+        if (s.chasedT > 2.2f - skill * 1.2f && s.breakT < -5) { // At most one break every few seconds, or nobody ever gets shot down.
+            s.breakT = 1.3f; s.extendT = 0;
+            float side = ((w.tick / 60 + s.id) & 1) == 0 ? 1 : -1;
+            s.breakDir.set(s.rot.right().times(side * .9f).plus(s.rot.up().times(.35f)).plus(s.rot.forward().times(-.2f)).norm());
+        }
+        boolean breaking = s.breakT > 0;
+        if (breaking) { aimAt = s.pos.plus(s.breakDir.times(500)); extending = false; }
         float[] st = steer(s, aimAt);
         float pitch = st[0], roll = st[1];
         V3 toAim = aimAt.minus(s.pos).norm();
@@ -70,7 +84,7 @@ public final class Bot {
         if (isCombat && dist > 300 && nose > .9f) in.throttle = 1;
         if (isCombat && !extending && nose < .6f && dist > 280) in.throttle = .4f; // Slow down to bring the nose around.
         if (isCombat && !extending && dist < 220 && nose > .9f) in.throttle = .6f;
-        if (extending) in.throttle = 1;
+        if (extending || breaking) in.throttle = 1;
 
         // Obstacle avoidance beats everything else.
         s.dodgeT -= dt;
@@ -86,17 +100,24 @@ public final class Bot {
             return;
         }
 
-        float skill = s.aim;
+        // Taking hits: often jink for a moment, and sometimes roll out of the way. Better pilots do it more.
+        boolean rollNow = false;
+        if (s.hitFlash > .95f && s.jinkT < -2 && (w.tick + s.id * 13) % 100 < skill * 33) {
+            s.jinkT = .7f;
+            s.jinkX = (w.tick & 1) == 0 ? 1 : -1; s.jinkY = (w.tick & 2) == 0 ? 1 : -1;
+            rollNow = (w.tick & 4) == 0;
+        }
+        if (s.jinkT > 0 && s.dodgeT <= 0) { pitch = s.jinkX; roll = s.jinkY; in.throttle = 1; }
         float miss = dist * (float) Math.sqrt(Math.max(0, 1 - nose * nose)); // How far the shot would pass from the aim point.
         float slop = s.goal >= World.BODY_ID ? 40 : 16 + (1 - skill) * 18;
-        if (isCombat && !extending && s.dodgeT <= 0 && nose > .85f && miss < slop && dist < rangeOf(s) && skill > 0) {
+        if (isCombat && !extending && !breaking && s.jinkT <= 0 && s.dodgeT <= 0 && nose > .85f && miss < slop && dist < rangeOf(s) && skill > 0) {
             // Skill trims trigger discipline: weak bots fire in rhythmic bursts with gaps.
             if ((w.tick + s.id * 37) % 90 < 40 + skill * 50) btn |= World.BTN_FIRE;
         }
         if (s.lockT >= 1 && s.ammo > 0 && dist < 1000 && s.missileCd <= 0 && (w.tick + s.id * 37) % 300 < 2 && skill > 0) btn |= World.BTN_MISSILE; // Locks are quick, so bots pace their shots.
         if (s.loadout.secondary == Data.SEC_TORPEDO && isCombat && s.goal >= World.BODY_ID && nose > .99f && dist < 700) btn |= World.BTN_MISSILE;
-        if (s.evades > 0 && s.evadeCd <= 0 && missileInbound(w, s)) btn |= World.BTN_EVADE;
-        if (s.st.burner && (extending || (dist > 500 && nose > .9f))) btn |= World.BTN_BOOST;
+        if (s.evades > 0 && s.evadeCd <= 0 && (rollNow || missileInbound(w, s) && (w.tick / 120 + s.id * 7) % 100 < skill * 28)) btn |= World.BTN_EVADE; // Bots only see some missiles coming.
+        if ((extending || breaking || s.jinkT > 0 || (dist > 500 && nose > .9f)) && (s.boosting ? s.fuel > .03f : s.fuel > .5f)) btn |= World.BTN_BOOST;
         if (s.batteries > 0 && s.shield < s.st.shield * .2f) btn |= World.BTN_BATTERY;
         if (s.st.cloak && s.hull < s.st.hull * .5f) btn |= World.BTN_CLOAK;
 
@@ -112,12 +133,36 @@ public final class Bot {
         return p.plus(v.minus(s.vel).times(tti));
     }
 
+    /** True if an enemy is close behind this ship and pointing at it. */
+    private static boolean chased(World w, Ship s) {
+        V3 f = s.rot.forward();
+        for (Ship o : w.ships) {
+            if (!o.alive || !o.active || o.team == s.team) continue;
+            V3 to = s.pos.minus(o.pos); float d2 = to.len2();
+            if (d2 > 420 * 420 || d2 < 1) continue;
+            if (to.dot(f) > 0 && to.norm().dot(o.rot.forward()) > .93f) return true;
+        }
+        return false;
+    }
+
+    /** Bots fly in pairs. Every second one on a team follows the one before it. */
+    private static Ship leader(World w, Ship s) {
+        int rank = 0; Ship prev = null;
+        for (Ship o : w.ships) {
+            if (o == s) break;
+            if (o.team == s.team && o.bot && o.active && o.alive) { rank++; prev = o; }
+        }
+        return (rank & 1) == 1 ? prev : null;
+    }
+
     private static int chooseGoal(World w, Ship s) {
         int best = -1; float bd = Float.MAX_VALUE;
+        Ship lead = leader(w, s);
         for (Ship o : w.ships) {
             if (!o.alive || o.team == s.team || o.cloaked()) continue;
             float d = o.pos.dist(s.pos);
             if (o.id == s.goal) d *= .7f; // Sticky targets look less twitchy.
+            if (lead != null && lead.goal == o.id) d *= .55f; // Wingmen go after their leader's target.
             if (d < bd) { bd = d; best = o.id; }
         }
         for (Body b : w.bodies) {

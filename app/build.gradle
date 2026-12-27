@@ -15,8 +15,8 @@ android {
         minSdk 26
         // From 33 on, Wi-Fi Direct needs a different permission and has to be tested again on real phones first.
         targetSdk 32
-        versionCode 8
-        versionName "0.8.0"
+        versionCode 9
+        versionName "0.9.0"
     }
 
     signingConfigs {

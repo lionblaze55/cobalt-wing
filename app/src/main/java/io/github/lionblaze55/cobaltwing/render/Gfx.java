@@ -24,7 +24,7 @@ public final class Gfx {
         + "void main(){ vec3 n=normalize(vN); vec3 v=normalize(uCam-vW); float d=max(dot(n,uSun),0.0);\n"
         + " vec3 h=normalize(uSun+v); float s=pow(max(dot(n,h),0.0),36.0)*0.8;\n"
         + " float rim=pow(1.0-max(dot(n,v),0.0),3.0)*0.35;\n"
-        + " vec3 base=vC.rgb*uTint; vec3 c=base*(uAmb+uSunCol*d)+uSunCol*s*(0.3+d)+uAmb*rim+uRim*pow(1.0-max(dot(n,v),0.0),2.2)+base*vC.a*1.6+uFlash;\n"
+        + " vec3 base=vC.rgb*uTint; vec3 c=base*(uAmb+uSunCol*d)+base*uAmb*max(dot(n,-uSun),0.0)*0.9+uSunCol*s*(0.3+d)+uAmb*rim+uRim*pow(1.0-max(dot(n,v),0.0),2.2)+base*vC.a*1.6+uFlash;\n"
         + " c=vec3(1.0)-exp(-c*1.25); float dist=length(uCam-vW); float f=exp(-uFog*dist); c=mix(uFogCol,c,f); oC=vec4(c,1.0); }\n";
     static final String UNLIT_VS = "#version 300 es\n"
         + "layout(location=0) in vec3 aPos;\nlayout(location=1) in vec3 aNor;\nlayout(location=2) in vec4 aCol;\n"

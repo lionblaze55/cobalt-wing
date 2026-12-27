@@ -28,6 +28,13 @@ can skip one you're stuck on.
 | 13 | The Citadel | Drop the shield generators. |
 | 14 | Heart of the Citadel | Destroy the core and get out. |
 
+## Kills pay
+
+Destroying an enemy restores part of your shield, a couple of missiles and your boost. Kills within ten seconds of
+each other restore more.
+
+From the fifth mission on, the last wave is led by a named ace: a better shot in a tougher ship, marked in amber.
+
 ## Ships per mission
 
 You get three ships per mission on Cadet, two on Pilot and one on Ace. Difficulty is on the briefing screen and in

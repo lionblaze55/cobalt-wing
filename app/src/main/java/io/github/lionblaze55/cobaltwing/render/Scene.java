@@ -58,14 +58,14 @@ public final class Scene {
         uFogCol = glGetUniformLocation(litP, "uFogCol"); uFog = glGetUniformLocation(litP, "uFog");
         uTint = glGetUniformLocation(litP, "uTint"); uFlash = glGetUniformLocation(litP, "uFlash"); uRim = glGetUniformLocation(litP, "uRim");
         uUnlitVP = glGetUniformLocation(unlitP, "uVP"); uGlowVP = glGetUniformLocation(glowP, "uVP");
-        glow = new Gfx.Batch(18000, new int[]{3, 2, 4});
+        glow = new Gfx.Batch(48000, new int[]{3, 2, 4});
         for (int i = 0; i < 4; i++) rockMesh[i] = Meshes.rock(100 + i, 1, 1, 1);
         for (int i = 0; i < 3; i++) girderMesh[i] = Meshes.girder(i);
         for (int i = 0; i < 6; i++) bodyMesh[i] = Meshes.body(i);
     }
 
     public Gfx.Mesh shipMesh(int shape, int team) {
-        if (shipMesh[shape][team] == null) shipMesh[shape][team] = Meshes.ship(shape, team);
+        if (shipMesh[shape][team] == null) shipMesh[shape][team] = Ships.build(shape, team);
         return shipMesh[shape][team];
     }
 
@@ -120,7 +120,10 @@ public final class Scene {
     public void chase(Ship s, float dt, boolean cockpit) {
         viewerId = s.id;
         inCockpit = cockpit;
+        fxClock += dt;
         camRot.nlerp(s.rot, cockpit ? 1 : 1 - (float) Math.exp(-dt * 7));
+        float roll = rollPhase(s.id);
+        if (cockpit && roll >= 0) camRot.set(camRot.mul(Quat.axis(0, 0, 1, -spinDir[s.id] * .3f * (float) Math.sin(Math.PI * roll)))); // From inside, a roll is a quick tilt and back.
         camFwd.set(camRot.forward()); camUp.set(camRot.up()); camRight.set(camRot.right());
         V3 p = cockpit ? s.pos.plus(s.rot.rot(0, .8f, -3)) : s.pos.minus(camFwd.times(27)).plus(camUp.times(5.5f));
         eye.set(p);
@@ -176,7 +179,8 @@ public final class Scene {
                     if (e.a == 2 && e.b == myShip) addShake(.5f);
                     break;
                 case World.EV_FLARE:
-                    for (int k = 0; k < 8; k++) {
+                    if (e.a >= 0 && e.a < spinT.length) { spinT[e.a] = World.ROLL_TIME; spinDir[e.a] = e.b == 1 ? 1 : -1; }
+                    for (int k = 0; k < 5; k++) {
                         P p = part(e.x, e.y, e.z, 7, 1.6f, 1.2f, .75f, .3f);
                         p.vx = (rng.nextFloat() - .5f) * 90; p.vy = (rng.nextFloat() - .5f) * 90; p.vz = (rng.nextFloat() - .5f) * 90; p.life = p.max = 1.5f;
                     }
@@ -228,6 +232,7 @@ public final class Scene {
             p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.size += p.grow * dt;
         }
         if (lightning > 0) lightning = Math.max(0, lightning - dt * 2.6f);
+        for (int i = 0; i < spinT.length; i++) if (spinT[i] > 0) spinT[i] -= dt;
     }
 
     private float trailAcc;
@@ -236,13 +241,23 @@ public final class Scene {
         if (trailAcc < 1 / 30f) return;
         trailAcc = 0;
         for (Missile m : w.missiles) {
-            P p = part(m.pos.x, m.pos.y, m.pos.z, m.kind == Data.SEC_TORPEDO ? 5 : 3.4f, .55f, .55f, .55f, .58f);
-            p.grow = 4;
+            // Several puffs per step, close enough together to join up into one trail.
+            float size = m.kind == Data.SEC_TORPEDO ? 3.2f : 2.1f;
+            int n = Math.max(1, Math.min(8, Math.round(m.vel.len() / 30f / (size * .7f))));
+            for (int i = 0; i < n; i++) {
+                float back = i / (30f * n);
+                P p = part(m.pos.x - m.vel.x * back, m.pos.y - m.vel.y * back, m.pos.z - m.vel.z * back, size, .7f, .26f, .22f, .22f);
+                p.life -= back; p.grow = 3;
+            }
         }
         for (Ship s : w.ships) {
             if (!s.alive || s.hull > s.st.hull * .3f) continue;
-            V3 q = s.pos.minus(s.rot.forward().times(4));
-            P p = part(q.x, q.y, q.z, 4, .7f, .9f, .4f, .12f); p.grow = 6;
+            // Burning: a thin line of embers, dim enough that a row of them in front of the chase camera
+            // doesn't white out the view.
+            for (int i = 0; i < 2; i++) {
+                float t = i / 60f;
+                P p = part(s.pos.x - s.vel.x * t, s.pos.y - s.vel.y * t, s.pos.z - s.vel.z * t, 1.3f, .45f, .34f, .17f, .05f); p.grow = 1.6f; p.life -= t;
+            }
         }
     }
 
@@ -264,6 +279,70 @@ public final class Scene {
         corner(x - rx - ux, y - ry - uy, z - rz - uz, -1, -1, r, g, b, a);
         corner(x + rx + ux, y + ry + uy, z + rz + uz, 1, 1, r, g, b, a);
         corner(x - rx + ux, y - ry + uy, z - rz + uz, -1, 1, r, g, b, a);
+    }
+
+    private float fxClock;
+
+    // Barrel rolls. The simulation only slides the ship sideways; the spin is drawn here, started by the event.
+    private final float[] spinT = new float[64], spinDir = new float[64];
+
+    /** How far through its roll a ship is, from 0 to 1, or -1 when it is not rolling. */
+    private float rollPhase(int id) { return id >= 0 && id < spinT.length && spinT[id] > 0 ? 1 - spinT[id] / World.ROLL_TIME : -1; }
+
+    /** A ship's attitude as drawn: its real one, plus one full turn about the nose during a barrel roll. */
+    private Quat drawnRot(Ship s) {
+        float p = rollPhase(s.id);
+        if (p < 0) return s.rot;
+        float ease = p * p * (3 - 2 * p);
+        return s.rot.mul(Quat.axis(0, 0, 1, -spinDir[s.id] * 6.2832f * ease));
+    }
+
+    /**
+     * Rings of energy stream back from every engine, shrinking as they go. More throttle makes the trail
+     * longer and brighter and the rings faster.
+     */
+    private void exhaust(Ship s) {
+        Quat q = drawnRot(s);
+        V3 back = q.forward().times(-1), right = q.right(), up = q.up();
+        boolean enemy = s.team == 1;
+        float r = enemy ? 1.2f : .18f, g = enemy ? .30f : .62f, b = enemy ? .12f : 1.3f;
+        float far = s.pos.dist(camPos), power = s.boosting ? 1.7f : .2f + s.throttle * .8f;
+        int sides = far > 420 ? 0 : far > 150 ? 8 : 16; // Distant ships only get the glow.
+        for (float[] n : Ships.NOZZLES[Data.SHIPS[s.loadout.ship].shape]) {
+            float ox = s.pos.x + right.x * n[0] + up.x * n[1] + back.x * n[2], oy = s.pos.y + right.y * n[0] + up.y * n[1] + back.y * n[2], oz = s.pos.z + right.z * n[0] + up.z * n[1] + back.z * n[2];
+            sprite(ox, oy, oz, n[3] * (1.3f + .6f * power) + far * .005f, r, g, b, .12f + .16f * power);
+            if (sides == 0) continue;
+            float gap = n[3] * 2.1f, length = n[3] * (2.2f + 9 * power);
+            float flow = fxClock * (1.5f + 3.5f * power) + s.id * .37f; flow -= (float) Math.floor(flow);
+            for (int i = 0; (i + flow) * gap < length; i++) {
+                float d = (i + flow) * gap, k = d / length, fade = (1 - k) * (1 - k), hot = fade * fade;
+                float radius = n[3] * (1.05f - .78f * k) * (1 + .07f * (float) Math.sin(fxClock * 11 - i * 1.7f)), a = fade * Math.min(1, d / (gap * .35f)) * (.45f + .55f * power);
+                ring(ox + back.x * d, oy + back.y * d, oz + back.z * d, right, up, radius, n[3] * .17f, r + hot * .7f, g + hot * .6f, b + hot * .2f, a, sides);
+            }
+        }
+    }
+
+    /** A glowing hoop around the axes ax and ay. Each piece faces the camera, so it shows from any side. */
+    private void ring(float cx, float cy, float cz, V3 ax, V3 ay, float rad, float w, float r, float g, float b, float al, int sides) {
+        if (!glow.room(sides * 6)) return;
+        float px = cx + ax.x * rad, py = cy + ax.y * rad, pz = cz + ax.z * rad;
+        for (int j = 1; j <= sides; j++) {
+            double t = j * 2 * Math.PI / sides;
+            float c = (float) Math.cos(t) * rad, sn = (float) Math.sin(t) * rad;
+            float qx = cx + ax.x * c + ay.x * sn, qy = cy + ax.y * c + ay.y * sn, qz = cz + ax.z * c + ay.z * sn;
+            // Sideways is at right angles to both the piece and the line of sight. The ends overlap a little to hide the joints.
+            float dx = qx - px, dy = qy - py, dz = qz - pz, vx = camPos.x - px, vy = camPos.y - py, vz = camPos.z - pz;
+            float sx = dy * vz - dz * vy, sy = dz * vx - dx * vz, sz = dx * vy - dy * vx;
+            float l = (float) Math.sqrt(sx * sx + sy * sy + sz * sz);
+            if (l > 1e-6f) {
+                sx *= w / l; sy *= w / l; sz *= w / l;
+                float ex = dx * .12f, ey = dy * .12f, ez = dz * .12f;
+                float x0 = px - ex, y0 = py - ey, z0 = pz - ez, x1 = qx + ex, y1 = qy + ey, z1 = qz + ez;
+                corner(x0 - sx, y0 - sy, z0 - sz, 0, -1, r, g, b, al); corner(x1 - sx, y1 - sy, z1 - sz, 0, -1, r, g, b, al); corner(x1 + sx, y1 + sy, z1 + sz, 0, 1, r, g, b, al);
+                corner(x0 - sx, y0 - sy, z0 - sz, 0, -1, r, g, b, al); corner(x1 + sx, y1 + sy, z1 + sz, 0, 1, r, g, b, al); corner(x0 + sx, y0 + sy, z0 + sz, 0, 1, r, g, b, al);
+            }
+            px = qx; py = qy; pz = qz;
+        }
     }
 
     /** Glowing beam from a to b, facing the camera. */
@@ -410,7 +489,7 @@ public final class Scene {
             if (inCockpit && s.id == viewerId) continue; // You are sitting inside it.
             if (s.hitFlash > 0) { float f = Math.max(0, s.hitFlash) * .55f; glUniform3f(uFlash, f * .3f, f * .6f, f); }
             if (s.team == 0) glUniform3f(uRim, .015f, .07f, .18f); else glUniform3f(uRim, .18f, .04f, .02f); // A team-colored edge light.
-            drawMesh(shipMesh(Data.SHIPS[s.loadout.ship].shape, s.team), s.rot, s.pos, 1f);
+            drawMesh(shipMesh(Data.SHIPS[s.loadout.ship].shape, s.team), drawnRot(s), s.pos, 1f);
             if (s.hitFlash > 0) glUniform3f(uFlash, 0, 0, 0);
         }
         glDisable(GL_CULL_FACE);
@@ -442,13 +521,7 @@ public final class Scene {
         for (int i = 0; i < w.ships.size(); i++) {
             Ship s = w.ships.get(i);
             if (!s.alive || !s.active || s.cloaked() || (inCockpit && s.id == viewerId)) continue;
-            V3 back = s.rot.forward().times(-1);
-            V3 tail = s.pos.plus(back.times(5.6f));
-            float heat = .5f + s.throttle * .6f + (s.boosting ? .9f : 0);
-            boolean enemy = s.team == 1;
-            float r = enemy ? 1.3f : .45f, g = enemy ? .45f : .75f, b = enemy ? .22f : 1.35f;
-            sprite(tail.x, tail.y, tail.z, 1.7f + heat * 1.1f, r, g, b, .75f);
-            beam(tail, tail.plus(back.times(5 + heat * (s.boosting ? 16 : 5))), .55f + heat * .25f, r * .8f, g * .8f, b * .8f, .55f);
+            exhaust(s);
         }
         for (int i = 0; i < w.bolts.size(); i++) {
             Bolt b = w.bolts.get(i);
@@ -459,7 +532,9 @@ public final class Scene {
         }
         for (int i = 0; i < w.missiles.size(); i++) {
             Missile m = w.missiles.get(i);
-            sprite(m.pos.x, m.pos.y, m.pos.z, m.kind == Data.SEC_TORPEDO ? 9 : 5, 1.4f, .95f, .55f, 1);
+            float size = m.kind == Data.SEC_TORPEDO ? 2.4f : 1.5f;
+            V3 back = m.vel.norm().times(-size);
+            for (int k = 0; k < 6; k++) sprite(m.pos.x + back.x * k, m.pos.y + back.y * k, m.pos.z + back.z * k, size * (2 - k * .22f), 1.3f, .85f - k * .08f, .45f - k * .06f, .55f * (1 - k / 6f));
         }
         for (int i = 0; i < parts.size(); i++) {
             P p = parts.get(i);
@@ -537,7 +612,7 @@ public final class Scene {
     public void drawCockpit(Ship s, Data.Env e) {
         boolean fighter = s.loadout.fighter;
         int kind = fighter ? 1 : 0;
-        if (cockpitMesh[kind][s.team] == null) cockpitMesh[kind][s.team] = Meshes.cockpit(fighter, s.team);
+        if (cockpitMesh[kind][s.team] == null) cockpitMesh[kind][s.team] = Ships.cockpit(fighter, s.team);
         glDepthMask(true);
         glClear(GL_DEPTH_BUFFER_BIT);
         glEnable(GL_DEPTH_TEST);
@@ -547,6 +622,7 @@ public final class Scene {
         Gfx.mul(cockpitVP, cockpitProj, view);
         glUniformMatrix4fv(uLitVP, 1, false, cockpitVP, 0);
         glUniform1f(uFog, 0);
+        glUniform3f(uSunCol, e.sun[0] * .3f, e.sun[1] * .3f, e.sun[2] * .3f); // The canopy shades the inside; full sun makes the frame glare.
         if (s.hitFlash > 0) { float f = s.hitFlash * .22f; glUniform3f(uFlash, f, f * .12f, f * .05f); }
         // Mounted at the unshaken eye point, so a hit rattles the view against the frame.
         camRot.toMat4(m4, eye, 1);

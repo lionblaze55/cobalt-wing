@@ -7,9 +7,11 @@ Press **CENTER** at any time to make the way you're holding the phone the new ne
 is full steering at 100% sensitivity.
 
 **Touch stick:** choose it in Settings or from the pause menu. Put a thumb down on the left half of the screen
-and drag.
+and drag. The stick appears where you touch and follows your thumb if you slide past its edge. Sensitivity sets how
+far the thumb travels for a full turn.
 
-Pitch can be inverted in Settings.
+Up/down and left/right can each be inverted, in Settings or from the pause menu. Tilt and the stick each
+remember their own choice, so the rows show whichever one you are using.
 
 ## On the screen
 
@@ -17,13 +19,17 @@ Pitch can be inverted in Settings.
 |---|---|
 | Gun button (bottom right) | Hold to fire. |
 | Missile button | Fires a missile. It lights up white when you have a lock. The number is what's left. |
-| EVADE | Breaks the lock of missiles chasing you. Charges are limited. With tilt controls, shaking the phone does the same. |
-| Speed gauge (right edge) | Slide to change speed. Slower ships turn tighter. With an afterburner, the top is boost. |
+| ROLL | A barrel roll toward the side you are steering. It slides the ship about 20 meters, shakes off missiles and breaks any lock on you. Rolls recharge. With tilt controls, shaking the phone does the same. |
+| BOOST | Hold for a burst of speed. The tank refills when you let go. |
+| Speed gauge (right edge) | Slide to change speed. Slower ships turn tighter. The top segment is also boost. |
 | CLOAK, CELL | Only there if you fitted a cloaking device or a shield battery. |
 | 1ST / COCKPIT / CHASE | Changes the view. |
 | CENTER | Resets the neutral position for tilt. |
 
-The dial at the top left shows your hull and shield. The square at the top right is radar.
+The arcs around the reticle are your ship's status: shield (outer) and hull on the left, boost (outer) and rolls on
+the right. The square at the top right is radar.
+
+When a shot of yours lands, four ticks flash around the crosshair. They turn red on a kill.
 
 ## Locking on
 

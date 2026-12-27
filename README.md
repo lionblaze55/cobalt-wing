@@ -20,6 +20,7 @@ lock, and break away before theirs do. Play the campaign, or fight friends nearb
 - **Bots** in every multiplayer mode, so you can play all of it alone.
 - **Eight arenas**, from Earth orbit to the surface of Titan.
 - **First person, cockpit or chase view**, with a field of view slider.
+- **Sound made entirely by code**, in stereo, with music that builds as enemies close in.
 - **Updates itself** from GitHub releases, if you want it to.
 - Free and open source, no ads, no accounts, no tracking.
 
@@ -48,6 +49,9 @@ If you enjoy Cobalt Wing, you can support its development on [Ko-fi](https://ko-
 
 Cobalt Wing is a tribute to StarPagga by Funsuma Games, a phone game from around 2010 that is no longer
 available. It isn't affiliated with Funsuma Games and uses none of StarPagga's code, art or sound.
+
+The ship models are original, with ideas borrowed from the small fighters in [Naev](https://naev.org): cockpit
+pods between engine booms, gun prongs, and spiky enemies.
 
 ## License
 

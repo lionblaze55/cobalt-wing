@@ -14,7 +14,7 @@ public class ShotRec {
         public void promptText(String a, String c, java.util.function.Consumer<String> d) {} public void vibrate(int ms) {}
         public float[] tilt() { return sensor ? tiltV : null; } public void recenterTilt() {} public boolean consumeShake() { return false; } public void setMaxRefresh(boolean h) {}
         public final Update up = new Update(); public Update update() { return up; } public void checkForUpdate() {} public void installUpdate() {}
-        public String version() { return "0.8.0"; } public void openUrl(String u) {}
+        public String version() { return "0.9.0"; } public void openUrl(String u) {}
         public void p2pStartHost() {} public void p2pStartScan() {} public void p2pConnect(String a) {} public void p2pStop() {} public void requestP2pPermission() {}
         public List<Peer> p2pPeers() { return Arrays.asList(new Peer("GALAXY S24", "aa:bb", true), new Peer("PIXEL 8", "cc:dd", false)); }
         public InetAddress p2pOwnerAddress() { return null; } public String p2pStatus() { return "WI-FI DIRECT READY"; }
@@ -44,9 +44,23 @@ public class ShotRec {
         for (int i = 0; i < 30; i++) app.frame(1 / 60f);
         float bx = vw() - 214 + 98, k = H / 360f;
         shot("01_title");
+        ShotRec.a = a;
+        if (a.length > 1 && a[1].equals("hud")) { // The flight display in each view, and the stick.
+            for (int v = 0; v < 3; v++) { start(3, 1, v, 58); fly(60 * 6); shot("h" + v + "_view"); leave(); }
+            start(8, 2, 1, 58); fly(60 * 9); shot("h3_cockpit_rings"); leave();
+            start(7, 3, 1, 58); app.debugThrottle = 2; for (int f = 0; f < 80; f++) app.frame(1 / 60f); shot("h4_cockpit_boost"); app.debugThrottle = -1; leave();
+            start(8, 1, 2, 58); fly(60 * 3);
+            app.touchEvent(0, 9, (vw() - 158) * k, (360 - 134) * k); for (int f = 0; f < 14; f++) app.frame(1 / 60f); app.debugKill(); app.frame(1 / 60f); shot("h6_roll_and_kill"); app.touchEvent(2, 9, 0, 0); leave();
+            app.control = App.CTRL_TOUCH; start(6, 1, 0, 58); fly(60 * 5);
+            app.touchEvent(0, 7, 20 * 2, 330 * 2); app.frame(1 / 60f); app.touchEvent(1, 7, 120 * 2, 300 * 2); for (int f = 0; f < 20; f++) app.frame(1 / 60f); shot("h5_stick"); app.touchEvent(2, 7, 0, 0); app.frame(1 / 60f); leave();
+            setup.close(); System.exit(0);
+        }
+        if (a.length > 1 && a[1].equals("exhaust")) { exhaust(); setup.close(); System.exit(0); }
         if (a.length > 1 && a[1].equals("site")) { site(); setup.close(); System.exit(0); }
         if (a.length > 1 && a[1].equals("update")) {
             app.debugSettings(); shot("u1_settings");
+            start(3, 1, 2, 55); app.back(); app.frame(.016f); shot("u0_pause"); app.back(); app.frame(.016f); leave();
+            app.debugSettings(); app.frame(.016f);
             plat.up.version = "0.9.0"; plat.up.notes = Update.cleanNotes("- **New arena.** Fly through the wreck of a colony ship, with\n  tight corridors and a reactor core.\n- **Steadier multiplayer.** Ships no longer jump when the signal drops.\n- Missiles are easier to see against the nebula.");
             plat.up.state = Update.State.AVAILABLE; app.back(); app.frame(.016f); plat.up.state = Update.State.AVAILABLE; shot("u2_popup");
             plat.up.state = Update.State.DOWNLOADING; plat.up.progress = .42f; shot("u3_download");
@@ -54,9 +68,10 @@ public class ShotRec {
         }
         if (a.length > 1) { // Ship beauty shots only.
             int[] shapes = {0, 3, 5, 2, 8, 9, 10};
-            for (int i = 0; i < shapes.length; i++) for (int v = 0; v < 2; v++) {
+            float[] turns = {6.9f, 11.2f, 8.6f, 13.4f};
+            for (int i = 0; i < shapes.length; i++) for (int v = 0; v < turns.length; v++) {
                 app.debugShape = shapes[i]; app.debugTeam = i >= 4 ? 1 : 0;
-                app.debugHangar(v == 0 ? 6.9f : 11.2f); app.frame(0);
+                app.debugHangar(turns[v]); app.frame(0);
                 shot("s" + i + "_" + v);
             }
             setup.close(); System.exit(0);
@@ -94,9 +109,27 @@ public class ShotRec {
     }
     static void leave() { app.debugSettings(); app.frame(.016f); }
 
+    /** Close chase shots at several throttle settings, to judge the exhaust. */
+    static void exhaust() throws Exception {
+        int[] ships = {0, 1, 2, 3};
+        for (int sh : ships) {
+            start(3, sh, 2, 55);
+            app.debugNoHud = true;
+            float[] thr = {.05f, .5f, 1f, 2f};
+            for (int k = 0; k < thr.length; k++) {
+                app.debugThrottle = thr[k];
+                for (int f = 0; f < 70; f++) app.frame(1 / 60f);
+                shot("e" + sh + "_" + k);
+            }
+            app.debugThrottle = -1; app.debugNoHud = false;
+            leave();
+        }
+    }
+
     /** The pictures on the website: several moments from a few missions, to pick from. */
+    static String[] a = {};
     static void site() throws Exception {
-        int[][] runs = {{6, 1, 2}, {3, 0, 2}, {8, 2, 2}, {7, 3, 2}, {13, 1, 2}, {15, 2, 2}, {4, 1, 0}, {5, 0, 1}, {12, 1, 0}, {14, 3, 1}};
+        int[][] runs = a.length > 2 ? new int[][]{{3, 0, 2}, {8, 2, 2}, {7, 3, 2}, {6, 1, 2}} : new int[][]{{6, 1, 2}, {3, 0, 2}, {8, 2, 2}, {7, 3, 2}, {13, 1, 2}, {15, 2, 2}, {4, 1, 0}, {5, 0, 1}, {12, 1, 0}, {14, 3, 1}};
         for (int[] r : runs) {
             start(r[0], r[1], r[2], 55);
             for (int k = 0; k < 5; k++) {

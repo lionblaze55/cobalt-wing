@@ -21,6 +21,9 @@ public final class World {
     public static final int BODY_ID = 1000;
     /** Lock cone half-angle. StarPagga locks anything inside its big reticle ring, about a quarter of the screen height in radius. */
     public static final float LOCK_CONE_DEG = 15.5f;
+    /** How long a barrel roll takes, and the names aces fly under. */
+    public static final float ROLL_TIME = .55f;
+    public static final String[] ACES = {"BANE", "HAVOC", "CINDER", "ARGUS", "JINX", "DUSK", "FLINT", "KNAVE"};
     public static final float LOCK_CONE = (float) Math.cos(Math.toRadians(LOCK_CONE_DEG));
 
     // ---- Entities -------------------------------------------------------------------------
@@ -43,10 +46,14 @@ public final class World {
         public float yaw, pitch, bank, speed, throttle = 0.7f, hull, shield;
         public float gunCd, missileCd, evadeCd, regenDelay, cloakT, cloakCd, fuel = 1, hitFlash, respawnT, boundaryT;
         public int ammo, evades, batteries, target = -1, kills, deaths, lives = -1, side;
-        public float lockT; public boolean alive, active, boosting;
+        public float lockT; public boolean alive, active, boosting, ace;
+        public float rollT, rollDir = 1, evadeRegen, streakT; public int streak;
         public final Input in = new Input();
         // Bot brain state
-        public float thinkT, aim = 1, dodgeT, dodgeX, dodgeY, extendT; public int goal = -1; public final V3 extendDir = new V3();
+        public float thinkT, aim = 1, dodgeT, dodgeX, dodgeY, extendT, jinkT, jinkX, jinkY, breakT, chasedT; public int goal = -1;
+        public final V3 extendDir = new V3(), breakDir = new V3();
+        /** The name shown to players. Aces get one of their own. */
+        public String label() { return ace ? "ACE " + ACES[id % ACES.length] : name; }
         public boolean cloaked() { return cloakT > 0; }
         public void setLoadout(Loadout l) { loadout = l; st = new Stats(l); }
         public boolean loadout_fighter() { return loadout.fighter; }
@@ -255,10 +262,11 @@ public final class World {
         s.speed = s.st.speed * .7f; s.vel.set(s.rot.forward().times(s.speed)); s.netVel.set(s.vel);
         s.hull = s.st.hull; s.shield = s.st.shield; s.ammo = s.st.ammo; s.evades = s.st.evades; s.batteries = s.st.batteries;
         s.alive = true; s.fuel = 1; s.cloakT = 0; s.cloakCd = 0; s.lockT = 0; s.target = -1; s.boundaryT = 0; s.throttle = .7f;
+        s.rollT = 0; s.evadeRegen = 0; s.streak = 0; s.streakT = 0; s.ace = false; s.jinkT = 0; s.breakT = 0; s.chasedT = 0;
         s.in.throttle = .7f;
     }
 
-    private void spawnEnemy(int cls) {
+    private Ship spawnEnemy(int cls) {
         for (int i = firstEnemyPool; i < firstEnemyPool + enemyPool; i++) {
             Ship s = ships.get(i);
             if (!s.alive && s.respawnT <= 0) {
@@ -266,9 +274,17 @@ public final class World {
                 s.active = true; s.lives = 0;
                 s.aim = Data.DIFF_ENEMY_AIM[cfg.difficulty];
                 spawn(s, false);
-                return;
+                return s;
             }
         }
+        return null;
+    }
+
+    /** Turns an enemy into a named ace: a better shot in a tougher ship. */
+    private void makeAce(Ship s) {
+        if (s == null) return;
+        s.ace = true; s.aim = Math.min(1.2f, s.aim + .25f); s.hull = s.st.hull * 1.7f;
+        comm("VARGA: Ace on the field: " + ACES[s.id % ACES.length] + ". Watch yourself.");
     }
 
     // ---- Main step ------------------------------------------------------------------------
@@ -316,7 +332,9 @@ public final class World {
         if (!s.loadout_fighter()) {
             float want = V3.clamp(inRoll, -1, 1) * 1.05f;
             s.bank += (want - s.bank) * Math.min(1, dt * 4.5f);
-            s.yaw -= (float) Math.sin(s.bank) * turn * 1.15f * dt;
+            // Heading turns around the vertical, which swings the nose less the steeper the climb. Make up for it, so a
+            // full turn is the same turn at any climb angle.
+            s.yaw -= (float) Math.sin(s.bank) * turn * 1.15f * dt / Math.max(.45f, (float) Math.cos(s.pitch));
             s.pitch = V3.clamp(s.pitch + V3.clamp(inPitch, -1, 1) * turn * .8f * dt, -1.4f, 1.4f);
             s.rot.set(Quat.yawPitchBank(s.yaw, s.pitch, s.bank));
         } else {
@@ -324,10 +342,15 @@ public final class World {
             s.rot.set(r.normalize());
         }
         s.throttle += (V3.clamp(in.throttle, 0, 1) - s.throttle) * Math.min(1, dt * 3);
-        s.boosting = s.st.burner && in.held(BTN_BOOST) && s.fuel > 0.02f;
-        if (s.boosting) s.fuel = Math.max(0, s.fuel - dt / 4.5f); else s.fuel = Math.min(1, s.fuel + dt / 12f);
+        // Every ship can boost. It needs a little in the tank to start, then runs until empty.
+        s.boosting = in.held(BTN_BOOST) && (s.boosting ? s.fuel > 0 : s.fuel > .15f);
+        if (s.boosting) s.fuel = Math.max(0, s.fuel - dt / s.st.boostTime); else s.fuel = Math.min(1, s.fuel + dt / s.st.boostRegen);
         float target = s.st.speed * (.3f + .7f * s.throttle) * (s.boosting ? 1.65f : 1);
-        s.speed += (target - s.speed) * Math.min(1, dt * 1.8f);
+        s.speed += (target - s.speed) * Math.min(1, dt * (s.boosting ? 3.2f : 1.8f));
+        if (s.rollT > 0) { // A barrel roll slides the ship about 20 meters along its wing.
+            s.rollT -= dt;
+            s.pos.addScaled(s.rot.right(), s.rollDir * 62 * (float) Math.sin(Math.PI * (1 - Math.max(0, s.rollT) / ROLL_TIME)) * dt);
+        }
         V3 f = s.rot.forward();
         s.vel.lerpTo(f.times(s.speed), 1 - (float) Math.exp(-dt * 3.2f));
         s.pos.addScaled(s.vel, dt);
@@ -380,10 +403,15 @@ public final class World {
         if (in.held(BTN_FIRE) && s.gunCd <= 0) fireGun(s);
         if (in.pressed(BTN_MISSILE) || (s.bot && in.held(BTN_MISSILE))) fireSecondary(s);
         if (in.pressed(BTN_EVADE) && s.evades > 0 && s.evadeCd <= 0) {
-            s.evades--; s.evadeCd = 4;
-            emit(EV_FLARE, s.id, 0, s.pos.x, s.pos.y, s.pos.z, 0, 0, 0);
-            for (Missile m : missiles) if (m.target == s.id && rng.nextFloat() < .85f) m.target = -1;
+            // A barrel roll toward the side being steered to. It shakes off missiles and anyone locking on.
+            s.evades--; s.evadeCd = 1.1f; s.rollT = ROLL_TIME;
+            s.rollDir = in.roll > .15f ? 1 : in.roll < -.15f ? -1 : -s.rollDir;
+            emit(EV_FLARE, s.id, s.rollDir > 0 ? 1 : 0, s.pos.x, s.pos.y, s.pos.z, 0, 0, 0);
+            for (Missile m : missiles) if (m.target == s.id) m.target = -1;
+            for (Ship o : ships) if (o.target == s.id) o.lockT = 0;
         }
+        if (s.evades < s.st.evades) { s.evadeRegen += dt; if (s.evadeRegen >= s.st.evadeRegen) { s.evades++; s.evadeRegen = 0; } } else s.evadeRegen = 0;
+        if (s.streakT > 0) { s.streakT -= dt; if (s.streakT <= 0) s.streak = 0; }
         if (in.pressed(BTN_CLOAK) && s.st.cloak && s.cloakCd <= 0) { s.cloakT = 6; s.cloakCd = 20; }
         if (in.pressed(BTN_BATTERY) && s.batteries > 0 && s.shield < s.st.shield) { s.batteries--; s.shield = s.st.shield; }
         if (cfg.mode == MODE_CTF) ctfShip(s);
@@ -495,14 +523,14 @@ public final class World {
     private boolean boltHits(Bolt b, V3 from) {
         for (int i = 0; i < rocks.size(); i++) {
             Rock r = rocks.get(i);
-            if (b.pos.dist2(r.pos) < r.radius * r.radius) { if (authoritative) emit(EV_HIT, 0, 0, b.pos.x, b.pos.y, b.pos.z, 0, 0, 0); return true; }
+            if (b.pos.dist2(r.pos) < r.radius * r.radius) { if (authoritative) emit(EV_HIT, 0, 0, b.pos.x, b.pos.y, b.pos.z, b.owner, 0, 0); return true; }
         }
         if (env.ground && b.pos.y < height(b.pos.x, b.pos.z)) return true;
         for (int i = 0; i < bodies.size(); i++) {
             Body o = bodies.get(i);
             if (!o.alive || (o.team == b.team && o.kind != B_HULL)) continue;
             if (V3.segDist2(from, b.pos, o.pos) < o.radius * o.radius) {
-                if (authoritative) { emit(EV_HIT, 1, 0, b.pos.x, b.pos.y, b.pos.z, 0, 0, 0); hurtBody(o, b.dmg, b.owner); }
+                if (authoritative) { emit(EV_HIT, 1, 0, b.pos.x, b.pos.y, b.pos.z, b.owner, 0, 0); hurtBody(o, b.dmg, b.owner); }
                 return true;
             }
         }
@@ -512,7 +540,7 @@ public final class World {
             Ship s = ships.get(i);
             if (!s.alive || s.team == b.team) continue;
             if (V3.segDist2(from, b.pos, s.pos) < r2) {
-                emit(EV_HIT, 2, s.id, b.pos.x, b.pos.y, b.pos.z, 0, 0, 0);
+                emit(EV_HIT, 2, s.id, b.pos.x, b.pos.y, b.pos.z, b.owner, 0, 0); // vx carries who fired, for hit markers.
                 hurt(s, scaleDmg(b.dmg, b.owner, s), b.owner, false);
                 return true;
             }
@@ -551,6 +579,12 @@ public final class World {
         if (killer != null && killer.team != s.team) {
             killer.kills++;
             if (cfg.mode == MODE_TDM) score[killer.team]++;
+            // A kill pays: shield back, a couple of missiles, a full boost tank. Kills in a row pay more.
+            killer.streak++; killer.streakT = 10;
+            killer.shield = Math.min(killer.st.shield, killer.shield + killer.st.shield * Math.min(.65f, .25f + .1f * killer.streak + (s.ace ? .4f : 0)));
+            killer.ammo = Math.min(killer.st.ammo, killer.ammo + (killer.loadout.secondary == Data.SEC_MISSILE ? 2 : 1));
+            killer.fuel = 1;
+            if (s.ace && authoritative) comm("VARGA: Ace down. Good shooting.");
         } else if (killer == null && cfg.mode == MODE_TDM) {
             score[1 - s.team]++; // Crashes count for the other side.
         }
@@ -569,6 +603,7 @@ public final class World {
         if (o.hp <= 0) {
             o.alive = false; o.hp = 0;
             emit(EV_BOOM, -1, (int) Math.min(255, o.radius * 3), o.pos.x, o.pos.y, o.pos.z, 0, 0, 0);
+            emit(EV_KILL, by, BODY_ID + o.id, o.pos.x, o.pos.y, o.pos.z, 0, 0, 0);
             if (authoritative && o.team == 1 && o.kind != B_TURRET) comm("VARGA: " + o.name + " destroyed.");
             if (authoritative && o.team == 0) comm("VARGA: We lost " + o.name + "!");
             if (o.kind == B_CORE) { escapeT = 40; comm("VARGA: Core is going critical. Get clear, 40 seconds!"); }
@@ -611,6 +646,7 @@ public final class World {
             for (int s = 0; s < ships.size() && !boom; s++) {
                 Ship o = ships.get(s);
                 if (o.alive && o.team != m.team && V3.segDist2(from, m.pos, o.pos) < 100) {
+                    emit(EV_HIT, 3, o.id, m.pos.x, m.pos.y, m.pos.z, m.owner, 0, 0);
                     hurt(o, scaleDmg(m.dmg, m.owner, o), m.owner, false); boom = true;
                 }
             }
@@ -691,7 +727,9 @@ public final class World {
             if (waveDelay <= 0) {
                 wave++; waveDelay = 4;
                 int n = Math.min(enemyPool, 2 + wave);
-                for (int i = 0; i < n; i++) spawnEnemy(wave > 6 && i % 2 == 0 ? Data.HUNTER : wave > 2 && i % 2 == 0 ? Data.RAIDER : Data.DRONE);
+                Ship last = null;
+                for (int i = 0; i < n; i++) last = spawnEnemy(wave > 6 && i % 2 == 0 ? Data.HUNTER : wave > 2 && i % 2 == 0 ? Data.RAIDER : Data.DRONE);
+                if (wave >= 3 && wave % 3 == 0) makeAce(last);
             }
         }
     }
@@ -709,8 +747,11 @@ public final class World {
             if (waveDelay <= 0) {
                 int[] w = m.waves[wave]; wave++; waveDelay = 5;
                 for (int i = 0; i < w[0]; i++) spawnEnemy(Data.DRONE);
-                for (int i = 0; i < w[1]; i++) spawnEnemy(Data.RAIDER);
-                for (int i = 0; i < w[2]; i++) spawnEnemy(Data.HUNTER);
+                Ship best = null;
+                for (int i = 0; i < w[1]; i++) best = spawnEnemy(Data.RAIDER);
+                for (int i = 0; i < w[2]; i++) best = spawnEnemy(Data.HUNTER);
+                // From the fifth mission on, the last wave is led by an ace.
+                if (wave == m.waves.length && cfg.mission >= Data.FIRST_MISSION + 4) makeAce(best);
                 if (wave > 1) comm("VARGA: More contacts inbound.");
             }
         }

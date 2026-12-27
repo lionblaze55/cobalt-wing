@@ -195,10 +195,25 @@ public final class Ui {
         rrectLine(x, y, w, h, r, 1.2f, rgb, a);
     }
 
-    /** Dark glass panel used behind groups of text. */
+    /** Flat plate with its top-right and bottom-left corners cut off by c. The look of every menu control. */
+    public void plate(float x, float y, float w, float h, float c, int rgb, float a) {
+        c = Math.min(c, Math.min(w, h) / 2);
+        quad(x, y, x + c, y, x + c, y + h, x, y + h - c, rgb, a);
+        rect(x + c, y, w - 2 * c, h, rgb, a);
+        quad(x + w - c, y, x + w, y + c, x + w, y + h, x + w - c, y + h, rgb, a);
+    }
+
+    /** Hairline around a plate. */
+    public void plateLine(float x, float y, float w, float h, float c, float th, int rgb, float a) {
+        c = Math.min(c, Math.min(w, h) / 2);
+        line(x, y, x + w - c, y, th, rgb, a); line(x + w - c, y, x + w, y + c, th, rgb, a); line(x + w, y + c, x + w, y + h, th, rgb, a);
+        line(x + w, y + h, x + c, y + h, th, rgb, a); line(x + c, y + h, x, y + h - c, th, rgb, a); line(x, y + h - c, x, y, th, rgb, a);
+    }
+
+    /** Dark panel used behind groups of text. */
     public void panel(float x, float y, float w, float h, float a) {
-        rrect(x, y, w, h, 8, 0x143056, 0x081428, a);
-        rrectLine(x, y, w, h, 8, 1, COBALT, .55f);
+        plate(x, y, w, h, 9, 0x071226, a);
+        plateLine(x, y, w, h, 9, 1, COBALT, .4f);
     }
 
     /** Wrap to a pixel width; returns the height used. */

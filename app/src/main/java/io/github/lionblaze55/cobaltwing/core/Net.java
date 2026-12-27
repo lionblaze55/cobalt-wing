@@ -40,7 +40,7 @@ public final class Net {
 
     public static final int GAME_PORT = 47011, BEACON_PORT = 47012, MAX_HUMANS = 8, MAX_SHIPS = 16;
     private static final short MAGIC = (short) 0xC0B1;
-    private static final byte VERSION = 2;
+    private static final byte VERSION = 3;
     private static final byte T_HELLO = 1, T_LOBBY = 2, T_INPUT = 3, T_SNAP = 4, T_BEACON = 5, T_BYE = 6;
     private static final int MTU = 1300;
     private static final float TIMEOUT = 6f;
@@ -326,7 +326,7 @@ public final class Net {
         }
 
         private static void writeShip(ByteBuffer b, Ship s) {
-            int flags = (s.alive ? 1 : 0) | (s.cloaked() ? 2 : 0) | (s.boosting ? 4 : 0);
+            int flags = (s.alive ? 1 : 0) | (s.cloaked() ? 2 : 0) | (s.boosting ? 4 : 0) | (s.ace ? 8 : 0);
             b.put((byte) s.id).put((byte) flags).put((byte) s.loadout.ship);
             b.putFloat(s.pos.x).putFloat(s.pos.y).putFloat(s.pos.z);
             b.putShort((short) (s.rot.x * 32767)).putShort((short) (s.rot.y * 32767)).putShort((short) (s.rot.z * 32767)).putShort((short) (s.rot.w * 32767));
@@ -469,7 +469,7 @@ public final class Net {
             if (s.loadout.ship != cls) s.setLoadout(new Loadout(cls, Data.GUN_PULSE, Data.SEC_MISSILE));
             boolean wasAlive = s.alive;
             s.active = true;
-            s.alive = (flags & 1) != 0; s.cloakT = (flags & 2) != 0 ? 1 : 0; s.boosting = (flags & 4) != 0;
+            s.alive = (flags & 1) != 0; s.cloakT = (flags & 2) != 0 ? 1 : 0; s.boosting = (flags & 4) != 0; s.ace = (flags & 8) != 0;
             if (hull < s.hull || shield < s.shield - 1) s.hitFlash = 1;
             s.hull = hull; s.shield = shield; s.ammo = ammo; s.evades = ev; s.batteries = bat; s.fuel = fuel;
             s.target = target; s.lockT = lock; s.kills = kills; s.deaths = deaths; s.respawnT = respawn; s.cloakCd = cloakCd;

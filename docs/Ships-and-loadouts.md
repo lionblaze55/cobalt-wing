@@ -35,8 +35,8 @@ You can fit one of each.
 |---|---|
 | Shield generator | 45% more shield, which recharges faster. |
 | Shield battery | Two instant shield refills, on a button in flight. |
-| Defense matrix | Three more evades and 25% less blast damage. |
-| Afterburner | Boost at the top of the speed gauge. |
+| Defense matrix | Two more barrel rolls that recharge faster, and 25% less blast damage. |
+| Afterburner | Twice as much boost, and it recharges faster. |
 | Thrusters | 18% faster turning and rolling. |
 | Computer | Locks 40% faster, with a better lead marker. |
 | Cloaking device | Six seconds hidden from radar and missile locks. |

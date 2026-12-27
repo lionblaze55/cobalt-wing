@@ -9,8 +9,8 @@ Everything is under `app/src/main/java/io/github/lionblaze55/cobaltwing`.
 
 | Package | What's in it |
 |---|---|
-| `core` | The rules and content: `World` (simulation), `Bot`, `Data` (ships, weapons, arenas, missions), `Net`, `Synth`, and the vector math. No Android imports. |
-| `render` | OpenGL ES 3: `Scene` (camera and world), `Meshes` (every model), `Gfx` (shaders and buffers), `Ui` (menus and the line font). |
+| `core` | The rules and content: `World` (simulation), `Bot`, `Data` (ships, weapons, arenas, missions), `Net`, the sound (`Synth` mixes, `Sfx` holds the recipe for each effect), and the vector math. No Android imports. |
+| `render` | OpenGL ES 3: `Scene` (camera, world and effects), `Ships` (the ship models), `Meshes` (every other model), `Gfx` (shaders and buffers), `Ui` (menus and the line font). |
 | `game` | `App` holds the screens, flight display, input and frame loop. `Platform` is everything it needs from Android. `Update` is what the update popup shows. |
 | `android` | `MainActivity` (window, touch, sensors, audio, saves), `WifiDirect`, and the updater: `Releases` talks to GitHub, `Installer` hands the APK to Android. |
 
@@ -35,6 +35,7 @@ several times and counted once, so a lost packet doesn't matter. If you change w
 
 - **A mission:** add it to `Data.MISSIONS`. Medals are saved by position, so only add at the end.
 - **A module or gun:** add its name, description and numbers in `Data`, and its effect in `Data.Stats` or `World`.
-- **A ship:** add it to `Data.SHIPS` and draw it in `Meshes.ship`.
+- **A ship:** add it to `Data.SHIPS`, build its model in `Ships.build` from the parts kit there, and list its engines in `Ships.NOZZLES`.
+- **A sound:** add its recipe to `Sfx.render`. Keep to sines and filtered noise: bare square or sawtooth waves are what made the old sound harsh.
 
 Run `sh tools/verify.sh` afterwards: it plays bot matches in every arena and the whole campaign.

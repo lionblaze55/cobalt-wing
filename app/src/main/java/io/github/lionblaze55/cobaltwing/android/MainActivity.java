@@ -263,21 +263,21 @@ public final class MainActivity extends Activity implements Platform, SensorEven
         if (audioThread != null) { try { audioThread.join(300); } catch (InterruptedException e) { Thread.currentThread().interrupt(); } audioThread = null; }
     }
     private void audioLoop() {
-        int min = AudioTrack.getMinBufferSize(Synth.RATE, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT);
-        int bytes = Math.max(min, 2048 * 2);
+        int min = AudioTrack.getMinBufferSize(Synth.RATE, AudioFormat.CHANNEL_OUT_STEREO, AudioFormat.ENCODING_PCM_16BIT);
+        int bytes = Math.max(min, 2048 * 4);
         AudioTrack track;
         try {
             track = new AudioTrack.Builder()
                 .setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())
-                .setAudioFormat(new AudioFormat.Builder().setSampleRate(Synth.RATE).setEncoding(AudioFormat.ENCODING_PCM_16BIT).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
+                .setAudioFormat(new AudioFormat.Builder().setSampleRate(Synth.RATE).setEncoding(AudioFormat.ENCODING_PCM_16BIT).setChannelMask(AudioFormat.CHANNEL_OUT_STEREO).build())
                 .setBufferSizeInBytes(bytes)
                 .setTransferMode(AudioTrack.MODE_STREAM)
                 .build();
             track.play();
         } catch (RuntimeException e) { return; } // No audio device: the game still plays.
-        short[] buf = new short[1024];
+        short[] buf = new short[1024] /* 512 frames, left and right */;
         while (audioRun) {
-            app.synth.fill(buf, buf.length);
+            app.synth.fill(buf, buf.length / 2);
             track.write(buf, 0, buf.length);
         }
         track.stop();

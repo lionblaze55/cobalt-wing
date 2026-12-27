@@ -51,7 +51,7 @@ public final class Data {
     public static final String[] MOD_NAMES = {"EMPTY", "SHIELD GENERATOR", "SHIELD BATTERY", "DEFENSE MATRIX", "AFTERBURNER",
         "THRUSTERS", "COMPUTER", "CLOAKING DEVICE", "ARMOR PLATE"};
     public static final String[] MOD_INFO = {"No module fitted.", "+45% shield, faster recharge.", "2 instant shield refills. Button in flight.",
-        "+3 missile evades, 25% less blast damage.", "Enables boost at the top of the throttle.", "+18% turn and roll rate.",
+        "+2 barrel rolls that recharge faster, 25% less blast damage.", "Twice the boost, and it recharges faster.", "+18% turn and roll rate.",
         "Locks 40% faster. Better lead marker.", "6 seconds hidden from radar and locks.", "+40% hull."};
 
     /** One saved ship: hull choice plus fitted equipment. */
@@ -111,7 +111,7 @@ public final class Data {
 
     /** Flight stats computed from a loadout. */
     public static final class Stats {
-        public final float hull, shield, regen, speed, turn, roll, lockScale, blastScale;
+        public final float hull, shield, regen, speed, turn, roll, lockScale, blastScale, boostTime, boostRegen, evadeRegen;
         public final int ammo, evades, batteries;
         public final boolean burner, cloak;
         public Stats(Loadout l) {
@@ -125,9 +125,12 @@ public final class Data {
             lockScale = (l.has(MOD_COMPUTER) ? 0.6f : 1) * (l.ship == AVENGER ? 0.6f : 1);
             blastScale = l.has(MOD_MATRIX) ? 0.75f : 1;
             ammo = c.pylons * SEC_PER_PYLON[l.secondary];
-            evades = 3 + (l.has(MOD_MATRIX) ? 3 : 0);
+            evades = 2 + (l.has(MOD_MATRIX) ? 2 : 0); // Barrel rolls. One comes back every evadeRegen seconds.
+            evadeRegen = l.has(MOD_MATRIX) ? 6 : 9;
             batteries = l.has(MOD_BATTERY) ? 2 : 0;
             burner = l.has(MOD_BURNER);
+            boostTime = burner ? 5.5f : 2.6f; // Seconds of boost in a full tank, and seconds to refill it.
+            boostRegen = burner ? 7 : 9;
             cloak = l.has(MOD_CLOAK);
         }
     }
