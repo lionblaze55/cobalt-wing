@@ -1,0 +1,127 @@
+ok   TDM HIGH ORBIT       300s score 1-13 kills 14 shots 1748
+ok   TDM KUIPER BELT      296s score 6-15 kills 21 shots 1519
+ok   TDM LUNA SHIPYARD    293s score 0-15 kills 15 shots 1760
+ok   TDM PLASMA NEBULA    300s score 3-10 kills 13 shots 1814
+ok   TDM SATURN RINGS     300s score 4-12 kills 16 shots 2007
+ok   TDM ION STORM        292s score 2-15 kills 17 shots 1840
+ok   TDM TITAN SURFACE    293s score 5-15 kills 20 shots 1776
+ok   TDM HOLLOW CITADEL   300s score 3-10 kills 13 shots 1925
+ok   CTF   73s score 3-0
+ok   Survival reached wave 3 in 240s, kills 11
+     mission  1 BOOT CAMP              win    18s wave 1
+     mission  2 DOGFIGHTING            win    70s wave 2
+     mission  3 FIRST CONTACT          win    15s wave 1
+     mission  4 OUTER PATROL           win   105s wave 2
+     mission  5 ROCK HOPPING           win   231s wave 2
+     mission  6 SALVAGE RUN            win   289s wave 3
+     mission  7 HOLLOW LIGHT           win   355s wave 2
+     mission  8 RING RUNNERS           win   191s wave 2
+     mission  9 DOCKYARD SIEGE         win   195s wave 2
+     mission 10 CONVOY HOME            TIME  420s wave 3
+     mission 11 STORM FRONT            lost  307s wave 2
+     mission 12 LANDFALL               win    51s wave 1
+     mission 13 CANYON SWEEP           TIME  420s wave 2
+     mission 14 FRIGATE HUNT           win   185s wave 2
+     mission 15 THE CITADEL            win   172s wave 2
+     mission 16 HEART OF THE CITADEL   win     6s wave 1
+     mission 17 FLAGSHIP               win   116s wave 1
+     mission 18 SHADOW OVER TITAN      win   164s wave 1
+ok   A bot pilot on Cadet finished 15/18 missions
+ok   Interceptor stick right turns right (dx 24.863586)
+ok   Fighter stick back climbs (dy 40.21559)
+ok   HIGH ORBIT edge interceptor face 0: at most 67m out, home in 3s
+ok   HIGH ORBIT edge interceptor face 1: at most 218m out, home in 3s
+ok   HIGH ORBIT edge interceptor face 2: at most 48m out, home in 3s
+ok   HIGH ORBIT edge fighter face 0: at most 164m out, home in 3s
+ok   HIGH ORBIT edge fighter face 1: at most 119m out, home in 3s
+ok   HIGH ORBIT edge fighter face 2: at most 165m out, home in 4s
+ok   TITAN SURFACE edge interceptor face 0: at most 67m out, home in 3s
+ok   TITAN SURFACE edge interceptor face 1: at most 218m out, home in 3s
+ok   TITAN SURFACE edge interceptor face 2: at most 48m out, home in 3s
+ok   TITAN SURFACE edge fighter face 0: at most 163m out, home in 3s
+ok   TITAN SURFACE edge fighter face 1: at most 133m out, home in 3s
+ok   TITAN SURFACE edge fighter face 2: at most 165m out, home in 3s
+ok   Dreadnought trench can be flown (lowest 14, widest 3)
+ok   Dreadnought hull is solid (at most 0.0m inside)
+ok   Reactor is shielded while the engines run
+ok   Shots stop at the hull
+ok   Engines can be shot out, and that opens the reactor
+ok   Without engines it drifts to a stop (0.021923084 m/s)
+ok   Killing the reactor starts the breakup
+ok   It burns for six seconds, breaks up, and the mission is won
+ok   Survival offers three different upgrades a wave, the same on host and client (11 waves)
+ok   Pilots collect their upgrades (11, bot 11)
+ok   A dreadnought joins every fifth wave
+ok   Upgrades make the ship better
+ok   An ignored offer picks itself and the next wave starts
+ok   ATTACK sends every wingman at your target (3 of 3)
+ok   REGROUP keeps wingmen in formation (at most 95m away)
+ok   A wingman answers: W0: Forming up on you.
+ok   King of the hill in HIGH ORBIT: 65-59 after 300s
+ok   King of the hill in KUIPER BELT: 67-65 after 300s
+ok   King of the hill in TITAN SURFACE: 74-64 after 300s
+ok   King of the hill in HOLLOW CITADEL: 80-72 after 300s
+ok   A duel goes to three rounds: 0-3 in 47s
+ok   CO-OP SURVIVAL: a pilot who is shot down flies again
+ok   TEAM DEATHMATCH: a pilot who is shot down flies again
+ok   TEAM DEATHMATCH: a tie at full time is a draw
+ok   CAPTURE THE FLAG: a pilot who is shot down flies again
+ok   CAPTURE THE FLAG: a tie at full time is a draw
+ok   KING OF THE HILL: a pilot who is shot down flies again
+ok   KING OF THE HILL: a tie at full time is a draw
+ok   DUEL: a pilot who is shot down flies again
+ok   Daily patrol is the same everywhere, and never repeats a twist or arena two days running
+     daily SILENT ANVIL       KUIPER BELT     GLASS CANNONS  lost  87s score 0
+     daily BROKEN WINTER      SATURN RINGS    ACE HUNT       lost 264s score 250
+     daily BLACK WINTER       HOLLOW CITADEL  SWARM          win  169s score 2255
+     daily IRON ANVIL         HIGH ORBIT      FULL THROTTLE  win  116s score 2720
+     daily BLACK MERIDIAN     LUNA SHIPYARD   GLASS CANNONS  lost 130s score 50
+     daily PALE MERIDIAN      PLASMA NEBULA   FULL THROTTLE  win  322s score 1600
+     daily COLD WINTER        ION STORM       ACE HUNT       lost 296s score 1100
+     daily DISTANT HARBOR     HOLLOW CITADEL  SWARM          lost 199s score 750
+     daily SECOND WINTER      LUNA SHIPYARD   NO SHIELDS     lost  83s score 0
+     daily BROKEN CORRIDOR    SATURN RINGS    LOANER SHIP    lost 106s score 600
+     daily DISTANT ANVIL      PLASMA NEBULA   MISSILE STORM  lost 179s score 0
+     daily COLD WINTER        TITAN SURFACE   FULL THROTTLE  win  211s score 3695
+     daily SECOND MERIDIAN    HIGH ORBIT      SWARM          lost 327s score 850
+     daily BROKEN HARBOR      KUIPER BELT     MISSILE STORM  win  275s score 2734
+ok   Daily patrols can be won and lost (bot pilot 5/14)
+ok   A missile press a moment early still fires
+ok   A press long before the lock does nothing
+ok   Loadout modules change stats
+ok   Bad loadout data is sanitized
+ok   Loadout survives save and load
+ok   Paint survives saving, and old or bad data gets the default
+ok   Every paint can be earned
+ALL PASS
+--- packet loss 0%
+ok   Clients joined the lobby
+ok   Host counts 3 humans
+ok   Client sees player names [HOST, BOB, ALICE]
+ok   Beacon discovery finds the host
+ok   Clients built the match
+ok   Both sides generated identical asteroids from the seed
+ok   Host uses the client's loadout
+ok   Client knows the roster
+ok   Client's stick input turned its ship on the host
+ok   Predicted ship stays close to the host's ship (max error 3.7982118)
+ok   Other ships track the host (max error 13.230271)
+ok   Client saw 44 shots via events
+ok   Client world advanced
+ok   Host hands a departed player's ship to a bot
+ok   Host dropped the player
+ok   Client saw the match end
+ok   Client returned to the lobby for a rematch
+ok   Rematch starts on the same connection
+ok   Client notices the host leaving
+--- packet loss 20%
+FAIL Clients joined the lobby
+FAIL Host counts 3 humans
+FAIL Client sees player names []
+ok   Beacon discovery finds the host
+FAIL Clients built the match
+ok   A guest is offered the same upgrades and can pick them (4 waves)
+ok   Both phones agree on what the guest's ship can do [0, 0, 0, 0, 0, 1, 0, 2, 1]
+ok   The dreadnought appears for the guest and stays in step (off by 0.20106968 m at most)
+ok   A guest can give wing orders, and sees them (COVER ME)
+4 FAILED
