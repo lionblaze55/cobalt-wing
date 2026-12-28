@@ -40,6 +40,9 @@ java -cp /tmp/shots ShotRec /tmp/frames          # add "site" for the website's 
 node tools/replay.js /tmp/frames /tmp/png
 ```
 
+`audit` records every screen, to look for text that collides. For another screen shape, add `-Dw=960 -Dh=800` to the
+`java` command and set `W=960 H=800` for `replay.js`.
+
 ## Looking at a ship model
 
 `tools/render/Showroom.java` is a small software renderer. It draws each ship from six sides, lit the way the game

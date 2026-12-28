@@ -1,5 +1,32 @@
 # Changelog
 
+## 0.11.1
+
+- **King of the Hill:** you come back after being shot down. In 0.11.0 one death took you out for the rest of the match.
+- **A tied match is a draw.** Before, blue won every tie.
+- **The mission map no longer covers its own back button.** For anyone who had finished the first fourteen missions,
+  the map opened with a mission sitting on top of the back button and the title. The map now scrolls sideways only,
+  and the back button on every screen answers to the whole corner.
+- **Quieter menu sounds.** A tap is now a soft, low tock in place of a sharp click, at half the volume. Buttons that
+  start something play two soft notes, and no longer play the tap on top of them.
+- **Pausing is quiet.** The engine, lock tones and missile alarm used to keep going behind the pause menu, and radio
+  messages ran out unread.
+- **Ships left** are shown at the top in missions and survival, along with the enemies left in a wave.
+- **RESTART** in the pause menu and **PLAY AGAIN** after a bot battle. Quitting takes you back to where you picked the
+  match, and quitting a survival run still saves your best wave.
+- **After a match,** the buttons ignore thumbs that are still flying, Android's back button works, and guests can leave
+  without waiting for the host.
+- **Kill cam:** it stays on the ship you shot down when something else blows up, and names the right one.
+- **Tablets and open foldables** get a layout that fits. Unfolding a phone or changing its text size no longer restarts
+  the game.
+- **Multiplayer:** joining a phone that doesn't answer gives up after 12 seconds and says why, where it used to show
+  CONNECTING forever. Guests now hear when a dreadnought arrives.
+- **Sound** comes back by itself if the audio output changes.
+- **Updates:** a failed download is always reported, and the installer popup can be closed.
+- Settings has a vibration switch, and Bot Battle shows the difficulty.
+- Small buttons at the top of the flight display are easier to hit, messages there no longer print over each other, and
+  menu text is easier to read over the planet.
+
 ## 0.11.0
 
 - **Dreadnoughts.** A Hollow warship almost five hundred meters long, with ten flak turrets. Two jaws reach out ahead

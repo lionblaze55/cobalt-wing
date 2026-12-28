@@ -4,7 +4,8 @@
 const { chromium } = require('playwright');
 const fs = require('fs'), path = require('path');
 
-const PAGE = `<!doctype html><canvas id=c width=1560 height=720 style="display:block"></canvas><script>
+const WIDTH = +(process.env.W || 1560), HEIGHT = +(process.env.H || 720);
+const PAGE = `<!doctype html><canvas id=c width=${WIDTH} height=${HEIGHT} style="display:block"></canvas><script>
 const gl=document.getElementById('c').getContext('webgl2',{alpha:false,antialias:true,preserveDrawingBuffer:true,depth:true});
 const P={},S={},U={},B={},V={};const errs=[];let cur=0;
 function b64(s){const b=atob(s),a=new Uint8Array(b.length);for(let i=0;i<b.length;i++)a[i]=b.charCodeAt(i);return new Float32Array(a.buffer);}
@@ -34,7 +35,7 @@ window.ready=!!gl;
   const [frameDir, outDir] = process.argv.slice(2);
   fs.mkdirSync(outDir, { recursive: true });
   const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
-  const page = await browser.newPage({ viewport: { width: 1560, height: 720 } });
+  const page = await browser.newPage({ viewport: { width: WIDTH, height: HEIGHT } });
   await page.setContent(PAGE);
   if (!await page.evaluate(() => window.ready)) { console.log('NO WEBGL2'); process.exit(2); }
   let total = 0;

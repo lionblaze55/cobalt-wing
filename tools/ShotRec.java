@@ -14,14 +14,14 @@ public class ShotRec {
         public void promptText(String a, String c, java.util.function.Consumer<String> d) {} public void vibrate(int ms) {}
         public float[] tilt() { return sensor ? tiltV : null; } public void recenterTilt() {} public boolean consumeShake() { return false; } public void setMaxRefresh(boolean h) {}
         public final Update up = new Update(); public Update update() { return up; } public void checkForUpdate() {} public void installUpdate() {}
-        public String version() { return "0.11.0"; } public void openUrl(String u) {}
+        public String version() { return "0.11.1"; } public void openUrl(String u) {}
         public void p2pStartHost() {} public void p2pStartScan() {} public void p2pConnect(String a) {} public void p2pStop() {} public void requestP2pPermission() {}
         public List<Peer> p2pPeers() { return Arrays.asList(new Peer("GALAXY S24", "aa:bb", true), new Peer("PIXEL 8", "cc:dd", false)); }
         public InetAddress p2pOwnerAddress() { return null; } public String p2pStatus() { return "WI-FI DIRECT READY"; }
     }
-    static App app; static Fake plat; static int W = 1560, H = 720; static File dir;
+    static App app; static Fake plat; static int W = Integer.getInteger("w", 1560), H = Integer.getInteger("h", 720); static File dir;
     static void tap(float vx, float vy) {
-        float k = H / 360f;
+        float k = W / vw();
         app.touchEvent(0, 5, vx * k, vy * k); app.frame(1 / 60f); app.touchEvent(2, 5, vx * k, vy * k); app.frame(1 / 60f); app.frame(1 / 60f);
     }
     static void shot(String name) throws Exception {
@@ -30,7 +30,8 @@ public class ShotRec {
         System.out.println("shot " + name + " screen=" + app.debugScreen());
     }
     static PrintWriter setup;
-    static float vw() { return 360f * W / H; }
+    static float vw() { return Math.max(Ui.MIN_W, 360f * W / H); }
+    static float vh() { return vw() * H / W; }
 
     static void fly(int frames) { for (int i = 0; i < frames; i++) { World w = app.debugWorld(); if (w == null) break; autoFly(w); app.frame(1 / 60f); } }
 
@@ -42,7 +43,7 @@ public class ShotRec {
         app = new App(plat);
         app.surfaceCreated(); app.surfaceChanged(W, H);
         for (int i = 0; i < 30; i++) app.frame(1 / 60f);
-        float bx = vw() - 214 + 98, k = H / 360f;
+        float bx = vw() - 214 + 98, k = W / vw();
         shot("01_title");
         ShotRec.a = a;
         if (a.length > 1 && a[1].equals("hud")) { // The flight display in each view, and the stick.
@@ -78,6 +79,14 @@ public class ShotRec {
             me.boundaryT = 0; me.pos.set(new V3(lim[0] - 200, 0, -(lim[2] - 520))); me.yaw = 0; me.pitch = 0; for (int f = 0; f < 40; f++) app.frame(1 / 60f); shot("z4_corner");
             app.view = 1; me.boundaryT = 0; me.pos.set(new V3(0, 100, -(lim[2] - 330))); me.yaw = 0; me.pitch = 0; for (int f = 0; f < 50; f++) app.frame(1 / 60f); shot("z5_cockpit_wall");
             leave(); setup.close(); System.exit(0);
+        }
+        if (a.length > 1 && a[1].equals("audit")) { audit(); setup.close(); System.exit(0); }
+        if (a.length > 1 && a[1].equals("map")) { // The mission map as it opens for players at different points in the campaign.
+            for (int done : new int[]{0, 4, 9, 13, 17, 19}) {
+                app.debugProgress(done); app.debugSettings(); app.frame(.016f); app.back(); app.frame(.016f); app.frame(.016f);
+                tap(bx, 22 + 20); shot("p" + (done < 10 ? "0" : "") + done + "_map"); app.back(); app.frame(.016f); app.frame(.016f);
+            }
+            setup.close(); System.exit(0);
         }
         if (a.length > 1 && a[1].equals("chase")) { // Each ship as you see it in flight, firing.
             for (int sh = 0; sh < 4; sh++) for (int v = 2; v >= 1; v--) {
@@ -117,7 +126,7 @@ public class ShotRec {
         app.debugMission(6); app.frame(.016f); shot("04_briefing");
         tap(vw() * .56f + 60, 70); for (int i = 0; i < 4; i++) app.frame(.016f); shot("05_hangar");
         app.back(); app.frame(.016f); app.frame(.016f);
-        tap(vw() - 80, 360 - 40);
+        tap(vw() - 80, vh() - 40);
         for (int i = 0; i < 80; i++) app.frame(1 / 60f);
         shot("06_intro");
         app.debugSkipIntro(); app.frame(1 / 60f);
@@ -137,11 +146,29 @@ public class ShotRec {
     /** Starts mission m with one of the four ships and skips the opening. */
     static void start(int m, int ship, int view, float fov) {
         app.debugShip(ship); app.debugMission(m); app.view = view; app.fov = fov; app.frame(.016f);
-        tap(vw() - 80, 360 - 40);
+        tap(vw() - 80, vh() - 40);
         app.debugSkipIntro(); app.frame(1 / 60f);
     }
     static void leave() { app.debugSettings(); app.frame(.016f); }
 
+    /** Every screen, to look for text that collides or runs off. Run it with -Dw= and -Dh= for other screen shapes. */
+    static void audit() throws Exception {
+        for (String n : new String[]{"TITLE", "SETTINGS", "HOWTO", "SKIRMISH", "LOCAL", "JOIN", "LOBBY", "CAMPAIGN"}) { app.debugOpen(n); run(3); shot("a_" + n.toLowerCase()); }
+        app.debugMission(12); run(2); shot("b_briefing"); app.debugDaily(20815); run(2); shot("b_daily");
+        app.debugShip(3); app.debugHangar(3.6f); run(2); shot("b_hangar");
+        float k = W / vw(), x = vw() / 2;
+        app.debugShip(1); start(6, 1, 0, 58); run(60 * 4); shot("c_mission"); app.back(); run(2); shot("c_pause"); app.back(); run(2);
+        World w = app.debugWorld(); w.state = World.TEAM0_WON; run(300); app.debugAward(); run(2); shot("d_result"); leave();
+        app.debugSkirmish(World.MODE_SURVIVAL, 0, 2); run(150); w = app.debugWorld();
+        for (int g = 0; g < 300 && !w.perkOpen(app.debugMe()); g++) { for (World.Ship s : w.ships) if (s.team == 1 && s.alive) w.hurt(s, 1e6f, 0, false); app.debugMe().hull = 90; run(1); }
+        World.Ship me = app.debugMe(); me.pos.set(new V3(0, 0, -(w.zone()[2] - 200))); me.yaw = 0; me.pitch = 0; run(30); shot("e_upgrades_edge");
+        w.hurt(me, 1e6f, -1, false); app.killCam = false; run(30); shot("e_upgrades_dead"); app.killCam = true; leave();
+        app.debugSkirmish(World.MODE_KOTH, 1, 5); run(30); w = app.debugWorld(); me = app.debugMe();
+        for (World.Ship s : w.ships) if (s != me) { s.alive = false; s.active = false; }
+        w.hillPos.set(new V3(0, 0, -(w.zone()[2] - 260))); me.pos.set(w.hillPos.plus(new V3(0, 0, 40))); me.yaw = 0; me.pitch = 0; w.emit(World.EV_HILL, 0, 0, 0, 0, 0, 0, 0, 0); run(25); shot("f_notices");
+        w.state = World.DRAW; run(200); shot("f_draw"); leave();
+        app.control = App.CTRL_TOUCH; app.debugShip(3); start(8, 3, 2, 58); run(60 * 2); shot("g_stick"); app.control = App.CTRL_TILT; leave();
+    }
     static void run(int n) { for (int i = 0; i < n; i++) app.frame(1 / 60f); }
     /** Puts the player at a place on the dreadnought, looking at another, and holds it there for a moment. */
     static void at(World.Body h, float x, float y, float z, float tx, float ty, float tz, int frames) {
@@ -191,7 +218,7 @@ public class ShotRec {
         if (foe != null) { me.hull = 1; me.alive = true; w.hurt(me, 1e6f, foe.id, false); run(6); shot("n23_dead"); run(90); shot("n24_replay"); run(80); shot("n25_replay_end"); }
         leave();
         // Daily, flown to its end
-        app.debugDaily(20813); run(2); tap(vw() - 80, 360 - 40); app.debugSkipIntro(); run(2); fly(60 * 5); shot("n26_daily_flight");
+        app.debugDaily(20813); run(2); tap(vw() - 80, vh() - 40); app.debugSkipIntro(); run(2); fly(60 * 5); shot("n26_daily_flight");
         me = app.debugMe(); app.debugWorld().state = World.TEAM0_WON; run(300); shot("n27_daily_result"); leave();
         app.debugDaily(20813); run(2); shot("n28_daily_played");
     }

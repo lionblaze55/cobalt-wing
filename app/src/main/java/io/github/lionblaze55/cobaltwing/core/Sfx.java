@@ -349,26 +349,30 @@ final class Sfx {
                 crush(o, 0, .2f, 8, .3f);
                 return finish(o, 1.7f, .5f);
             }
-            case Synth.S_CONFIRM: { // Launch, start: a switch thrown home and a rising chirp.
-                float[] o = new float[len(.4f)];
-                click(o, rng, 0, .9f);
-                metal(o, rng, 0, 300, .05f, .35f);
-                tone(o, 0, 120, 70, .04f, .08f, .6f, 1, 0);
-                tone(o, .03f, 500, 1040, .07f, .12f, .4f, 2, 0);
-                crush(o, 0, .1f, 5, .3f);
-                return finish(o, 1.7f, .4f);
+            case Synth.S_CONFIRM: { // Launch, start: two soft notes, the second a fifth above the first.
+                float[] o = new float[len(.34f)];
+                tone(o, 0, 523, 523, 1, .04f, .5f, .3f, 0);
+                tone(o, .06f, 784, 784, 1, .08f, .5f, .3f, 0);
+                tone(o, .06f, 1568, 1568, 1, .04f, .07f, 0, 0);
+                return soft(finish(o, .9f, 0), .004f);
             }
-            default: { // A menu tap: a small, dry switch.
-                float[] o = new float[len(.06f)];
-                click(o, rng, 0, .9f);
-                tone(o, 0, 1200, 900, .008f, .008f, .5f, 2, 0);
-                tone(o, 0, 300, 240, .01f, .012f, .35f, 0, 0);
-                return finish(o, 1.6f, .8f);
+            default: { // A menu tap: a soft, round tock. Menus get tapped a lot, so it has no click or grit in it.
+                float[] o = new float[len(.07f)];
+                tone(o, 0, 760, 600, .012f, .014f, .6f, 0, 0);
+                tone(o, 0, 1520, 1200, .012f, .007f, .1f, 0, 0);
+                return soft(finish(o, .8f, 0), .003f);
             }
         }
     }
 
     private static int len(float seconds) { return (int) (seconds * RATE); }
+
+    /** Eases a sound in over the given time, so that it starts without a snap. */
+    private static float[] soft(float[] o, float seconds) {
+        int n = Math.min(o.length, len(seconds));
+        for (int i = 0; i < n; i++) { float k = i / (float) n; o[i] *= k * k * (3 - 2 * k); }
+        return o;
+    }
 
     // ---- The parts every recipe is made from ---------------------------------------------------
     /**

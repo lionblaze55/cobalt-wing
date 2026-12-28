@@ -5,7 +5,8 @@ import static android.opengl.GLES30.*;
 import java.util.HashMap;
 
 /**
- * 2D drawing in virtual units: height is always 360, width follows the screen aspect. All text is a stroke
+ * 2D drawing in virtual units: 360 high, and as wide as the screen's shape makes it. On squarish screens (tablets, open
+ * foldables) the units shrink instead, so there are never fewer than MIN_W across and the menus always fit. All text is a stroke
  * font drawn from line segments, so the game ships with no font or texture files and stays sharp on any screen.
  */
 public final class Ui {
@@ -56,7 +57,8 @@ public final class Ui {
         b = new Gfx.Batch(60000, new int[]{2, 4});
     }
 
-    public void size(int pw, int ph) { pxW = pw; pxH = ph; h = 360; w = 360f * pw / Math.max(1, ph); }
+    public void size(int pw, int ph) { pxW = pw; pxH = ph; w = Math.max(MIN_W, 360f * pw / Math.max(1, ph)); h = w * ph / Math.max(1, pw); }
+    public static final float MIN_W = 620;
 
     public void begin() {
         glDisable(GL_DEPTH_TEST); glDisable(GL_CULL_FACE); glDepthMask(false);

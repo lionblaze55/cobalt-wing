@@ -11,7 +11,8 @@
 | Music test | Plays each piece in turn. Battle pieces build from quiet to full over about 20 seconds. |
 | Difficulty | Cadet, Pilot or Ace: how hard enemies hit and how well they aim. |
 | Kill cam | Slow motion when you bring down an ace or finish a match, and a replay when you're shot down. Network games have the replay but never slow down. |
-| Frame rate | Display maximum, or 60 to save battery. |
+| Vibration | On or off. |
+| Frame rate | The highest your screen can do, or 60 to save battery. |
 | Vertical field of view | 40 to 90 degrees. |
 
 ## Music
@@ -36,12 +37,11 @@ The music is muffled while the game is paused.
 
 ## Updates
 
-When the game opens it asks GitHub for the latest version, at most every six hours. If there's a new one, a popup
-shows what changed:
+When the game opens it asks GitHub for the latest version. If there's a new one, a popup shows what changed:
 
 - **Update** downloads it and opens Android's installer. The first time, Android asks you to allow installs from
   Cobalt Wing. Your progress is kept.
-- **Later** closes the popup for now.
+- **Later** closes the popup and doesn't ask again for six hours.
 - **Don't ask again** turns the check off.
 
 To turn it back on, tap **Update check** in Settings. Tap the version next to it to check right away.

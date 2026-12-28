@@ -17,7 +17,7 @@ Everyone needs the same version of the game: 0.11.0 changed the rules, so it can
 
 ## Modes
 
-- **Team deathmatch:** blue against red. The first team to 15 kills wins, or the team ahead after eight minutes.
+- **Team deathmatch:** blue against red. The first team to 15 kills wins, or the team ahead after eight minutes. A tie is a draw.
 - **Capture the flag:** the first team to bring the enemy flag home three times wins.
 - **King of the hill:** hold the marked sphere without an enemy in it to score. It moves every 45 seconds, and the first
   team to 100 wins.
@@ -35,4 +35,10 @@ and Hollow Citadel.
 
 ## If someone leaves
 
-A bot takes over their ship. If the host leaves, the match ends.
+A bot takes over their ship. If the host leaves, the match ends. After a match, guests can leave or wait for the host to
+go back to the lobby.
+
+## If joining fails
+
+The game gives up after 12 seconds without an answer. The other phone may be in a match already, have eight players, or
+have a different version of the game.

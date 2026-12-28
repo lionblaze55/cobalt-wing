@@ -19,7 +19,7 @@ public final class World {
     public static int nextMode(int m) { return m >= MODE_DUEL ? MODE_SURVIVAL : m + 1; }
     public static final float DT = 1f / 60f, SHIP_RADIUS = 6f;
     public static final int BTN_FIRE = 1, BTN_MISSILE = 2, BTN_EVADE = 4, BTN_BOOST = 8, BTN_CLOAK = 16, BTN_BATTERY = 32, BTN_ORDER = 64;
-    public static final int RUNNING = 0, TEAM0_WON = 1, TEAM1_WON = 2;
+    public static final int RUNNING = 0, TEAM0_WON = 1, TEAM1_WON = 2, DRAW = 3;
     public static final int BODY_ID = 1000;
     /** Lock cone half-angle. StarPagga locks anything inside its big reticle ring, about a quarter of the screen height in radius. */
     public static final float LOCK_CONE_DEG = 15.5f;
@@ -822,7 +822,7 @@ public final class World {
             score[1 - s.team]++; // Crashes count for the other side.
         }
         if (s.lives > 0) s.lives--;
-        boolean respawns = cfg.mode == MODE_TDM || cfg.mode == MODE_CTF || (cfg.mode == MODE_SURVIVAL && s.team == 0)
+        boolean respawns = cfg.mode == MODE_TDM || cfg.mode == MODE_CTF || cfg.mode == MODE_KOTH || (cfg.mode == MODE_SURVIVAL && s.team == 0)
             || (cfg.mode == MODE_CAMPAIGN && s.human && s.lives != 0);
         if (respawns && s.lives != 0) s.respawnT = cfg.mode == MODE_SURVIVAL ? 7 : 4;
         else s.respawnT = 0;
@@ -944,14 +944,14 @@ public final class World {
                 timeLeft -= DT;
                 if (score[0] >= cfg.scoreLimit) state = TEAM0_WON;
                 else if (score[1] >= cfg.scoreLimit) state = TEAM1_WON;
-                else if (timeLeft <= 0) state = score[0] >= score[1] ? TEAM0_WON : TEAM1_WON;
+                else if (timeLeft <= 0) state = onTime();
                 break;
             case MODE_CTF:
                 timeLeft -= DT;
                 ctfFlags();
                 if (score[0] >= 3) state = TEAM0_WON;
                 else if (score[1] >= 3) state = TEAM1_WON;
-                else if (timeLeft <= 0) state = score[0] >= score[1] ? TEAM0_WON : TEAM1_WON;
+                else if (timeLeft <= 0) state = onTime();
                 break;
             case MODE_SURVIVAL: rulesSurvival(); break;
             case MODE_KOTH: rulesHill(); break;
@@ -961,20 +961,28 @@ public final class World {
         for (int t = 0; t < 2; t++) if (order[t] == ORD_ATTACK && !targetAlive(orderTarget[t]) || order[t] >= ORD_COVER && (orderBy[t] < 0 || !ships.get(orderBy[t]).human)) order[t] = ORD_FREE;
     }
 
-    private int enemiesAlive() {
+    /** Who wins when the clock runs out. */
+    private int onTime() { return score[0] > score[1] ? TEAM0_WON : score[0] < score[1] ? TEAM1_WON : DRAW; }
+
+    /** How many more ships a survival crew can lose before the run ends. It comes from the roster, so guests can show it too. */
+    public int shipsLeft() {
+        int deaths = 0, humans = 0;
+        for (Ship s : ships) if (authoritative ? s.human : s.id < cfg.roster.size() && !cfg.roster.get(s.id).bot) { humans++; deaths += s.deaths; }
+        return Math.max(0, 3 + humans * 2 - deaths);
+    }
+
+    public int enemiesAlive() {
         int n = 0;
         for (int i = firstEnemyPool; i < firstEnemyPool + enemyPool; i++) if (ships.get(i).alive) n++;
         return n;
     }
 
     private void rulesSurvival() {
-        // The run ends only if every human is down at once and has used the shared lives.
+        // The crew shares its spare ships. The run ends when the last one is lost.
         score[0] = 0;
         for (Ship s : ships) if (s.team == 0) score[0] += s.kills;
         score[1] = wave;
-        int deaths = 0, humans = 0;
-        for (Ship s : ships) if (s.human) { humans++; deaths += s.deaths; }
-        if (deaths >= 3 + humans * 2) { state = TEAM1_WON; return; }
+        if (shipsLeft() == 0) { state = TEAM1_WON; return; }
         if (waveClear()) {
             if (!cleared) { // The wave just ended: patch everyone up and offer the upgrades.
                 cleared = true;
@@ -1063,7 +1071,7 @@ public final class World {
         if (hillOwner == 0 || hillOwner == 1) { hillAcc[hillOwner] += DT; if (hillAcc[hillOwner] >= 1) { hillAcc[hillOwner] -= 1; score[hillOwner]++; } }
         if (score[0] >= HILL_LIMIT) state = TEAM0_WON;
         else if (score[1] >= HILL_LIMIT) state = TEAM1_WON;
-        else if (timeLeft <= 0) state = score[0] >= score[1] ? TEAM0_WON : TEAM1_WON;
+        else if (timeLeft <= 0) state = onTime();
     }
 
     // ---- Duel -------------------------------------------------------------------------------

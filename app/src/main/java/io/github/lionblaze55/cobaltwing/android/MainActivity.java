@@ -123,7 +123,11 @@ public final class MainActivity extends Activity implements Platform, SensorEven
         stopAudio();
     }
 
-    @Override protected void onDestroy() { super.onDestroy(); wifi.stop(); installer.unregister(); }
+    @Override protected void onDestroy() {
+        super.onDestroy(); wifi.stop(); installer.unregister();
+        // Off the main thread, which may not touch the network.
+        new Thread(new Runnable() { @Override public void run() { app.shutdown(); } }, "cw-close").start();
+    }
 
     @Override public void onBackPressed() {
         if (app.atTitle()) finish();
@@ -242,6 +246,13 @@ public final class MainActivity extends Activity implements Platform, SensorEven
         if (audioThread != null) { try { audioThread.join(300); } catch (InterruptedException e) { Thread.currentThread().interrupt(); } audioThread = null; }
     }
     private void audioLoop() {
+        while (audioRun) {
+            playAudio();
+            // The output went away, as when headphones disconnect. Open it again instead of staying silent.
+            if (audioRun) try { Thread.sleep(300); } catch (InterruptedException e) { return; }
+        }
+    }
+    private void playAudio() {
         int min = AudioTrack.getMinBufferSize(Synth.RATE, AudioFormat.CHANNEL_OUT_STEREO, AudioFormat.ENCODING_PCM_16BIT);
         int bytes = Math.max(min, 2048 * 4);
         AudioTrack track;
@@ -257,9 +268,9 @@ public final class MainActivity extends Activity implements Platform, SensorEven
         short[] buf = new short[1024] /* 512 frames, left and right */;
         while (audioRun) {
             app.synth.fill(buf, buf.length / 2);
-            track.write(buf, 0, buf.length);
+            if (track.write(buf, 0, buf.length) < 0) break;
         }
-        track.stop();
+        try { track.stop(); } catch (IllegalStateException e) { /* It is already gone. */ }
         track.release();
     }
 
@@ -286,12 +297,14 @@ public final class MainActivity extends Activity implements Platform, SensorEven
     @Override public void promptText(final String title, final String current, final Consumer<String> done) {
         final Activity self = this;
         runOnUiThread(new Runnable() { @Override public void run() {
-            final EditText box = new EditText(self);
+            AlertDialog.Builder dialog = new AlertDialog.Builder(self, android.R.style.Theme_DeviceDefault_Dialog_Alert);
+            final EditText box = new EditText(dialog.getContext());
+            box.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_DONE | android.view.inputmethod.EditorInfo.IME_FLAG_NO_EXTRACT_UI); // Keeps the game in view behind the keyboard.
             box.setText(current);
             box.setSingleLine(true);
             box.setFilters(new InputFilter[]{new InputFilter.LengthFilter(12)});
             box.setSelection(box.getText().length());
-            new AlertDialog.Builder(self).setTitle(title).setView(box)
+            dialog.setTitle(title).setView(box)
                 .setPositiveButton("OK", new android.content.DialogInterface.OnClickListener() {
                     @Override public void onClick(android.content.DialogInterface d, int w) {
                         final String s = box.getText().toString();

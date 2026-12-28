@@ -73,7 +73,8 @@ public final class App {
     public final int[] medals = new int[Data.MISSIONS.length]; // 0 none, 1 bronze, 2 silver, 3 gold
     public int totalKills, awards, bestWave;
     private long dailyDay; private int dailyBest, dailyStreak;
-    public boolean killCam = true;
+    public boolean killCam = true, vibration = true;
+    private void buzz(int ms) { if (vibration) plat.vibrate(ms); }
     private static final int[] AWARD_KILLS = {5, 10, 25, 50, 100, 250};
     private static final int AWARD_COUNT = 8;
     private String awardText = ""; private float awardT;
@@ -97,30 +98,31 @@ public final class App {
         HashMap<String, String> m = new HashMap<>();
         for (String line : s.split("\n")) { int e = line.indexOf('='); if (e > 0) m.put(line.substring(0, e), line.substring(e + 1)); }
         try {
-            control = ival(m, "control", control); difficulty = ival(m, "difficulty", difficulty); boolean old = !m.containsKey("save"); currentShip = old ? Data.TALON : Math.max(0, Math.min(Data.PLAYABLE_SHIPS - 1, ival(m, "ship", currentShip)));
-            totalKills = ival(m, "kills", 0); awards = ival(m, "awards", 0); bestWave = ival(m, "bestwave", 0); killCam = !"0".equals(m.get("killcam"));
+            control = ival(m, "control", control) == CTRL_TOUCH ? CTRL_TOUCH : CTRL_TILT; difficulty = Math.max(0, Math.min(2, ival(m, "difficulty", difficulty))); boolean old = !m.containsKey("save"); currentShip = old ? Data.TALON : Math.max(0, Math.min(Data.PLAYABLE_SHIPS - 1, ival(m, "ship", currentShip)));
+            totalKills = ival(m, "kills", 0); awards = ival(m, "awards", 0); bestWave = ival(m, "bestwave", 0); killCam = !"0".equals(m.get("killcam")); vibration = !"0".equals(m.get("vibration"));
             dailyDay = ival(m, "dailyday", 0); dailyBest = ival(m, "dailybest", 0); dailyStreak = ival(m, "dailystreak", 0);
-            sensitivity = fval(m, "sens", sensitivity); volume = fval(m, "vol", volume); musicVol = fval(m, "music", musicVol);
+            sensitivity = V3.clamp(fval(m, "sens", sensitivity), .5f, 1.75f); volume = V3.clamp(fval(m, "vol", volume), 0, 1); musicVol = V3.clamp(fval(m, "music", musicVol), 0, 1);
             fov = V3.clamp(fval(m, "fov", fov), FOV_MIN, FOV_MAX); 
             tiltInvY = "1".equals(m.get("invert")); tiltInvX = "1".equals(m.get("tiltx")); stickInvX = "1".equals(m.get("stickx"));
             stickInvY = "1".equals(m.containsKey("sticky") ? m.get("sticky") : m.get("invert")); // One setting covered both before 0.9.0.
-            maxRefresh = !"0".equals(m.get("hz")); autoUpdate = !"0".equals(m.get("autoupdate")); named = "1".equals(m.get("named")); if (m.containsKey("lastcheck")) lastCheck = Long.parseLong(m.get("lastcheck").trim()); view = m.containsKey("view") ? Math.max(0, Math.min(2, ival(m, "view", 0))) : "1".equals(m.get("cockpit")) ? 1 : 0;
+            maxRefresh = !"0".equals(m.get("hz")); autoUpdate = !"0".equals(m.get("autoupdate")); named = "1".equals(m.get("named")); try { lastCheck = Long.parseLong(m.get("lastcheck").trim()); } catch (RuntimeException e) { lastCheck = 0; } view = m.containsKey("view") ? Math.max(0, Math.min(2, ival(m, "view", 0))) : "1".equals(m.get("cockpit")) ? 1 : 0;
             if (m.containsKey("name")) callsign = m.get("name");
             for (int i = 0; i < hangar.length && !old; i++) if (m.containsKey("load" + i)) { hangar[i] = Loadout.decode(m.get("load" + i)); hangar[i].ship = i; hangar[i].sanitize(); }
             // Saves from before the mission map had no free flight or second tutorial, so their medals sit two places earlier.
-            for (int i = 0; i < medals.length; i++) { int from = old ? (i == 1 ? 0 : i >= Data.FIRST_MISSION ? i - 2 : -1) : i; medals[i] = from < 0 ? 0 : ival(m, "medal" + from, 0); }
+            for (int i = 0; i < medals.length; i++) { int from = old ? (i == 1 ? 0 : i >= Data.FIRST_MISSION ? i - 2 : -1) : i; medals[i] = from < 0 ? 0 : Math.max(0, Math.min(3, ival(m, "medal" + from, 0))); }
             for (Loadout l : hangar) if (Data.PAINTS[l.paint].points > Data.medalPoints(medals)) l.paint = 0;
         } catch (RuntimeException e) { /* Corrupt save: keep what parsed. */ }
     }
-    private static int ival(HashMap<String, String> m, String k, int d) { String v = m.get(k); return v == null ? d : Integer.parseInt(v.trim()); }
-    private static float fval(HashMap<String, String> m, String k, float d) { String v = m.get(k); return v == null ? d : Float.parseFloat(v.trim()); }
+    // A value that can't be read falls back to its default on its own, so one bad line never costs the rest of a save.
+    private static int ival(HashMap<String, String> m, String k, int d) { try { return Integer.parseInt(m.get(k).trim()); } catch (RuntimeException e) { return d; } }
+    private static float fval(HashMap<String, String> m, String k, float d) { try { float v = Float.parseFloat(m.get(k).trim()); return Float.isNaN(v) ? d : v; } catch (RuntimeException e) { return d; } }
 
     private void save() {
         StringBuilder s = new StringBuilder();
         s.append("save=2\nkills=").append(totalKills).append("\nawards=").append(awards).append("\ncontrol=").append(control).append("\ndifficulty=").append(difficulty).append("\nship=").append(currentShip);
         s.append("\nsens=").append(sensitivity).append("\nvol=").append(volume).append("\nmusic=").append(musicVol);
         s.append("\nfov=").append(fov).append("\ninvert=").append(tiltInvY ? 1 : 0).append("\ntiltx=").append(tiltInvX ? 1 : 0).append("\nsticky=").append(stickInvY ? 1 : 0).append("\nstickx=").append(stickInvX ? 1 : 0).append("\nview=").append(view).append("\nhz=").append(maxRefresh ? 1 : 0).append("\nautoupdate=").append(autoUpdate ? 1 : 0).append("\nnamed=").append(named ? 1 : 0).append("\nlastcheck=").append(lastCheck).append("\nname=").append(callsign).append('\n');
-        s.append("bestwave=").append(bestWave).append("\nkillcam=").append(killCam ? 1 : 0).append("\ndailyday=").append(dailyDay).append("\ndailybest=").append(dailyBest).append("\ndailystreak=").append(dailyStreak).append('\n');
+        s.append("bestwave=").append(bestWave).append("\nkillcam=").append(killCam ? 1 : 0).append("\nvibration=").append(vibration ? 1 : 0).append("\ndailyday=").append(dailyDay).append("\ndailybest=").append(dailyBest).append("\ndailystreak=").append(dailyStreak).append('\n');
         for (int i = 0; i < hangar.length; i++) s.append("load").append(i).append('=').append(hangar[i].encode()).append('\n');
         for (int i = 0; i < medals.length; i++) s.append("medal").append(i).append('=').append(medals[i]).append('\n');
         plat.writeSave(s.toString());
@@ -142,7 +144,7 @@ public final class App {
     private long lastCheck;
     private boolean checkedThisRun, askedByHand;
 
-    /** Looks for an update when the game opens on the title screen, at most every six hours. A failed check is silent. */
+    /** Looks for an update when the game opens on the title screen. After LATER it stays quiet for six hours. A failed check is silent. */
     private void autoCheck() {
         if (checkedThisRun) return;
         checkedThisRun = true;
@@ -192,16 +194,18 @@ public final class App {
             ny += 4;
         }
         if (busy) {
-            float p = u.state == Update.State.INSTALLING ? 1 : u.progress;
+            float p = u.state == Update.State.INSTALLING ? 1 : u.progress, pw = p < 1 ? w - 40 : w - 200;
+            // Android doesn't always say when its installer was left without an answer, so there has to be a way out.
+            if (u.state == Update.State.INSTALLING && (button("CLOSE", x + w - 160, by, 140, 38, Ui.COBALT, false) || back)) { closeUpdate(); return; }
             ui.text(p < 1 ? "DOWNLOADING " + Math.round(p * 100) + "%" : "OPENING THE INSTALLER", x + 20, by + 2, 8, Ui.AMBER, 1, 0);
-            ui.rect(x + 20, by + 20, w - 40, 3, 0x24344C, 1);
-            ui.rect(x + 20, by + 20, (w - 40) * p, 3, Ui.COBALT, 1);
+            ui.rect(x + 20, by + 20, pw, 3, 0x24344C, 1);
+            ui.rect(x + 20, by + 20, pw * p, 3, Ui.COBALT, 1);
             return;
         }
         float bw = (w - 56) / 3;
         if (button("LATER", x + 20, by, bw, 38, Ui.COBALT, false) || back) closeUpdate();
         else if (button("DON'T ASK AGAIN", x + 28 + bw, by, bw, 38, Ui.COBALT, false)) { autoUpdate = false; closeUpdate(); }
-        else if (button("UPDATE", x + 36 + 2 * bw, by, bw, 38, Ui.COBALT, true)) plat.installUpdate();
+        else if (button("UPDATE", x + 36 + 2 * bw, by, bw, 38, Ui.COBALT, true)) { askedByHand = true; plat.installUpdate(); } // From here on a failure has to be told.
     }
 
     // ---- Smooth drawing --------------------------------------------------------------------
@@ -286,19 +290,21 @@ public final class App {
         dt = Math.min(dt, .1f);
         time += dt;
         pumpTouches();
+        // A finger that was already down when this screen opened belongs to the last one: letting go of it here is not a tap.
+        if (screen != touchScreen) { touchScreen = screen; for (Touch t : touches) if (!t.fresh) t.taken = true; }
         boolean back = backPressed; backPressed = false;
         // Menus keep a fixed framing, so the FOV only changes the view in flight.
         scene.setFov(screen == Screen.PLAY || screen == Screen.PAUSE ? fov : Scene.DEFAULT_FOV);
         switch (screen) {
             case PLAY: case PAUSE: frameGame(dt, back); break;
-            case RESULT: frameResult(dt); break;
+            case RESULT: frameResult(dt, back); break;
             default: frameMenu(dt, back);
         }
         updateMusic();
         boolean fly = screen == Screen.PLAY;
         if (fly != wasFlying) { wasFlying = fly; plat.flying(fly); }
     }
-    private boolean wasFlying;
+    private boolean wasFlying; private Screen touchScreen = Screen.TITLE;
 
     // ---- Music -----------------------------------------------------------------------------
     /** Which battle piece plays in each arena, in the order of Data.ENVS. */
@@ -335,10 +341,14 @@ public final class App {
     }
 
     // ---- Immediate-mode widgets ------------------------------------------------------------
-    private boolean tappedIn(float x, float y, float w, float h) {
+    /** How loud the two menu sounds play. They are heard more than any other sound, so they stay well under the rest. */
+    private static final float TAP_VOL = .3f, CONFIRM_VOL = .38f;
+    private boolean tappedIn(float x, float y, float w, float h) { return tappedIn(x, y, w, h, false); }
+    /** primary: this starts something, so it gets the two-note sound in place of the tap. */
+    private boolean tappedIn(float x, float y, float w, float h, boolean primary) {
         for (Touch t : touches) if (t.released && !t.taken && t.x >= x && t.x <= x + w && t.y >= y && t.y <= y + h && t.sx >= x - 8 && t.sx <= x + w + 8 && t.sy >= y - 8 && t.sy <= y + h + 8) {
             t.taken = true;
-            synth.play(Synth.S_CLICK, .6f);
+            if (primary) synth.play(Synth.S_CONFIRM, CONFIRM_VOL); else synth.play(Synth.S_CLICK, TAP_VOL);
             return true;
         }
         return false;
@@ -350,16 +360,21 @@ public final class App {
 
     /** Flat button with two cut corners. Primary buttons are filled with their color. */
     private boolean button(String label, float x, float y, float w, float h, int color, boolean primary) {
-        boolean press = hovering(x, y, w, h);
+        drawButton(label, x, y, w, h, color, primary, hovering(x, y, w, h));
+        return tappedIn(x, y, w, h, primary);
+    }
+    /** The back button in the top left corner. It answers to the whole corner, so a thumb at the edge of a cased phone finds it. */
+    private boolean backButton() {
+        drawButton("<", 12, 9, 38, 30, Ui.COBALT, false, hovering(0, 0, 58, 46));
+        return tappedIn(0, 0, 58, 46);
+    }
+    private void drawButton(String label, float x, float y, float w, float h, int color, boolean primary, boolean press) {
         float c = Math.min(8, h * .28f);
         if (primary) ui.plate(x, y, w, h, c, press ? Ui.mix(color, 0xFFFFFF, .3f) : color, .94f);
         else { ui.plate(x, y, w, h, c, press ? 0x1C3F7A : 0x0A1830, press ? .95f : .8f); ui.plateLine(x, y, w, h, c, 1, color, press ? 1 : .7f); }
-        float size = Math.min(h * .32f, Math.max(7, (w - 16) / Math.max(1, label.length()) / .92f));
+        float size = Math.min(Math.min(h * .32f, 20), Math.max(7, (w - 16) / Math.max(1, label.length()) / .92f));
         // Dark lettering on the filled buttons: it reads better than white on blue or amber.
         ui.textT(label, x + w / 2, y + h / 2 - size / 2, size, primary ? 0x041226 : Ui.INK, 1, 1, primary ? 1.25f : 1);
-        boolean tapped = tappedIn(x, y, w, h);
-        if (tapped && primary) synth.play(Synth.S_CONFIRM, .7f); // The buttons that start something get a heavier sound.
-        return tapped;
     }
 
     /** Label on the left, current value on the right. Tapping cycles forward. */
@@ -369,7 +384,8 @@ public final class App {
         ui.rect(x, y + h - 1, w, 1, Ui.COBALT, press ? 1 : .4f);
         ui.rect(x, y, 2, h, Ui.COBALT, .9f);
         ui.text(label, x + 11, y + h / 2 - 4, 8, Ui.DIM, 1, 0);
-        ui.text(value, x + w - 20, y + h / 2 - 5, 10, Ui.INK, 1, 2);
+        float vs = Math.min(10, (w - 41 - Ui.textW(label, 8)) / Math.max(1, value.length()) / .92f); // A long value shrinks before it runs into its label.
+        ui.text(value, x + w - 20, y + h / 2 - vs / 2, vs, Ui.INK, 1, 2);
         ui.line(x + w - 13, y + h / 2 - 4, x + w - 9, y + h / 2, 1.2f, Ui.COBALT, 1); ui.line(x + w - 9, y + h / 2, x + w - 13, y + h / 2 + 4, 1.2f, Ui.COBALT, 1);
         return tappedIn(x, y, w, h);
     }
@@ -401,7 +417,7 @@ public final class App {
         ui.gradV(0, 0, ui.w, 46, 0x000000, .75f, 0);
         ui.text(title, 62, 15, 15, Ui.INK, 1, 0);
         ui.gradH(62, 37, 220, 1, Ui.COBALT, .9f, 0);
-        if (button("<", 12, 9, 38, 30, Ui.COBALT, false)) goBack(backTo);
+        if (backButton()) goBack(backTo);
     }
     private void goBack(Screen to) { save(); screen = to; }
 
@@ -432,6 +448,9 @@ public final class App {
             scene.drawShipPreview(Data.SHIPS[currentShip].shape, 0, hangar[currentShip].paint, Quat.axis(0, 1, 0, .9f).mul(Quat.axis(0, 0, 1, (float) Math.sin(time * .6f) * .18f - .25f)));
         }
         ui.begin();
+        // The planet behind the menus is bright. Dim it under anything that has to be read.
+        if (screen == Screen.HANGAR) ui.gradH(ui.w * .42f, 0, ui.w * .58f, ui.h, 0x020814, 0, .8f);
+        else if (screen != Screen.TITLE) ui.rect(0, 0, ui.w, ui.h, 0x020814, .55f);
         if (screen == Screen.TITLE) { askName(); autoCheck(); }
         boolean popup = (screen == Screen.TITLE || screen == Screen.SETTINGS) && updatePopupOpen(), popupBack = popup && back;
         ArrayList<Touch> held = new ArrayList<>();
@@ -475,10 +494,12 @@ public final class App {
     }
 
     // The mission map: a star chart you drag around, with every mission open from the start.
-    private static final float MAP_W = 2860, MAP_H = 560;
-    private float mapX, mapY, mapMoved, mapLastX, mapLastY; private int mapTouch = -1; private boolean mapPlaced;
+    private static final float MAP_W = 2860;
+    private float mapX, mapMoved, mapLastX, mapLastY; private int mapTouch = -1; private boolean mapPlaced;
     private static float nodeX(int i) { return 170 + i * 140; }
-    private static float nodeY(int i) { return 280 + 150 * (float) Math.sin(i * 1.25f + .5f); }
+    /** The map scrolls sideways only. Every mission sits between the title bar and the bottom line, so none can slide under the back button. */
+    private static float mapY(float y) { return 203 + (y - 280) * .68f; }
+    private static float nodeY(int i) { return mapY(280 + 150 * (float) Math.sin(i * 1.25f + .5f)); }
     private static String missionLabel(int i) { return i == 0 ? "PRACTICE" : i < Data.FIRST_MISSION ? "TUTORIAL" : "MISSION " + (i - Data.FIRST_MISSION + 1); }
 
     private void campaign(boolean back) {
@@ -487,22 +508,25 @@ public final class App {
         if (!mapPlaced) { // Open on the first mission without a medal.
             int next = 1;
             while (next < medals.length - 1 && medals[next] > 0) next++;
-            mapX = nodeX(next) - W / 2; mapY = nodeY(next) - H / 2; mapPlaced = true; mapTouch = -1;
+            mapX = nodeX(next) - W / 2; mapPlaced = true; mapTouch = -1;
         }
         float tapX = -1, tapY = -1;
+        boolean held = false;
+        for (Touch t : touches) held |= t.id == mapTouch;
+        if (!held) mapTouch = -1;
         for (Touch t : touches) {
             if (t.fresh && t.y > 46 && mapTouch < 0) { mapTouch = t.id; mapMoved = 0; mapLastX = t.x; mapLastY = t.y; }
             if (t.id == mapTouch) {
                 float dx = t.x - mapLastX, dy = t.y - mapLastY;
-                mapX -= dx; mapY -= dy; mapMoved += Math.abs(dx) + Math.abs(dy); mapLastX = t.x; mapLastY = t.y;
-                if (t.released) { mapTouch = -1; if (mapMoved < 10) { tapX = t.x; tapY = t.y; } }
+                mapX -= dx; mapMoved += Math.abs(dx) + Math.abs(dy); mapLastX = t.x; mapLastY = t.y;
+                if (t.released) { mapTouch = -1; if (mapMoved < 10 && !t.taken) { tapX = t.x; tapY = t.y; } }
             }
         }
-        mapX = V3.clamp(mapX, 0, Math.max(0, MAP_W - W)); mapY = V3.clamp(mapY, 0, Math.max(0, MAP_H - H));
+        mapX = V3.clamp(mapX, 0, Math.max(0, MAP_W - W));
         // Worlds along the route, drawn behind the nodes.
         float[][] worlds = {{300, 150, 46, 0x2F6FD0, 0x3FA060}, {760, 420, 20, 0x8A8F98, 0x6A6F78}, {1180, 130, 30, 0xB5622E, 0x8A4420}, {1650, 400, 40, 0xD9B36A, 0xB08A48}, {2130, 170, 34, 0x7A3FA8, 0x4A2A78}, {2420, 430, 26, 0xA02838, 0x601020}, {2660, 150, 36, 0xC07A3A, 0x8A5226}};
         for (float[] p : worlds) {
-            float x = p[0] - mapX, y = p[1] - mapY, r = p[2];
+            float x = p[0] - mapX, y = mapY(p[1]), r = p[2];
             if (x < -80 || x > W + 80) continue;
             ui.disc(x, y, r, (int) p[3], .85f);
             ui.disc(x - r * .22f, y - r * .2f, r * .62f, (int) p[4], .55f);
@@ -510,11 +534,11 @@ public final class App {
             if (p[2] == 40) ui.line(x - r * 1.7f, y + r * .25f, x + r * 1.7f, y - r * .25f, 3, 0xD9C8A0, .6f);
         }
         for (int i = 2; i + 1 < Data.MISSIONS.length; i++) {
-            ui.line(nodeX(i) - mapX, nodeY(i) - mapY, nodeX(i + 1) - mapX, nodeY(i + 1) - mapY, 1, Ui.COBALT, .35f);
+            ui.line(nodeX(i) - mapX, nodeY(i), nodeX(i + 1) - mapX, nodeY(i + 1), 1, Ui.COBALT, .35f);
         }
         for (int i = 0; i < Data.MISSIONS.length; i++) {
             String name = Data.MISSIONS[i].name;
-            float w = Math.max(118, Ui.textW(name, 9) + 34), h = 26, x = nodeX(i) - mapX - w / 2, y = nodeY(i) - mapY - h / 2;
+            float w = Math.max(118, Ui.textW(name, 9) + 34), h = 26, x = nodeX(i) - mapX - w / 2, y = nodeY(i) - h / 2;
             if (x > W || x + w < 0) continue;
             boolean press = mapTouch >= 0 && mapMoved < 10 && mapLastX >= x && mapLastX <= x + w && mapLastY >= y && mapLastY <= y + h;
             ui.text(missionLabel(i), x + w / 2, y - 10, 6.5f, i < Data.FIRST_MISSION ? Ui.GREEN : Ui.DIM, 1, 1);
@@ -522,11 +546,11 @@ public final class App {
             ui.plateLine(x, y, w, h, 7, 1, Ui.COBALT, press ? 1 : .75f);
             ui.text(name, x + w / 2, y + h / 2 - 4.5f, 9, Ui.INK, 1, 1);
             if (medals[i] > 0) ui.disc(x + w - 4, y + 2, 5, medalColor(medals[i]), 1);
-            if (tapX >= x && tapX <= x + w && tapY >= y && tapY <= y + h) { synth.play(Synth.S_CLICK, .6f); missionIdx = i; screen = Screen.BRIEFING; }
+            if (tapX >= x && tapX <= x + w && tapY >= y && tapY <= y + h) { synth.play(Synth.S_CLICK, TAP_VOL); missionIdx = i; screen = Screen.BRIEFING; }
         }
         ui.gradV(0, 0, W, 46, 0x000000, .75f, 0);
         ui.text("SELECT MISSION", 62, 15, 15, Ui.INK, 1, 0);
-        if (button("<", 12, 9, 38, 30, Ui.COBALT, false)) { mapPlaced = false; goBack(Screen.TITLE); }
+        if (backButton()) { mapPlaced = false; goBack(Screen.TITLE); }
         ui.text("MEDAL POINTS " + Data.medalPoints(medals) + "/" + Data.MOST_POINTS, W - 14, 18, 7, Ui.AMBER, 1, 2);
         ui.text("DRAG TO EXPLORE", W - 14, H - 18, 7, Ui.COBALT, 1, 2);
     }
@@ -660,7 +684,8 @@ public final class App {
         if (row("MUSIC", Math.round(musicVol * 100) + "%", x1, y0 + 2 * (rh + g), colW, rh)) { musicVol = musicVol >= .95f ? 0 : musicVol + .25f; applyAudio(); save(); }
         if (row("KILL CAM", killCam ? "ON" : "OFF", x1 + colW * .58f + 5, y0 + 3 * (rh + g), colW * .42f - 5, rh)) { killCam = !killCam; save(); }
         if (row("DIFFICULTY", Data.DIFFICULTY[difficulty], x1, y0 + 3 * (rh + g), colW * .58f, rh)) { difficulty = (difficulty + 1) % 3; save(); }
-        if (row("FRAME RATE", maxRefresh ? "DISPLAY MAXIMUM" : "60", x1, y0 + 4 * (rh + g), colW, rh)) { maxRefresh = !maxRefresh; plat.setMaxRefresh(maxRefresh); save(); }
+        if (row("VIBRATION", vibration ? "ON" : "OFF", x1 + colW * .58f + 5, y0 + 4 * (rh + g), colW * .42f - 5, rh)) { vibration = !vibration; buzz(60); save(); }
+        if (row("FRAME RATE", maxRefresh ? "HIGHEST" : "60", x1, y0 + 4 * (rh + g), colW * .58f, rh)) { maxRefresh = !maxRefresh; plat.setMaxRefresh(maxRefresh); save(); }
         fov = slider("VERTICAL FIELD OF VIEW", Math.round(fov) + " DEG", fov, FOV_MIN, FOV_MAX, x0, y0 + 5 * (rh + g), colW, 44);
         if (row("MUSIC TEST", musicVol <= 0 ? "MUSIC IS OFF" : musicTest < 0 ? "PLAY" : (musicTest + 1) + "/" + Synth.M_COUNT + "  " + Synth.trackName(musicTest).toUpperCase(java.util.Locale.ROOT), x1, y0 + 5 * (rh + g), colW, 44)) {
             musicTest = musicTest + 1 >= Synth.M_COUNT ? -1 : musicTest + 1; musicTestAt = time; synth.intensity = 0;
@@ -698,7 +723,11 @@ public final class App {
         y += heading("INTERCEPTORS", x, y);
         y += ui.wrapped("Bank left or right to turn. The horizon stays level, so you always know which way is up.", x, y, w, 8, Ui.INK, 1) + 6;
         y += heading("FIGHTERS", x, y);
-        ui.wrapped("Harder, with no level flight. Roll until the enemy is above you, then pull back toward them.", x, y, w, 8, Ui.INK, 1);
+        y += ui.wrapped("Harder, with no level flight. Roll until the enemy is above you, then pull back toward them.", x, y, w, 8, Ui.INK, 1) + 6;
+        y += heading("WINGMEN", x, y);
+        y += ui.wrapped("Tap WING, top left, to have them attack your target, cover you or form up. Tap again for the next order.", x, y, w, 8, Ui.INK, 1) + 6;
+        y += heading("SHIPS", x, y);
+        ui.wrapped("The line at the top shows how many ships you have left. Shooting an enemy down restores shield, missiles and boost.", x, y, w, 8, Ui.INK, 1);
         float x2 = W * .52f; w = W - x2 - 14; y = 54;
         y += heading("GUNS", x2, y);
         y += ui.wrapped("Put the crosshair on the amber box ahead of the target. The box shows where your shots will land.", x2, y, w, 8, Ui.INK, 1) + 6;
@@ -778,6 +807,8 @@ public final class App {
         else if (row("BOTS", "" + skirmishBots, x, y, w, rh)) skirmishBots = skirmishBots >= 11 ? 1 : skirmishBots + 1;
         y += rh + g;
         if (row("SHIP", Data.SHIPS[currentShip].name, x, y, w, rh)) openHangar();
+        y += rh + g;
+        if (row("DIFFICULTY", Data.DIFFICULTY[difficulty], x, y, w, rh)) { difficulty = (difficulty + 1) % 3; save(); }
         float iy = 58 + ui.wrapped(MODE_INFO[skirmishMode], x + w + 14, 58, W - x - w - 28, 9, Ui.INK, 1) + 10;
         iy += ui.wrapped(Data.ENVS[skirmishEnv].blurb, x + w + 14, iy, W - x - w - 28, 8, Ui.DIM, 1) + 10;
         if (skirmishMode == World.MODE_SURVIVAL && bestWave > 0) ui.text("YOUR BEST: WAVE " + bestWave, x + w + 14, iy, 8, Ui.AMBER, 1, 0);
@@ -793,12 +824,13 @@ public final class App {
         ui.wrapped("Phones connect directly over Wi-Fi Direct. You need no router, server or internet. One phone hosts and up to seven can join.", 14, y + h + 14, W - 28, 9, Ui.INK, 1);
         ui.wrapped("It also works on a shared Wi-Fi network or a phone hotspot. Keep Wi-Fi and location on, and allow location if Android asks. The game only uses it to find phones.", 14, y + h + 46, W - 28, 9, Ui.DIM, 1);
         ui.text("YOUR SHIP: " + Data.SHIPS[currentShip].name, 14, H - 26, 9, Ui.DIM, 1, 0);
-        if (!joinError.isEmpty()) ui.text(joinError, W - 14, H - 26, 7.5f, Ui.RED, 1, 2);
+        if (!joinError.isEmpty()) ui.wrapped(joinError, 14, H - 60, W - 28, 8, Ui.RED, 1);
     }
 
     private void startHosting() {
         try {
             host = new Net.Host(callsign, hangar[currentShip], Net.GAME_PORT);
+            joinError = "";
             plat.p2pStartHost();
             screen = Screen.LOBBY;
         } catch (IOException e) { joinError = "Could not open the game port. Close other games and try again."; }
@@ -812,7 +844,7 @@ public final class App {
         } catch (IOException e) { joinError = "Could not listen for games. Try again."; }
     }
 
-    private String pendingP2p;
+    private String pendingP2p; private float connectT;
     private void join(float dt, boolean back) {
         headerBar("JOIN A GAME", Screen.LOCAL);
         boolean leave = back || screen != Screen.JOIN;
@@ -820,7 +852,7 @@ public final class App {
         discovery.update(dt);
         float W = ui.w, H = ui.h, y = 54, rh = 40;
         ui.text(plat.p2pStatus(), 14, H - 22, 7, Ui.DIM, 1, 0);
-        if (!joinError.isEmpty()) ui.text(joinError, 14, H - 36, 7, Ui.RED, 1, 0);
+        if (!joinError.isEmpty()) ui.wrapped(joinError, 14, H - 48, W - 28, 7.5f, Ui.RED, 1);
         for (Net.Discovery.Found f : discovery.found) {
             if (row(f.name + " (SAME NETWORK)", World.MODE_NAMES[f.mode] + "  " + f.humans + "P", 14, y, W - 28, rh)) { connectTo(f.addr); return; }
             y += rh + 5;
@@ -841,7 +873,7 @@ public final class App {
     }
     private void connectTo(java.net.InetAddress a) {
         try {
-            client = new Net.Client(a, Net.GAME_PORT, callsign, hangar[currentShip]);
+            client = new Net.Client(a, Net.GAME_PORT, callsign, hangar[currentShip]); connectT = 0;
             if (discovery != null) { discovery.close(); discovery = null; }
             screen = Screen.LOBBY;
         } catch (IOException e) { joinError = "Could not connect. Try again."; }
@@ -868,6 +900,11 @@ public final class App {
             l = client.lobby;
             if (client.hostLeft) { closeNet(); plat.p2pStop(); joinError = "The host closed the game."; screen = Screen.LOCAL; return; }
             if (client.world != null) { beginMatch(client.world, client.world.ships.get(client.myShip)); return; }
+            if (!client.connected && (connectT += dt) > 12) {
+                closeNet(); plat.p2pStop(); screen = Screen.LOCAL;
+                joinError = "No answer from that phone. Its game may have started already, be full, or be a different version.";
+                return;
+            }
         }
         float x = 14, w = W * .46f, y = 54;
         ui.text("PILOTS " + l.names.size() + "/" + Net.MAX_HUMANS, x, y, 8, Ui.AMBER, 1, 0); y += 15;
@@ -895,6 +932,9 @@ public final class App {
     private final World.Input idleInput = new World.Input();
 
     // ---- Starting a match ------------------------------------------------------------------
+    /** Starts the same solo game over. */
+    private void restart() { if (inDaily) startDaily(); else if (world.mission != null) startMission(missionIdx); else startSkirmish(); }
+
     private void startMission(int m) {
         World.Config c = new World.Config();
         c.mode = World.MODE_CAMPAIGN; c.mission = m; c.difficulty = difficulty; c.seed = 1000 + m;
@@ -930,7 +970,7 @@ public final class App {
         world = w; me = m; acc = 0; screen = Screen.PLAY; resultApplied = false; inDaily = false;
         camT = 0; finishT = -1; replay.clear(); replayT = -1; diedAt = -1; boostLatch = false; orderTap = false; stickId = gaugeId = -1; lastKillAt = -99;
         m.in.pick = 0; m.in.pickWave = 0;
-        throttleSet = .7f; lastComm = w.commSeq - w.comm.size(); commQueue.clear(); feed.clear(); edgeTaught = false;
+        throttleSet = .7f; lastComm = w.commSeq - w.comm.size(); commQueue.clear(); feed.clear(); feedT.clear(); killT = 0; killAt = -99; streak = 0; hitMarkT = 0; hurtFlash = 0; latch = 0; camText = ""; edgeTaught = false;
         heardAlive = m.alive; heardShield = m.shield; heardSpeed = 0; heardCloak = false; heardLowHull = false; heardButtons = 0; heardNear = 0;
         scene.loadEnv(w.mission != null ? w.mission.env : w.cfg.env, w);
         scene.snapCamera(m);
@@ -1149,13 +1189,14 @@ public final class App {
         }
         scene.consumeEvents(world, me.id);
         reactToEvents();
-        updateAudio(dt);
+        boolean still = paused && !networked; // Nothing moves, so nothing should be heard moving, and no message should run out unread.
+        if (still) { synth.engineLevel = 0; synth.engineBoost = 0; } else updateAudio(dt);
         if (world.state != World.RUNNING && screen == Screen.PLAY) {
             if (finishT < 0) { // The last blow is worth a look before the score sheet.
                 boolean big = camBig && time - lastKillAt < .5f;
                 finishT = !killCam ? 0 : big ? 3.2f : 1.5f; camT = 0;
                 endDeaths = me.deaths; endHull = me.hull;
-                if (time - lastKillAt > .5f) { camAt.set(me.pos); camBig = false; }
+                if (time - lastKillAt > .5f) { camAt.set(me.pos); camBig = false; camText = ""; }
             }
             finishT -= dt;
             if (finishT <= 0) endMatch();
@@ -1178,7 +1219,7 @@ public final class App {
                 ui.text(killedBy.isEmpty() ? "CRASHED" : "SHOT DOWN BY " + killedBy, W / 2, H - 23, 10, Ui.INK, 1, 1);
                 ui.text("TAP TO SKIP", W - 16, 14, 6.5f, Ui.DIM, 1, 2);
                 if (me.respawnT > 0) ui.text("BACK IN " + (int) Math.ceil(me.respawnT), 16, H - 21, 7, Ui.DIM, 1, 0);
-            } else if (time - lastKillAt < 5 && finishT > 0 || camT > 0) ui.text(killText, W / 2, H - 23, 10, Ui.AMBER, 1, 1);
+            } else ui.text(camText, W / 2, H - 23, 10, Ui.AMBER, 1, 1);
             ui.end();
             if (!rerun) blendOut();
             return;
@@ -1192,7 +1233,7 @@ public final class App {
         scene.drawLensFlare(e);
         if (inside && view == 1) scene.drawCockpit(me, e);
         ui.begin();
-        if (!debugNoHud) hud(dt);
+        if (!debugNoHud) hud(still ? 0 : dt);
         if (screen == Screen.PAUSE) pauseMenu();
         ui.end();
         blendOut();
@@ -1200,10 +1241,12 @@ public final class App {
 
     // ---- Kill cam and replay ---------------------------------------------------------------
     private float camT, camLen = 1, finishT = -1, lastKillAt = -99, endHull; private int endDeaths; private boolean camBig;
-    private final V3 camAt = new V3();
+    private final V3 camAt = new V3(); private String camText = "";
 
     /** Notes where something died, in case it deserves the camera. */
-    private void filmKill(Event e, boolean ace, boolean capital) {
+    private void filmKill(Event e, String text, boolean ace, boolean capital) {
+        if ((finishT > 0 || camT > 0 && world.state == World.RUNNING) && !capital) return; // Already filming: stay on that wreck.
+        camText = text;
         lastKillAt = time; camAt.set(e.x, e.y, e.z); camBig = capital;
         if (killCam && host == null && client == null && (ace || capital) && world.state == World.RUNNING) camT = camLen = capital ? 2.6f : 1.25f;
     }
@@ -1280,7 +1323,7 @@ public final class App {
             heardLowHull = low;
             if (me.cloaked() != heardCloak) synth.play(Synth.S_CLOAK, .6f, 0, me.cloaked() ? 1 : 1.35f);
             // Losing a third of your speed in an instant only happens by flying into something.
-            if (heardSpeed > 30 && me.speed < heardSpeed * .72f) { synth.play(Synth.S_BUMP, .95f); plat.vibrate(40); scene.addShake(.3f); }
+            if (heardSpeed > 30 && me.speed < heardSpeed * .72f) { synth.play(Synth.S_BUMP, .95f); buzz(40); scene.addShake(.3f); }
             // A press that could do nothing gets a flat knock, so it doesn't feel ignored.
             int pressed = me.in.buttons & ~heardButtons;
             if ((pressed & World.BTN_EVADE) != 0 && me.rollT < World.ROLL_TIME - .2f) synth.play(Synth.S_DENY, .6f);
@@ -1333,7 +1376,7 @@ public final class App {
                 case World.EV_HIT:
                     if (e.a >= 2 && e.b == me.id) { // Something hit me: the shield takes it with a buzz, the hull with a crunch.
                         synth.play(me.shield > 0 ? Synth.S_SHIELD_HIT : Synth.S_HIT, e.a == 3 ? 1 : .85f, pan * .6f, e.a == 3 ? .8f : 1);
-                        plat.vibrate(e.a == 3 ? 60 : 25); hurtFlash = 1;
+                        buzz(e.a == 3 ? 60 : 25); hurtFlash = 1;
                     } else if ((int) e.vx == me.id && e.a >= 1) { // One of my shots landed.
                         hitMarkT = .16f;
                         Ship hit = e.a >= 2 && e.b >= 0 && e.b < world.ships.size() ? world.ships.get(e.b) : null;
@@ -1361,12 +1404,11 @@ public final class App {
                     }
                     if (world.mission == null || e.a == me.id) { feed.add(new String[]{killer, victim}); feedT.add(4f); if (feed.size() > 3) { feed.remove(0); feedT.remove(0); } }
                     if (e.b == me.id) {
-                        plat.vibrate(220);
+                        buzz(220);
                         diedAt = replay.count; replayT = -1; killerId = e.a; killedBy = e.a >= 0 && e.a < world.ships.size() && e.a != me.id ? world.ships.get(e.a).label() : "";
                     }
                     { boolean cap = body && world.bodies.get(e.b - World.BODY_ID).kind == World.B_CAPITAL;
-                      if (cap) killText = "DREADNOUGHT DESTROYED";
-                      filmKill(e, e.a == me.id && !body && e.b >= 0 && e.b < world.ships.size() && world.ships.get(e.b).ace, cap); }
+                      filmKill(e, e.b == me.id ? "SHIP DESTROYED" : victim + " DESTROYED", e.a == me.id && !body && e.b >= 0 && e.b < world.ships.size() && world.ships.get(e.b).ace, cap); }
                     if (e.a == me.id && e.b >= 0 && e.b < world.ships.size() && world.ships.get(e.b).team != me.team) {
                         totalKills++;
                         for (int k = 0; k < AWARD_KILLS.length; k++) if (totalKills == AWARD_KILLS[k]) unlock(k, AWARD_KILLS[k] + " ENEMIES DESTROYED");
@@ -1409,6 +1451,7 @@ public final class App {
             ui.gradV(0, 0, W, 50, Ui.RED, hurtFlash * .35f, 0); ui.gradV(0, H - 50, W, 50, Ui.RED, 0, hurtFlash * .35f);
         }
         ui.outline = world.env.ground ? .75f : 0; // Titan's sky is bright orange.
+        noticeY = world.perkOpen(me) ? CARD_Y + CARD_H + 10 : 70;
         targets();
         arrows();
         if (me.alive) crosshair(dt);
@@ -1429,6 +1472,10 @@ public final class App {
         ui.outline = 0;
     }
 
+    private float noticeY;
+    /** A line of news under the score. Several at once stack up instead of printing over each other. */
+    private void notice(String s, float size, int color, float alpha) { ui.text(s, ui.w / 2, noticeY, size, color, alpha, 1); noticeY += size + 5; }
+
     // ---- Survival upgrades -----------------------------------------------------------------
     private static final float CARD_Y = 86, CARD_H = 84;
     private float cardW() { return Math.min(168, (ui.w - 130) / 3); }
@@ -1448,7 +1495,7 @@ public final class App {
             ui.text(Data.PERK_NAMES[k], x + w / 2, CARD_Y + 12, Math.min(10, (w - 16) / Data.PERK_NAMES[k].length() / .92f), Ui.INK, 1, 1);
             ui.wrapped(Data.PERK_INFO[k], x + 12, CARD_Y + 30, w - 20, w < 135 ? 6.5f : 7.5f, 0xB9CAE3, 1);
             for (int n = 0; n < Data.PERK_MAX[k]; n++) ui.rect(x + 12 + n * 13, CARD_Y + CARD_H - 13, 10, 3, n < me.perks[k] ? Ui.AMBER : 0x2C3F5C, 1);
-            if (tappedIn(x, CARD_Y, w, CARD_H)) { me.in.pick = i + 1; me.in.pickWave = world.wave; synth.play(Synth.S_CONFIRM, .7f); }
+            if (tappedIn(x, CARD_Y, w, CARD_H, true)) { me.in.pick = i + 1; me.in.pickWave = world.wave; }
         }
     }
 
@@ -1457,7 +1504,7 @@ public final class App {
         if (world.cfg.mode != World.MODE_KOTH || !me.alive) return;
         float d = world.hillPos.dist(me.pos);
         int c = world.hillOwner == me.team ? Ui.COBALT : world.hillOwner == 2 ? Ui.AMBER : world.hillOwner < 0 ? Ui.INK : Ui.RED;
-        if (d < World.HILL_RADIUS) { ui.text(world.hillOwner == 2 ? "CONTESTED" : "HOLDING THE HILL", ui.w / 2, 72, 9, c, 1, 1); return; }
+        if (d < World.HILL_RADIUS) { notice(world.hillOwner == 2 ? "CONTESTED" : "HOLDING THE HILL", 9, c, 1); return; }
         V3 rel = world.hillPos.minus(scene.camPos);
         float z = rel.dot(scene.camFwd), x = rel.dot(scene.camRight), y = rel.dot(scene.camUp);
         float[] p = scene.project(world.hillPos);
@@ -1497,13 +1544,14 @@ public final class App {
             commQueue.add(0, "VARGA: That grid is the edge of the combat zone. Turn the way the arrow points.");
         }
         String msg = returning ? "OUTSIDE THE COMBAT ZONE" : "ZONE EDGE " + (int) (dist / 10) * 10 + "M   TURN BACK";
-        if (returning || soonest > 1.2f || ((int) (time * 7)) % 2 == 0) ui.text(msg, W / 2, H * .2f, 10, returning ? Ui.RED : Ui.AMBER, 1, 1);
+        float ny = noticeY;
+        notice(msg, 10, returning ? Ui.RED : Ui.AMBER, returning || soonest > 1.2f || ((int) (time * 7)) % 2 == 0 ? 1 : 0);
         // The arrow beside the message points at the middle of the zone. Up here it never covers the ship.
         V3 to = new V3(-me.pos.x, (world.env.ground ? world.height(0, 0) + 200 : 0) - me.pos.y, -me.pos.z);
         float x = to.dot(scene.camRight), y = to.dot(scene.camUp), l = (float) Math.sqrt(x * x + y * y);
         if (l < 1 || to.dot(scene.camFwd) > .96f * to.len()) return; // Already pointing at it.
         x /= l; y /= l;
-        float cx = W / 2 - Ui.textW(msg, 10) / 2 - 22, cy = H * .2f + 5, s = 8;
+        float cx = W / 2 - Ui.textW(msg, 10) / 2 - 22, cy = ny + 5, s = 8;
         if (ui.outline > 0) ui.disc(cx, cy, 14, 0x040A14, .5f);
         ui.quad(cx + x * s * 1.5f, cy - y * s * 1.5f, cx - x * s + y * s, cy + y * s + x * s, cx - x * s * .3f, cy + y * s * .3f, cx - x * s - y * s, cy + y * s - x * s, returning ? Ui.RED : Ui.AMBER, 1);
     }
@@ -1537,8 +1585,8 @@ public final class App {
             if (i == me.evades) ui.arc(x, y, r1, a1 - seg * Math.min(1, me.evadeRegen / me.st.evadeRegen), a1, 1.8f, Ui.DIM, 1); // Recharging
         }
         float lx = (float) Math.cos(ARC) * (r2 + 4), ly = (float) Math.sin(ARC) * (r2 + 4) + 3;
-            ui.text("SHIELD", x - lx, y + ly, 5, Ui.COBALT, .8f, 2); ui.text("HULL " + (int) Math.ceil(me.hull), x - lx, y + ly + 8, 5, low ? Ui.RED : Ui.DIM, .9f, 2);
-            ui.text("BOOST", x + lx, y + ly, 5, Ui.AMBER, .8f, 0); ui.text("ROLL " + me.evades, x + lx, y + ly + 8, 5, Ui.DIM, .9f, 0);
+            ui.text("SHIELD", x - lx, y + ly, 6, Ui.COBALT, .8f, 2); ui.text("HULL " + (int) Math.ceil(me.hull), x - lx, y + ly + 9, 6, low ? Ui.RED : Ui.DIM, .9f, 2);
+            ui.text("BOOST", x + lx, y + ly, 6, Ui.AMBER, .8f, 0); ui.text("ROLL " + me.evades, x + lx, y + ly + 9, 6, Ui.DIM, .9f, 0);
 
         // Horizon bars either side: they tilt as you bank and slide as you climb or dive.
         float hx = scene.camUp.y, hy = scene.camRight.y, hl2 = (float) Math.sqrt(hx * hx + hy * hy);
@@ -1575,11 +1623,11 @@ public final class App {
         if (world.perkOpen(me)) return; // The upgrades need the room.
         float x = 10, y = 126, a = Math.min(1, killT * 2.5f);
         String run = streak == 2 ? "DOUBLE KILL" : streak == 3 ? "TRIPLE KILL" : streak > 3 ? streak + " IN A ROW" : "", pay = "SHIELD AND MISSILES RESTORED";
-        float bw = Math.max(Ui.textW(killText, 9), Ui.textW(pay, 5.5f)) + 24, bh = run.isEmpty() ? 34 : 46;
+        float bw = Math.max(Ui.textW(killText, 9), Ui.textW(pay, 6)) + 24, bh = run.isEmpty() ? 34 : 46;
         ui.plate(x, y - 7, bw, bh, 7, 0x071226, .78f * a); ui.rect(x, y - 7, 2, bh - 7, Ui.AMBER, a);
         ui.text(killText, x + 11, y, 9, Ui.AMBER, a, 0);
         if (!run.isEmpty()) ui.text(run, x + 11, y + 14, 7, Ui.INK, a, 0);
-        ui.text(pay, x + 11, y + (run.isEmpty() ? 14 : 27), 5.5f, Ui.INK, a * .9f, 0);
+        ui.text(pay, x + 11, y + (run.isEmpty() ? 14 : 27), 6, Ui.INK, a * .9f, 0);
     }
 
     private void targets() {
@@ -1680,8 +1728,9 @@ public final class App {
         if (awardT > 0) {
             awardT -= dt;
             float a = Math.min(1, awardT * 2), bw = Math.max(170, Ui.textW(awardText, 9) + 30);
-            ui.plate(W / 2 - bw / 2, 96, bw, 36, 8, 0x071226, .92f * a); ui.plateLine(W / 2 - bw / 2, 96, bw, 36, 8, 1, Ui.AMBER, a);
-            ui.text("AWARD UNLOCKED", W / 2, 102, 7, Ui.AMBER, a, 1); ui.text(awardText, W / 2, 115, 9, Ui.INK, a, 1);
+            float y = screen == Screen.RESULT ? ui.h - 104 : world.perkOpen(me) ? CARD_Y + CARD_H + 26 : 96, x = screen == Screen.RESULT ? 12 + bw / 2 : W / 2; // Clear of the score sheet and the upgrades
+            ui.plate(x - bw / 2, y, bw, 36, 8, 0x071226, .92f * a); ui.plateLine(x - bw / 2, y, bw, 36, 8, 1, Ui.AMBER, a);
+            ui.text("AWARD UNLOCKED", x, y + 6, 7, Ui.AMBER, a, 1); ui.text(awardText, x, y + 19, 9, Ui.INK, a, 1);
         }
     }
 
@@ -1776,11 +1825,11 @@ public final class App {
         roundButton(pb[0], pb[1], pb[2], "BOOST", me.boosting || me.fuel > .15f ? Ui.AMBER : Ui.DIM, me.boosting, null, me.fuel);
         if (me.st.cloak) roundButton(W - 228, H - 104, 25, "CLOAK", me.cloakCd <= 0 ? Ui.COBALT : Ui.DIM, me.cloaked(), null, -1);
         if (me.st.batteries > 0) roundButton(W - 228, H - 158, 25, "CELL", Ui.COBALT, false, "" + me.batteries, -1);
-        if (world.wingman(me.team) != null) { if (hudButton("WING: " + World.ORDER_NAMES[world.order[me.team]], 8, 36, 112, 22)) orderTap = true; }
-        if (hudButton("II", W - 112, 10, 24, 24)) screen = Screen.PAUSE;
-        if (hudButton(VIEW_SHORT[view], 8, 10, 54, 22)) { view = (view + 1) % 3; save(); }
+        if (world.wingman(me.team) != null) { if (hudButton("WING: " + World.ORDER_NAMES[world.order[me.team]], 8, 36, 112, 22, 2, 10, 8)) orderTap = true; }
+        if (hudButton("II", W - 112, 10, 24, 24, 10, 14, 9)) screen = Screen.PAUSE;
+        if (hudButton(VIEW_SHORT[view], 8, 10, 54, 22, 10, 2, 2)) { view = (view + 1) % 3; save(); }
         if (tiltMode) {
-            if (hudButton("CENTER", 66, 10, 54, 22)) plat.recenterTilt();
+            if (hudButton("CENTER", 66, 10, 54, 22, 10, 2, 2)) { plat.recenterTilt(); status("CENTERED"); }
         } else {
             // The stick: a ring the size of its travel, and a knob under the thumb.
             float R = stickTravel(), bx = stickId >= 0 ? stickCX : R + 36, by = stickId >= 0 ? stickCY : H - R - 36;
@@ -1790,10 +1839,12 @@ public final class App {
             ui.disc(bx + dx, by + dy, 15, Ui.INK, stickId >= 0 ? .28f : .12f); ui.circle(bx + dx, by + dy, 15, 1.1f, Ui.INK, stickId >= 0 ? .9f : .35f);
         }
     }
-    private boolean hudButton(String label, float x, float y, float w, float h) {
-        ui.rect(x, y, w, h, 0x0A1830, .55f); ui.rect(x, y + h - 1, w, 1, Ui.COBALT, .85f);
-        ui.text(label, x + w / 2, y + h / 2 - 3.2f, 6.5f, Ui.INK, 1, 1);
-        return tappedIn(x, y, w, h);
+    /** The small buttons along the top. Each answers to a bit more room than it draws: above, below and to the sides. */
+    private boolean hudButton(String label, float x, float y, float w, float h, float above, float below, float beside) {
+        float hx = x - beside, hy = y - above, hw = w + 2 * beside, hh = h + above + below;
+        ui.rect(x, y, w, h, hovering(hx, hy, hw, hh) ? 0x1C3F7A : 0x0A1830, .55f); ui.rect(x, y + h - 1, w, 1, Ui.COBALT, .85f);
+        ui.text(label, x + w / 2, y + h / 2 - 3.5f, 7, Ui.INK, 1, 1);
+        return tappedIn(hx, hy, hw, hh);
     }
     /**
      * Round flight button: a thin ring that fills when pressed. charge from 0 to 1 draws a recharge arc inside
@@ -1865,15 +1916,16 @@ public final class App {
         else if (w.cfg.mode == World.MODE_CTF) line = "BLUE " + w.score[0] + "/3   RED " + w.score[1] + "/3   " + clock(w.timeLeft);
         else if (w.cfg.mode == World.MODE_KOTH) line = "BLUE " + w.score[0] + "   RED " + w.score[1] + "   FIRST TO " + World.HILL_LIMIT + "   " + clock(w.timeLeft);
         else if (w.cfg.mode == World.MODE_DUEL) line = "BLUE " + w.score[0] + "   RED " + w.score[1] + "   FIRST TO " + World.ROUNDS_TO_WIN + "   " + clock(w.timeLeft);
-        else if (w.cfg.mode == World.MODE_SURVIVAL) line = "WAVE " + w.wave + "   KILLS " + w.score[0];
+        else if (w.cfg.mode == World.MODE_SURVIVAL) line = "WAVE " + w.wave + "   ENEMIES " + w.enemiesAlive() + "   KILLS " + w.score[0] + "   SHIPS " + w.shipsLeft();
         else {
             line = w.objectiveText.toUpperCase(java.util.Locale.ROOT);
             if (w.escapeT >= 0) line = "ESCAPE " + (int) Math.ceil(w.escapeT) + "S   " + (int) Math.max(0, 1000 - me.pos.len()) + "M";
+            else if (me.lives > 0) line += "   SHIPS " + me.lives;
         }
-        ui.text(line, W / 2, 56, 6.5f, w.escapeT >= 0 ? Ui.RED : Ui.INK, .9f, 1);
-        if (statusT > 0) { statusT -= dt; ui.text(statusLine, W / 2, 70, 9, Ui.AMBER, Math.min(1, statusT), 1); }
+        ui.text(line, W / 2, 56, 7, w.escapeT >= 0 ? Ui.RED : Ui.INK, .9f, 1);
+        if (statusT > 0) { statusT -= dt; notice(statusLine, 9, Ui.AMBER, Math.min(1, statusT)); }
         for (int i = feed.size() - 1; i >= 0; i--) { feedT.set(i, feedT.get(i) - dt); if (feedT.get(i) <= 0) { feed.remove(i); feedT.remove(i); } }
-        for (int i = 0; i < feed.size(); i++) {
+        if (!world.perkOpen(me)) for (int i = 0; i < feed.size(); i++) { // The upgrades need the room.
             String[] f = feed.get(i);
             ui.text(f[0] + " > " + f[1], 10, 68 + i * 10, 6.5f, f[0].equals(me.name) ? Ui.GREEN : Ui.DIM, 1, 0);
         }
@@ -1883,9 +1935,10 @@ public final class App {
     private void deadOverlay() {
         float W = ui.w, H = ui.h;
         ui.rect(0, 0, W, H, 0x180000, .35f);
-        ui.text("SHIP DESTROYED", W / 2, H * .38f, 16, Ui.RED, 1, 1);
-        if (me.lives != 0 && me.respawnT > 0) ui.text("BACK IN " + (int) Math.ceil(me.respawnT), W / 2, H * .38f + 26, 10, Ui.INK, 1, 1);
-        else if (world.cfg.mode == World.MODE_DUEL) ui.text("NEXT ROUND SOON", W / 2, H * .38f + 26, 9, Ui.INK, 1, 1);
+        float y = world.perkOpen(me) ? CARD_Y + CARD_H + 34 : H * .38f; // Below the upgrades, which can still be picked.
+        ui.text("SHIP DESTROYED", W / 2, y, 16, Ui.RED, 1, 1);
+        if (me.lives != 0 && me.respawnT > 0) ui.text("BACK IN " + (int) Math.ceil(me.respawnT), W / 2, y + 26, 10, Ui.INK, 1, 1);
+        else if (world.cfg.mode == World.MODE_DUEL) ui.text("NEXT ROUND SOON", W / 2, y + 26, 9, Ui.INK, 1, 1);
     }
 
     /** Back to flying. The phone has probably moved since, so neutral is wherever it is held now. */
@@ -1893,7 +1946,7 @@ public final class App {
 
     private void pauseMenu() {
         float W = ui.w, H = ui.h;
-        ui.rect(0, 0, W, H, 0x020814, .72f);
+        ui.rect(0, 0, W, H, 0x020814, .88f);
         ui.text("PAUSED", W / 2, 50, 20, Ui.INK, 1, 1);
         if (host != null || client != null) ui.text("THE MATCH KEEPS RUNNING", W / 2, 76, 7, Ui.AMBER, 1, 1);
         float bw = 210, x = W / 2 - bw / 2, y = 96;
@@ -1903,30 +1956,42 @@ public final class App {
         if (plat.tilt() != null && button(c, x, y, bw, 38, Ui.COBALT, false)) { control = 1 - control; plat.recenterTilt(); save(); } y += 44;
         float half = 230;
         invertRow(true, W / 2 - half - 4, y, half, 34); invertRow(false, W / 2 + 4, y, half, 34); y += 42;
-        if (button("QUIT MATCH", x, y, bw, 38, Ui.RED, false)) { endToMenu(""); }
+        if (host != null || client != null) { if (button("QUIT MATCH", x, y, bw, 38, Ui.RED, false)) endToMenu(""); }
+        else if (button("RESTART", W / 2 - 154, y, 150, 38, Ui.COBALT, false)) { recordWave(); restart(); }
+        else if (button("QUIT MATCH", W / 2 + 4, y, 150, 38, Ui.RED, false)) endToMenu("");
+    }
+
+    /** Keeps the furthest wave, however the run ended. */
+    private boolean recordWave() {
+        if (world == null || world.cfg.mode != World.MODE_SURVIVAL || world.wave <= bestWave) return false;
+        boolean had = bestWave > 0;
+        bestWave = world.wave; save();
+        return had;
     }
 
     private void endToMenu(String msg) {
+        recordWave(); save();
+        Screen from = inDaily ? Screen.DAILY : world != null && world.mission != null ? Screen.CAMPAIGN : Screen.SKIRMISH; // Back to where the match was picked.
         synth.engineLevel = 0; synth.intensity = 0;
         boolean net = host != null || client != null;
         closeNet();
         if (net) plat.p2pStop();
         world = null; me = null; joinError = msg;
-        screen = net ? Screen.LOCAL : Screen.TITLE;
+        screen = net ? Screen.LOCAL : from;
         scene.loadEnv(titleEnv, null);
     }
 
     // ---- End of match ----------------------------------------------------------------------
-    private boolean newBest;
+    private boolean newBest, drawn;
     private float resultT; private String newPaint = "";
     private void endMatch() {
         screen = Screen.RESULT; resultT = 0; newPaint = "";
         save(); // Keeps the kill count.
         synth.engineLevel = 0;
-        boolean teamWon = (world.state == World.TEAM0_WON) == (me.team == 0);
-        resultWon = teamWon;
+        drawn = world.state == World.DRAW;
+        resultWon = !drawn && (world.state == World.TEAM0_WON) == (me.team == 0);
         newBest = false;
-        if (world.cfg.mode == World.MODE_SURVIVAL) { resultWon = false; if (world.wave > bestWave) { newBest = bestWave > 0; bestWave = world.wave; save(); } }
+        if (world.cfg.mode == World.MODE_SURVIVAL) { resultWon = false; newBest = recordWave(); }
         if (inDaily) {
             resultMedal = 0;
             long day = patrol.day;
@@ -1954,8 +2019,9 @@ public final class App {
         } else resultMedal = 0;
     }
 
-    private void frameResult(float dt) {
+    private void frameResult(float dt, boolean back) {
         resultT += dt;
+        if (resultT < .45f) { back = false; for (Touch t : touches) t.taken = true; } // Thumbs are still flying: don't let them press anything yet.
         if (host != null) host.update(dt);
         if (client != null) {
             client.update(dt, idleInput);
@@ -1978,16 +2044,17 @@ public final class App {
         float W = ui.w, H = ui.h;
         ui.rect(0, 0, W, H, 0x020814, Math.min(.55f, resultT));
         boolean survival = world.cfg.mode == World.MODE_SURVIVAL;
-        String head = survival ? "WAVE " + world.wave : resultWon ? (world.mission != null ? "MISSION COMPLETE" : "VICTORY") : (world.mission != null ? "MISSION FAILED" : "DEFEAT");
-        ui.text(head, W / 2, 30, 24, resultWon || survival ? Ui.GREEN : Ui.RED, 1, 1);
+        String head = survival ? "WAVE " + world.wave : resultWon ? (world.mission != null ? "MISSION COMPLETE" : "VICTORY") : drawn ? "DRAW" : (world.mission != null ? "MISSION FAILED" : "DEFEAT");
+        ui.text(head, W / 2, 30, 24, resultWon || survival ? Ui.GREEN : drawn ? Ui.AMBER : Ui.RED, 1, 1);
         awardPopup(dt);
         float y = 72;
         if (survival) { ui.text(newBest ? "NEW BEST" : "YOUR BEST: WAVE " + bestWave, W / 2, y - 6, 9, Ui.AMBER, 1, 1); y += 14; }
         if (inDaily) { ui.text(dailyScore + " POINTS", W / 2, y, 16, Ui.INK, 1, 1); ui.text(dailyRecord ? "YOUR BEST TODAY" : "BEST TODAY: " + dailyBest, W / 2, y + 23, 8, Ui.AMBER, 1, 1); y += 42; }
         if (resultMedal > 0) {
             String[] names = {"", "BRONZE", "SILVER", "GOLD"};
-            ui.disc(W / 2 - 54, y + 7, 7, medalColor(resultMedal), 1);
-            ui.text(names[resultMedal] + " MEDAL", W / 2 + 8, y + 2, 10, medalColor(resultMedal), 1, 1);
+            String medal = names[resultMedal] + " MEDAL";
+            ui.disc(W / 2 - Ui.textW(medal, 10) / 2 - 6, y + 7, 6, medalColor(resultMedal), 1);
+            ui.text(medal, W / 2 + 8, y + 2, 10, medalColor(resultMedal), 1, 1);
             y += 24;
             if (!newPaint.isEmpty()) { ui.text("NEW PAINT: " + newPaint + ". FIT IT IN THE HANGAR.", W / 2, y - 2, 7, Ui.AMBER, 1, 1); y += 16; }
         }
@@ -2010,23 +2077,28 @@ public final class App {
         }
         float by = H - 56, bw = 170;
         if (inDaily) {
-            boolean again = button("FLY AGAIN", W / 2 + 6, by, bw, 42, Ui.AMBER, true), menu = button("MENU", W / 2 - bw - 6, by, bw, 42, Ui.COBALT, false);
+            boolean again = button("FLY AGAIN", W / 2 + 6, by, bw, 42, Ui.AMBER, true), menu = button("MENU", W / 2 - bw - 6, by, bw, 42, Ui.COBALT, false) || back;
             if (button("SHARE", W - 96, 14, 82, 28, Ui.COBALT, false)) plat.share(shareText());
-            if (again || menu) { screen = again ? Screen.DAILY : Screen.TITLE; scene.loadEnv(titleEnv, null); world = null; me = null; ui.end(); return; }
+            if (again || menu) { screen = again ? Screen.DAILY : Screen.TITLE; scene.loadEnv(titleEnv, null); world = null; me = null; ui.end(); if (again && patrol.day == today()) startDaily(); return; }
         } else if (world.mission != null) {
             if (button(resultWon && missionIdx + 1 < Data.MISSIONS.length ? "NEXT MISSION" : "RETRY", W / 2 + 6, by, bw, 42, Ui.AMBER, true)) {
                 if (resultWon && missionIdx + 1 < Data.MISSIONS.length) missionIdx++;
                 screen = Screen.BRIEFING; scene.loadEnv(titleEnv, null); world = null; me = null;
                 ui.end(); return;
             }
-            if (button("MENU", W / 2 - bw - 6, by, bw, 42, Ui.COBALT, false)) { screen = Screen.CAMPAIGN; scene.loadEnv(titleEnv, null); world = null; me = null; ui.end(); return; }
+            if (button("MENU", W / 2 - bw - 6, by, bw, 42, Ui.COBALT, false) || back) { screen = Screen.CAMPAIGN; scene.loadEnv(titleEnv, null); world = null; me = null; ui.end(); return; }
         } else if (host != null) {
-            if (button("BACK TO LOBBY", W / 2 - bw / 2, by, bw, 42, Ui.AMBER, true)) { host.backToLobby(); world = null; me = null; screen = Screen.LOBBY; scene.loadEnv(titleEnv, null); ui.end(); return; }
+            if (button("BACK TO LOBBY", W / 2 - bw / 2, by, bw, 42, Ui.AMBER, true) || back) { host.backToLobby(); world = null; me = null; screen = Screen.LOBBY; scene.loadEnv(titleEnv, null); ui.end(); return; }
         } else if (client != null) {
-            ui.text("WAITING FOR THE HOST", W / 2, by + 14, 9, Ui.AMBER, 1, 1);
-        } else if (button("CONTINUE", W / 2 - bw / 2, by, bw, 42, Ui.AMBER, true)) { screen = Screen.SKIRMISH; scene.loadEnv(titleEnv, null); world = null; me = null; ui.end(); return; }
+            ui.text("WAITING FOR THE HOST", W / 2, by - 14, 9, Ui.AMBER, 1, 1);
+            if (button("LEAVE", W / 2 - bw / 2, by, bw, 42, Ui.COBALT, false) || back) { endToMenu(""); ui.end(); return; }
+        } else if (button("PLAY AGAIN", W / 2 + 6, by, bw, 42, Ui.AMBER, true)) { ui.end(); startSkirmish(); return; }
+        else if (button("MENU", W / 2 - bw - 6, by, bw, 42, Ui.COBALT, false) || back) { screen = Screen.SKIRMISH; scene.loadEnv(titleEnv, null); world = null; me = null; ui.end(); return; }
         ui.end();
     }
+
+    /** Lets go of the network when Android closes the game, so the next start can open the same port. */
+    public void shutdown() { closeNet(); }
 
     /** Called when the app goes to the background. */
     public void onPause() { save(); synth.engineLevel = 0; if (screen == Screen.PLAY && host == null && client == null) screen = Screen.PAUSE; touchEvent(3, 0, 0, 0); }
@@ -2045,7 +2117,18 @@ public final class App {
     public void debugDaily(long day) { debugDay = day; screen = Screen.DAILY; }
     public void debugSkirmish(int mode, int env, int bots) { skirmishMode = mode; skirmishEnv = env; skirmishBots = bots; startSkirmish(); }
     public float[] debugStick(float x, float y) { return stick(x, y, stickTravel()); }
+    /** Opens any screen by name, for the screenshots. */
+    public void debugOpen(String name) {
+        closeNet();
+        screen = Screen.valueOf(name); mapPlaced = false;
+        if (screen == Screen.LOBBY && host == null) try { host = new Net.Host(callsign, hangar[currentShip], 0); } catch (IOException e) { screen = Screen.LOCAL; }
+        if (screen == Screen.JOIN && discovery == null) try { discovery = new Net.Discovery(); } catch (IOException e) { screen = Screen.LOCAL; }
+        if (screen == Screen.LOCAL) joinError = "No answer from that phone. Its game may have started already, be full, or be a different version.";
+    }
     public void debugSettings() { screen = Screen.SETTINGS; }
+    /** True if no mission on the map reaches up under the title bar or down past the bottom line. */
+    public boolean debugMapClear() { for (int i = 0; i < Data.MISSIONS.length; i++) if (nodeY(i) - 13 - 12 < 50 || nodeY(i) + 13 > ui.h - 22) return false; return true; }
+    public void debugProgress(int done) { for (int i = 0; i < medals.length; i++) medals[i] = i < done ? 2 : 0; mapPlaced = false; }
     public void debugMedals(int m) { java.util.Arrays.fill(medals, m); medals[0] = 0; }
     public void debugPaint(int p) { for (Loadout l : hangar) l.paint = p; }
     public void debugHangar(float t) { screen = Screen.HANGAR; time = t; }

@@ -449,6 +449,8 @@ public final class Net {
             for (int i = 0; i < nb && i < w.bodies.size(); i++) {
                 int hp = b.getShort();
                 Body o = w.bodies.get(i);
+                if (o.kind == World.B_CAPITAL && !o.alive && hp >= 0) { o.dyingT = -1; w.comm("VARGA: Dreadnought! Take out its engines and the reactor shield drops. Then hit the reactor, at the end of the trench."); }
+                if (o.kind == World.B_REACTOR && o.alive && hp < 0 && o.parent >= 0 && w.bodies.get(o.parent).alive) { w.bodies.get(o.parent).dyingT = 6; w.comm("VARGA: Reactor breach! She's going up. Get clear!"); }
                 o.alive = hp >= 0; o.hp = Math.max(0, hp);
                 if (o.kind == World.B_CAPITAL) {
                     V3 at = new V3(b.getFloat(), b.getFloat(), b.getFloat()); o.yaw = b.getFloat();

@@ -79,8 +79,43 @@ public class ControlTest {
         ev(0, 1, 54, 214); ev(0, 2, gx, gy); frames(3); check(on(World.BTN_FIRE) && on(World.BTN_BOOST), "With tilt, left thumb boosts while the right one fires"); calm();
         plat.tiltV = new float[]{0, (float) Math.toRadians(17.8)}; frames(1); check(in().roll > .99f, "18 degrees of tilt is a full turn, as in StarPagga");
         plat.tiltV = new float[]{0, (float) Math.toRadians(9)}; frames(1); float half = in().roll; check(half > .28f && half < .42f, "9 degrees is about a third (" + half + ")"); plat.tiltV = new float[]{0, 0};
+        // ---- The mission map, as it opens at every point in the campaign
+        boolean backs = true;
+        for (int done = 0; done <= 19; done++) {
+            app.debugProgress(done); app.debugSettings(); frames(1); app.back(); frames(2);
+            ev(0, 0, W - 116, 42); frames(2); ev(2, 0, W - 116, 42); frames(2);
+            boolean onMap = app.debugScreen().equals("CAMPAIGN"), clear = app.debugMapClear();
+            ev(0, 0, 31, 24); frames(2); ev(2, 0, 31, 24); frames(2);
+            backs &= onMap && clear && app.debugScreen().equals("TITLE");
+        }
+        check(backs, "The mission map never puts a mission under its title bar, and its back button works");
+        flow();
         tiltMaths();
         System.out.println(fails == 0 ? "ALL PASS" : fails + " FAILED"); System.exit(fails == 0 ? 0 : 1);
+    }
+
+    static void tap(float x, float y) { ev(0, 0, x, y); frames(2); ev(2, 0, x, y); frames(2); }
+
+    /** Getting in and out of matches: nothing pressed by accident, nothing lost, and always a way back. */
+    static void flow() {
+        app.control = App.CTRL_TILT; app.killCam = false;
+        app.debugSkirmish(World.MODE_SURVIVAL, 0, 2); frames(30);
+        app.debugWorld().wave = 7; app.back(); frames(2);
+        check(app.debugScreen().equals("PAUSE") && app.synth.engineLevel == 0 && app.synth.engineBoost == 0, "The engine is silent while paused");
+        app.back(); frames(2); check(app.synth.engineLevel > 0, "And comes back with the game");
+        app.back(); frames(2); tap(W / 2 + 79, 246);
+        check(app.debugScreen().equals("SKIRMISH") && plat.save.contains("bestwave=7"), "Quitting a survival run keeps the furthest wave and returns to its setup (" + app.debugScreen() + ")");
+        app.debugSkirmish(World.MODE_TDM, 0, 3); frames(30);
+        float bx = W / 2 + 91, by = 325; // Where PLAY AGAIN will be
+        ev(0, 3, bx, by); frames(3); app.debugWorld().state = World.TEAM0_WON; frames(3); ev(2, 3, bx, by); frames(2); ev(0, 3, bx, by); frames(2); ev(2, 3, bx, by); frames(2);
+        check(app.debugScreen().equals("RESULT"), "Thumbs still flying when a match ends don't press the buttons that appear");
+        frames(40); app.back(); frames(2); check(app.debugScreen().equals("SKIRMISH"), "Android's back button works on the score sheet");
+        app.debugSkirmish(World.MODE_TDM, 0, 3); frames(30); World old = app.debugWorld(); old.state = World.DRAW; frames(60); tap(bx, by);
+        check(app.debugScreen().equals("PLAY") && app.debugWorld() != old, "PLAY AGAIN starts a new match");
+        old = app.debugWorld(); app.back(); frames(2); tap(W / 2 - 79, 246); check(app.debugScreen().equals("PLAY") && app.debugWorld() != old, "RESTART does too, from the pause menu");
+        app.debugWorld().wave = 0; app.back(); frames(2); tap(W / 2 + 79, 246);
+        String good = plat.save; ShotRec.Fake q = new ShotRec.Fake(); q.save = good.replace("sens=1.0", "sens=x9").replace("kills=", "kills=junk\nzz=");
+        App again = new App(q); check(again.bestWave == 7 && again.sensitivity == 1, "One unreadable line in a save doesn't cost the rest of it");
     }
 
     /** Holds a make-believe phone: lean back from upright, then turned like a wheel. Degrees. */

@@ -120,6 +120,19 @@ public class SimTest {
         check(!w.comm.isEmpty() && w.comm.get(w.comm.size() - 1).startsWith("W"), "A wingman answers: " + w.comm.get(w.comm.size() - 1));
     }
 
+    /** Who comes back after being shot down, and what a tie is. */
+    static void endings() {
+        for (int mode = 1; mode <= 5; mode++) {
+            Config c = new Config(); c.mode = mode; c.env = 0; c.seed = 3; for (int i = 0; i < 4; i++) c.roster.add(new Slot("P" + i, mode == World.MODE_SURVIVAL ? 0 : i % 2, new Loadout(1, 0, 0), i > 0));
+            World w = new World(c, true); Ship p = w.ships.get(0); for (int t = 0; t < 60; t++) w.step();
+            w.hurt(p, 1e6f, -1, false); boolean back = false; for (int t = 0; t < 60 * 95 && !back; t++) { w.step(); back = p.alive; }
+            check(back, World.MODE_NAMES[mode] + ": a pilot who is shot down flies again");
+            if (mode == World.MODE_SURVIVAL || mode == World.MODE_DUEL) continue;
+            w = new World(c, true); for (Ship s : w.ships) s.active = false; w.timeLeft = .5f; for (int t = 0; t < 60; t++) w.step();
+            check(w.state == World.DRAW, World.MODE_NAMES[mode] + ": a tie at full time is a draw");
+        }
+    }
+
     static void modes() {
         for (int e : new int[]{0, 1, 6, 7}) {
             World w = pvp(World.MODE_KOTH, e, 40 + e); int t = 0; float far = -9999;
@@ -231,7 +244,7 @@ public class SimTest {
             }
             check(worst < 300 && home > 0 && home < 60 * 12 && differ > 1, Data.ENVS[env].name + " edge " + (fighter == 1 ? "fighter" : "interceptor") + " face " + face + ": at most " + (int) worst + "m out, home in " + home / 60 + "s");
         }
-        capital(); upgrades(); orders(); modes(); daily(); asks();
+        capital(); upgrades(); orders(); modes(); endings(); daily(); asks();
         // Loadouts change stats and network garbage is rejected.
         { Loadout l = new Loadout(3, 1, 2, Data.MOD_SHIELD, Data.MOD_ARMOR); l.fighter = true;
           Data.Stats st = new Data.Stats(l), base = new Data.Stats(new Loadout(3, 0, 0));

@@ -3,7 +3,7 @@
 Unknown ships have crossed the lunar line. You fly for Cobalt Squadron under Commander Varga, from the first
 contact in Earth orbit to the Hollow's citadel at the edge of the system.
 
-Drag the map to look around and tap a mission to open its briefing. Every mission is open from the start, so you
+Drag the map sideways to look around and tap a mission to open its briefing. Every mission is open from the start, so you
 can skip one you're stuck on.
 
 ## Missions
