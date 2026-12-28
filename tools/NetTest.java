@@ -24,7 +24,7 @@ public class NetTest {
         Net.Client b = new Net.Client(lo, port, "bob", new Loadout(3, 2, 2, Data.MOD_BATTERY));
         Input ia = new Input(), ib = new Input(), ih = new Input();
         float dt = 1 / 60f;
-        for (int i = 0; i < 90; i++) { // Lobby
+        for (int i = 0; i < 600 && (i < 90 || !a.connected || !b.connected || h.humans() < 3 || a.lobby.names.size() < 3 || disc.found.isEmpty()); i++) { // Lobby. With packets going missing, joining can take a few tries.
             h.update(dt); a.update(dt, ia); b.update(dt, ib); disc.update(dt); Thread.sleep(16);
         }
         check(a.connected && b.connected, "Clients joined the lobby");
@@ -32,7 +32,7 @@ public class NetTest {
         check(a.lobby.names.size() == 3 && a.lobby.names.contains("ALICE"), "Client sees player names " + a.lobby.names);
         check(!disc.found.isEmpty() && "HOST".equals(disc.found.get(0).name), "Beacon discovery finds the host");
         h.start();
-        for (int i = 0; i < 60 && (a.world == null || b.world == null); i++) { h.update(dt); a.update(dt, ia); b.update(dt, ib); Thread.sleep(16); }
+        for (int i = 0; i < 400 && (a.world == null || b.world == null); i++) { h.update(dt); a.update(dt, ia); b.update(dt, ib); Thread.sleep(16); }
         check(a.world != null && b.world != null, "Clients built the match");
         if (a.world == null || b.world == null) return;
         World hw = h.world, wa = a.world;
@@ -70,7 +70,7 @@ public class NetTest {
         check(wa.state == World.TEAM0_WON, "Client saw the match end");
         h.backToLobby(); for (int i = 0; i < 40; i++) { h.update(dt); a.update(dt, ia); Thread.sleep(16); }
         check(a.world == null && a.lobby.phase == 0, "Client returned to the lobby for a rematch");
-        h.start(); for (int i = 0; i < 60 && a.world == null; i++) { h.update(dt); a.update(dt, ia); Thread.sleep(16); }
+        h.start(); for (int i = 0; i < 400 && a.world == null; i++) { h.update(dt); a.update(dt, ia); Thread.sleep(16); }
         check(a.world != null && a.world != wa && a.world.ships.size() == h.world.ships.size(), "Rematch starts on the same connection");
         h.close(); for (int i = 0; i < 20; i++) { a.update(dt, ia); Thread.sleep(16); }
         check(a.hostLeft, "Client notices the host leaving");
