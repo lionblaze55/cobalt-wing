@@ -21,12 +21,12 @@ public final class Ships {
 
     /** Where each ship's engines end, by shape: x, y, z and radius. The exhaust rings start there too. */
     static final float[][][] NOZZLES = {
-        {{0, .06f, 5.5f, .66f}},
+        {{0, .1f, 5.7f, .74f}},
         {},
-        {{1.15f, .2f, 5.6f, .8f}, {-1.15f, .2f, 5.6f, .8f}},
-        {{1.5f, .1f, 5.6f, .56f}, {-1.5f, .1f, 5.6f, .56f}},
+        {{1.15f, .2f, 5.8f, .8f}, {-1.15f, .2f, 5.8f, .8f}},
+        {{2, 0, 5.4f, .56f}, {-2, 0, 5.4f, .56f}},
         {},
-        {{.7f, .12f, 5.4f, .62f}, {-.7f, .12f, 5.4f, .62f}},
+        {{.9f, .1f, 5.7f, .62f}, {-.9f, .1f, 5.7f, .62f}},
         {},
         {},
         {{0, 0, 2.9f, .46f}},
@@ -34,26 +34,55 @@ public final class Ships {
         {{0, 0, 5.3f, .56f}}
     };
 
-    private static float[] c(float r, float g, float b) { return new float[]{r, g, b, 0}; }
-    private static float[] lit(float r, float g, float b) { return new float[]{r, g, b, 1}; }
+    static float[] c(float r, float g, float b) { return new float[]{r, g, b, 0}; }
+    static float[] lit(float r, float g, float b) { return new float[]{r, g, b, 1}; }
     /** A cross-section of a body: z, half width, height above and below the center line, center height, squareness (2 is an ellipse). */
-    private static float[] s(float z, float w, float top, float bottom, float y, float square) { return new float[]{z, w, top, bottom, y, square}; }
-    /** One end of a wing: x, y, z of the leading and trailing edge, and half thickness. */
-    private static float[] w(float x, float y, float lead, float trail, float thick) { return new float[]{x, y, lead, trail, thick}; }
+    static float[] s(float z, float w, float top, float bottom, float y, float square) { return new float[]{z, w, top, bottom, y, square}; }
 
     // ---- The parts kit ---------------------------------------------------------------------
+    /** Right halves of hull outlines, top to bottom: {x, y} from -1 to 1. A hull's skin is stretched over these. */
+    static final float[][] CHINE = {{.3f, 1}, {1, .12f}, {1, -.22f}, {.42f, -1}};   // A sharp-edged fuselage with a dark band at the widest point
+    static final float[][] SLAB = {{.62f, 1}, {1, .5f}, {1, -.4f}, {.66f, -1}};     // Armor: a box with its corners cut
+    static final float[][] BRICK = {{.74f, 1}, {1, .74f}, {1, -.74f}, {.74f, -1}};  // Machinery housings
+    static final float[][] SPEAR = {{.22f, 1}, {1, 0}, {.3f, -1}};                  // The Hollow's knife-edged hulls
+    static final float SEAM = .04f;
+
     static final class Kit {
-        private float[] d = new float[7 * 3 * 512]; private int n;
+        private float[] d = new float[7 * 3 * 512], cr = new float[3 * 512]; private int n;
         private float rx, ry, rz; private boolean inward;
-        /** Colors for the next body's end caps. Null uses its paint. Cleared after each body. */
+        /** Colors for the next skin's end caps. Null uses its paint. Cleared after each skin. */
         float[] frontCap, backCap;
+        /** Which facet of the outline a skin is painting: 0 is the top, counting down the side to the bottom. */
+        int facet;
+        /** Faces that meet at a sharper angle than this stay an edge. It is the cosine: .64 smooths up to 50 degrees. */
+        float crease = .64f;
+        private float[] t; private boolean mirrored;
 
         /** Faces are turned to point away from this spot (or toward it, with inward set). */
         void ref(float x, float y, float z) { rx = x; ry = y; rz = z; }
 
+        /**
+         * Until reset(), everything is built in its own frame: its X, Y and Z axes point along ax, ay and az, and its
+         * origin sits at (x, y, z).
+         */
+        void frame(float[] ax, float[] ay, float[] az, float x, float y, float z) {
+            t = new float[]{ax[0], ay[0], az[0], x, ax[1], ay[1], az[1], y, ax[2], ay[2], az[2], z};
+            float det = ax[0] * (ay[1] * az[2] - ay[2] * az[1]) - ay[0] * (ax[1] * az[2] - ax[2] * az[1]) + az[0] * (ax[1] * ay[2] - ax[2] * ay[1]);
+            mirrored = det < 0;
+        }
+        /** Rolls what follows about the Z axis (degrees, counter-clockwise seen from behind) and moves it. */
+        void roll(float deg, float x, float y, float z) {
+            float c = (float) Math.cos(Math.toRadians(deg)), s = (float) Math.sin(Math.toRadians(deg));
+            frame(new float[]{c, s, 0}, new float[]{-s, c, 0}, new float[]{0, 0, 1}, x, y, z);
+        }
+        void reset() { t = null; mirrored = false; }
+
         private void v(float[] p, float[] col) {
-            if (n + 7 > d.length) d = java.util.Arrays.copyOf(d, d.length * 2);
-            d[n++] = p[0]; d[n++] = p[1]; d[n++] = p[2]; d[n++] = col[0]; d[n++] = col[1]; d[n++] = col[2]; d[n++] = col[3];
+            if (n + 7 > d.length) { d = java.util.Arrays.copyOf(d, d.length * 2); cr = java.util.Arrays.copyOf(cr, cr.length * 2); }
+            cr[n / 7] = crease;
+            if (t == null) { d[n++] = p[0]; d[n++] = p[1]; d[n++] = p[2]; }
+            else for (int r = 0; r < 12; r += 4) d[n++] = t[r] * p[0] + t[r + 1] * p[1] + t[r + 2] * p[2] + t[r + 3];
+            d[n++] = col[0]; d[n++] = col[1]; d[n++] = col[2]; d[n++] = col[3];
         }
 
         void tri(float[] a, float[] b, float[] q, float[] col) {
@@ -62,6 +91,7 @@ public final class Ships {
             if (nx * nx + ny * ny + nz * nz < 1e-12f) return;
             float mx = (a[0] + b[0] + q[0]) / 3 - rx, my = (a[1] + b[1] + q[1]) / 3 - ry, mz = (a[2] + b[2] + q[2]) / 3 - rz;
             boolean flip = (nx * mx + ny * my + nz * mz < 0) != inward;
+            if (mirrored) flip = !flip;
             v(a, col);
             if (flip) { v(q, col); v(b, col); } else { v(b, col); v(q, col); }
         }
@@ -74,29 +104,56 @@ public final class Ships {
             return new float[]{xo + st[1] * cx, st[4] + (cy > 0 ? st[2] : st[3]) * cy, st[0]};
         }
 
-        /** A solid skin through cross-sections along Z, centered on x = xo. */
+        /** A solid, rounded skin through cross-sections along Z, centered on x = xo. */
         void body(float xo, float[][] st, int sides, Paint p) { body(xo, st, sides, p, true, true); }
         void body(float xo, float[][] st, int sides, Paint p, boolean capFront, boolean capBack) {
             float[][][] r = new float[st.length][sides][];
             for (int i = 0; i < st.length; i++) for (int k = 0; k < sides; k++) r[i][k] = ring(xo, st[i], k, sides);
+            skin(xo, r, st, p, capFront, capBack, -1);
+        }
+
+        /**
+         * A skin with edges: the same outline at every cross-section, stretched to fit. half is the right side of the
+         * outline from top to bottom (see CHINE and the others); sections are {z, half width, height above, height below,
+         * center y}. Its long edges stay sharp, and it is smooth along its length.
+         */
+        void shell(float xo, float[][] half, float[][] st, Paint p) { shell(xo, half, st, p, true, true); }
+        void shell(float xo, float[][] half, float[][] st, Paint p, boolean capFront, boolean capBack) {
+            int m = half.length, sides = m * 2;
+            float[][][] r = new float[st.length][sides][];
+            for (int i = 0; i < st.length; i++) for (int k = 0; k < sides; k++) {
+                float[] h = half[k < m ? k : sides - 1 - k]; float[] q = st[i];
+                r[i][k] = new float[]{xo + (k < m ? 1 : -1) * h[0] * q[1], q[4] + (h[1] > 0 ? q[2] : q[3]) * h[1], q[0]};
+            }
+            float keep = crease; crease = .93f;
+            skin(xo, r, st, p, capFront, capBack, m);
+            crease = keep;
+        }
+
+        private void skin(float xo, float[][][] r, float[][] st, Paint p, boolean capFront, boolean capBack, int m) {
+            int sides = r[0].length;
             for (int i = 0; i + 1 < st.length; i++) {
                 float[] a = st[i], b = st[i + 1];
                 ref(xo, (a[4] + (a[2] - a[3]) / 2 + b[4] + (b[2] - b[3]) / 2) / 2, (a[0] + b[0]) / 2);
                 for (int k = 0; k < sides; k++) {
-                    int m = (k + 1) % sides;
-                    float[] q0 = r[i][k], q1 = r[i + 1][k], q2 = r[i + 1][m], q3 = r[i][m];
+                    int o = (k + 1) % sides;
+                    facet = m < 0 ? k : k == sides - 1 ? 0 : k < m ? k + 1 : sides - 1 - k;
+                    float[] q0 = r[i][k], q1 = r[i + 1][k], q2 = r[i + 1][o], q3 = r[i][o];
                     quad(q0, q1, q2, q3, p.at((q0[0] + q1[0] + q2[0] + q3[0]) / 4, (q0[1] + q1[1] + q2[1] + q3[1]) / 4, (q0[2] + q1[2] + q2[2] + q3[2]) / 4));
                 }
             }
+            float keep = crease; crease = .95f; // An end is always a flat face.
             for (int end = 0; end < 2; end++) {
                 if (end == 0 ? !capFront : !capBack) continue;
                 float[] e = st[end == 0 ? 0 : st.length - 1], mid = {xo, e[4] + (e[2] - e[3]) / 2, e[0]};
                 float[] col = end == 0 ? frontCap : backCap;
+                facet = -1;
                 if (col == null) col = p.at(mid[0], mid[1], mid[2]);
                 ref(xo, mid[1], e[0] + (end == 0 ? 1 : -1));
                 float[][] q = r[end == 0 ? 0 : st.length - 1];
                 for (int k = 0; k < sides; k++) tri(mid, q[k], q[(k + 1) % sides], col);
             }
+            crease = keep;
             frontCap = backCap = null;
         }
 
@@ -105,34 +162,54 @@ public final class Ships {
         }
 
         /**
-         * A solid wing or fin from root to tip, with a rounded front and a sharp back edge. It is as happy standing
-         * up as lying flat. lead colors a thin strip along the front edge, and tip the part beyond tipFrom (0 to 1 along the span);
-         * either can be null. mirror builds the other side too.
+         * A ring around a line along Z through (x, y): an outer skin from radius a0 at z0 to a1 at z1, a hole of radius
+         * hole through it, and a rim at each end.
          */
-        void wing(float[] root, float[] tip, float[] main, float[] lead, float[] tipCol, float tipFrom, boolean mirror) {
-            float sx = tip[0] - root[0], sy = tip[1] - root[1], sl = (float) Math.sqrt(sx * sx + sy * sy);
-            float ux = -sy / sl, uy = sx / sl; // Thickness is at right angles to the span.
-            float[] cut = tipCol != null && tipFrom > 0 && tipFrom < 1 ? new float[]{0, tipFrom, 1} : new float[]{0, 1};
+        void hoop(float x, float y, float z0, float z1, float a0, float a1, float hole, int sides, float[] outer, float[] inner, float[] rim) {
+            for (int k = 0; k < sides; k++) {
+                double t0 = k * 2 * Math.PI / sides, t1 = (k + 1) * 2 * Math.PI / sides;
+                float c0 = (float) Math.cos(t0), s0 = (float) Math.sin(t0), c1 = (float) Math.cos(t1), s1 = (float) Math.sin(t1);
+                float[] of0 = {x + c0 * a0, y + s0 * a0, z0}, of1 = {x + c1 * a0, y + s1 * a0, z0}, ob0 = {x + c0 * a1, y + s0 * a1, z1}, ob1 = {x + c1 * a1, y + s1 * a1, z1};
+                float[] if0 = {x + c0 * hole, y + s0 * hole, z0}, if1 = {x + c1 * hole, y + s1 * hole, z0}, ib0 = {x + c0 * hole, y + s0 * hole, z1}, ib1 = {x + c1 * hole, y + s1 * hole, z1};
+                ref(x, y, (z0 + z1) / 2); quad(of0, of1, ob1, ob0, outer);
+                inward = true; quad(if0, if1, ib1, ib0, inner); inward = false;
+                float keep = crease; crease = .95f;
+                ref(x, y, z0 + 9); quad(of0, of1, if1, if0, rim);
+                ref(x, y, z1 - 9); quad(ob0, ob1, ib1, ib0, rim);
+                crease = keep;
+            }
+        }
+
+        /**
+         * A wing, fin or claw through any number of sections from root to tip: {x, y, z of the leading edge, z of the
+         * trailing edge, half thickness}. It has a rounded front and a sharp back edge, and can bend at each section.
+         * cols colors each piece between two sections; lead, if not null, colors a strip along the front edge.
+         */
+        void blade(float[][] sec, float[][] cols, float[] lead, boolean mirror) {
+            int m = sec.length;
             for (int side = 1; side >= (mirror ? -1 : 1); side -= 2) {
-                float[][][] st = new float[cut.length][][];
-                for (int i = 0; i < cut.length; i++) {
-                    float f = cut[i], x = root[0] + sx * f, y = root[1] + sy * f, z0 = root[2] + (tip[2] - root[2]) * f, z1 = root[3] + (tip[3] - root[3]) * f, t = root[4] + (tip[4] - root[4]) * f, ch = z1 - z0;
+                float[][][] st = new float[m][8][];
+                float pux = 0, puy = 0;
+                for (int i = 0; i < m; i++) {
+                    float[] a = sec[Math.max(0, i - 1)], b = sec[Math.min(m - 1, i + 1)], q = sec[i];
+                    float sx = b[0] - a[0], sy = b[1] - a[1], sl = (float) Math.sqrt(sx * sx + sy * sy);
+                    float ux = -sy / sl, uy = sx / sl, z0 = q[2], z1 = q[3], th = q[4], ch = z1 - z0; // Thickness is at right angles to the span.
+                    if (i > 0 && ux * pux + uy * puy < 0) { ux = -ux; uy = -uy; } // A tip that curls back must not turn the blade inside out.
+                    pux = ux; puy = uy;
                     float edge = Math.min(ch * .3f, .26f); // The lit strip is the same width from root to tip.
-                    float[][] prof = {{z0, 0}, {z0 + edge, t * .5f}, {z0 + ch * .3f, t}, {z0 + ch * .64f, t * .8f}, {z1, 0}, {z0 + ch * .64f, -t * .8f}, {z0 + ch * .3f, -t}, {z0 + edge, -t * .5f}};
-                    st[i] = new float[8][];
-                    for (int k = 0; k < 8; k++) st[i][k] = new float[]{side * (x + ux * prof[k][1]), y + uy * prof[k][1], prof[k][0]};
+                    float[][] prof = {{z0, 0}, {z0 + edge, th * .5f}, {z0 + ch * .3f, th}, {z0 + ch * .64f, th * .8f}, {z1, 0}, {z0 + ch * .64f, -th * .8f}, {z0 + ch * .3f, -th}, {z0 + edge, -th * .5f}};
+                    for (int k = 0; k < 8; k++) st[i][k] = new float[]{side * (q[0] + ux * prof[k][1]), q[1] + uy * prof[k][1], prof[k][0]};
                 }
-                for (int i = 0; i + 1 < cut.length; i++) {
+                for (int i = 0; i + 1 < m; i++) {
                     float[] mid = middle(st[i], st[i + 1]);
                     ref(mid[0], mid[1], mid[2]);
-                    boolean outer = tipCol != null && (cut.length == 2 ? tipFrom <= 0 : i == 1);
+                    float[] main = cols[Math.min(i, cols.length - 1)];
                     for (int k = 0; k < 8; k++) {
-                        int m = (k + 1) % 8;
-                        float[] col = (k == 0 || k == 7) && lead != null ? lead : outer ? tipCol : main;
-                        quad(st[i][k], st[i][m], st[i + 1][m], st[i + 1][k], col);
+                        int o = (k + 1) % 8;
+                        quad(st[i][k], st[i][o], st[i + 1][o], st[i + 1][k], (k == 0 || k == 7) && lead != null ? lead : main);
                     }
-                    if (i == 0) cap(st[0], outer ? tipCol : main);
-                    if (i == cut.length - 2) cap(st[i + 1], outer ? tipCol : main);
+                    if (i == 0) cap(st[0], main);
+                    if (i == m - 2) cap(st[i + 1], main);
                 }
             }
         }
@@ -144,10 +221,30 @@ public final class Ships {
             m[0] /= count; m[1] /= count; m[2] /= count;
             return m;
         }
-        /** Closes a wing's end. The reference spot is still the middle of the wing piece next to it. */
+        /** Closes a blade's end. The reference spot is still the middle of the piece next to it. */
         private void cap(float[][] q, float[] col) {
             float[] m = middle(q, null);
             for (int k = 0; k < q.length; k++) tri(m, q[k], q[(k + 1) % q.length], col);
+        }
+
+        /**
+         * A flat plate cut to an outline of {x, z} corners, lying between heights y0 and y1. Its top face is drawn in by
+         * bevel, which slopes the sides. The outline can be any shape whose whole edge can be seen from its middle.
+         */
+        void plate(float[][] o, float y0, float y1, float bevel, float[] side, float[] top, float[] bottom) {
+            float cx = 0, cz = 0, rad = 0;
+            for (float[] q : o) { cx += q[0] / o.length; cz += q[1] / o.length; }
+            for (float[] q : o) rad += (float) Math.sqrt((q[0] - cx) * (q[0] - cx) + (q[1] - cz) * (q[1] - cz)) / o.length;
+            float f = 1 - bevel / rad, keep = crease; crease = .95f;
+            float[] mb = {cx, y0, cz}, mt = {cx, y1, cz};
+            for (int i = 0; i < o.length; i++) {
+                float[] a = o[i], b = o[(i + 1) % o.length];
+                float[] a0 = {a[0], y0, a[1]}, b0 = {b[0], y0, b[1]}, a1 = {cx + (a[0] - cx) * f, y1, cz + (a[1] - cz) * f}, b1 = {cx + (b[0] - cx) * f, y1, cz + (b[1] - cz) * f};
+                ref(cx, (y0 + y1) / 2, cz); quad(a0, b0, b1, a1, side);
+                ref(cx, y0 - 9, cz); tri(mt, a1, b1, top);
+                ref(cx, y1 + 9, cz); tri(mb, a0, b0, bottom);
+            }
+            crease = keep;
         }
 
         void box(float cx, float cy, float cz, float hx, float hy, float hz, float[] col) {
@@ -186,6 +283,26 @@ public final class Ships {
             for (int k = 0; k < 4; k++) { tri(front, q[k], q[(k + 1) % 4], col); tri(back, q[k], q[(k + 1) % 4], col); }
         }
 
+        /** A gun barrel along Z from its muzzle to its breech, with a brake at the muzzle, a sleeve at the breech and a lit bore. */
+        void gun(float x, float y, float muzzle, float breech, float r, float[] metal, float[] sleeve, float[] glow) {
+            float len = breech - muzzle;
+            tube(x, y, muzzle + r * 2, breech, r, r * 1.15f, 8, metal);
+            frontCap = glow;
+            tube(x, y, muzzle, muzzle + r * 4.5f, r * 1.7f, r * 1.7f, 8, metal);
+            tube(x, y, muzzle + r * 7, muzzle + r * 9, r * 1.5f, r * 1.5f, 8, metal);
+            tube(x, y, breech - len * .36f, breech, r * 2.1f, r * 2.4f, 8, sleeve);
+        }
+
+        /** Raised bands around a round part, n of them between z0 and z1. */
+        void bands(float x, float y, float z0, float z1, float r, int count, float[] col) {
+            for (int i = 0; i < count; i++) { float z = count == 1 ? z0 : z0 + (z1 - z0) * i / (count - 1); tube(x, y, z - .05f, z + .05f, r, r, 14, col); }
+        }
+
+        /** Slats across X on a surface facing up (or down, with dir -1): count of them from z0 to z1. */
+        void vents(float x, float y, float z0, float z1, float halfWidth, int count, int dir, float[] col) {
+            for (int i = 0; i < count; i++) { float z = z0 + (z1 - z0) * (i + .5f) / count; box(x, y, z, halfWidth, .025f, (z1 - z0) / count * .28f, col); }
+        }
+
         /** An engine bell that ends at z, open at the back, with a lit throat. */
         void nozzle(float x, float y, float z, float r, final float[] dark, float[] glow) {
             int sides = 14;
@@ -204,7 +321,7 @@ public final class Ships {
 
         /**
          * Turns the faces into a mesh. A corner is shaded smoothly with the neighbouring faces that meet it at
-         * less than 50 degrees; anything sharper stays an edge.
+         * less than the crease angle it was built with; anything sharper stays an edge.
          */
         Gfx.Mesh build() {
             int count = n / 7;
@@ -227,7 +344,7 @@ public final class Ships {
             for (ArrayList<Integer> list : at.values()) for (int i : list) {
                 float nx = 0, ny = 0, nz = 0;
                 for (int j : list) {
-                    if (unit[i * 3] * unit[j * 3] + unit[i * 3 + 1] * unit[j * 3 + 1] + unit[i * 3 + 2] * unit[j * 3 + 2] < .64f) continue;
+                    if (unit[i * 3] * unit[j * 3] + unit[i * 3 + 1] * unit[j * 3 + 1] + unit[i * 3 + 2] * unit[j * 3 + 2] < Math.max(cr[i], cr[j])) continue;
                     nx += area[j * 3]; ny += area[j * 3 + 1]; nz += area[j * 3 + 2];
                 }
                 float l = (float) Math.sqrt(nx * nx + ny * ny + nz * nz);
@@ -240,117 +357,273 @@ public final class Ships {
         }
     }
 
+    /** Adds a thin band of cross-sections at each z, so a seam can be painted there. */
+    static float[][] seams(float[][] st, float... at) {
+        ArrayList<float[]> out = new ArrayList<>();
+        for (float[] q : st) { boolean near = false; for (float z : at) near |= Math.abs(q[0] - z) < SEAM * 2; if (!near) out.add(q); }
+        for (float z : at) for (int e = -1; e <= 1; e += 2) {
+            float zz = z + e * SEAM;
+            if (zz <= st[0][0] || zz >= st[st.length - 1][0]) continue;
+            int i = 0; while (st[i + 1][0] < zz) i++;
+            float[] a = st[i], b = st[i + 1], q = new float[a.length]; float f = (zz - a[0]) / (b[0] - a[0]);
+            for (int k = 0; k < q.length; k++) q[k] = a[k] + (b[k] - a[k]) * f;
+            out.add(q);
+        }
+        out.sort((a, b) -> Float.compare(a[0], b[0]));
+        return out.toArray(new float[0][]);
+    }
+    static boolean on(float z, float... at) { for (float a : at) if (Math.abs(z - a) < SEAM) return true; return false; }
+    /** A cross-section for shell(): z, half width, height above and below the center line, center height. */
+    static float[] h(float z, float w, float top, float bottom, float y) { return new float[]{z, w, top, bottom, y}; }
+    /** A section of a blade: x, y, z of the leading and trailing edge, half thickness. */
+    static float[] b(float x, float y, float lead, float trail, float thick) { return new float[]{x, y, lead, trail, thick}; }
+
     // ---- The ships -------------------------------------------------------------------------
+    /** The colors a ship is built from. */
+    private static final class Pal {
+        final float[] W, S, D, M, P, G, H, A, E, GLASS;
+        Pal(boolean hollow, boolean red, Data.PaintJob job) {
+            W = hollow ? c(.25f, .235f, .29f) : job.hull != null ? c(job.hull[0], job.hull[1], job.hull[2]) : c(.80f, .83f, .88f);  // Hull
+            S = hollow ? c(.13f, .125f, .16f) : job.hull != null ? c(job.hull[0] * .5f, job.hull[1] * .5f, job.hull[2] * .52f) : c(.40f, .44f, .51f); // Shadowed panels and bellies
+            D = hollow ? c(.05f, .05f, .065f) : c(.10f, .11f, .14f); // Machinery and seams
+            M = hollow ? c(.34f, .13f, .16f) : c(.22f, .24f, .29f);  // Housings; on the Hollow, blood-red armor
+            P = job.trim != null ? c(job.trim[0], job.trim[1], job.trim[2]) : red ? c(.80f, .10f, .08f) : c(.05f, .25f, .88f); // Paint
+            G = red ? lit(1.5f, .20f, .07f) : lit(.30f, .85f, 1.5f); // Lamps and engine glow
+            H = c(.34f, .25f, .2f);                                   // Metal that has been hot
+            A = c(.92f, .56f, .1f);                                   // Warning marks
+            E = new float[]{1.25f, .10f, .04f, .75f};                 // The Hollow's glowing edges
+            GLASS = hollow ? lit(1.4f, .22f, .08f) : new float[]{.05f, .10f, .17f, .2f};
+        }
+    }
+
     /**
-     * Cobalt Squadron ships are pale with dark machinery, team paint (blue, or red for the red team) and lit
-     * trim along the hull and the front of the wings. The Hollow's are dark, with glowing edges.
+     * Cobalt Squadron's ships are sharp-edged pale armor over dark machinery, with team paint (blue, or red for the red
+     * team), and engines, guns and intakes that are things of their own. The Hollow's are dark blades with glowing
+     * edges. None of them is shaped like an airplane.
      */
     public static Gfx.Mesh build(int shape, int team, Data.PaintJob job) {
         Kit k = new Kit();
-        boolean hollow = shape >= 8, red = team == 1;
-        final float[] W = hollow ? c(.23f, .22f, .27f) : job.hull != null ? c(job.hull[0], job.hull[1], job.hull[2]) : c(.80f, .83f, .88f);  // Hull
-        final float[] S = hollow ? c(.13f, .125f, .16f) : job.hull != null ? c(job.hull[0] * .5f, job.hull[1] * .5f, job.hull[2] * .52f) : c(.40f, .44f, .51f); // Shadowed panels and bellies
-        final float[] D = hollow ? c(.05f, .05f, .065f) : c(.10f, .11f, .14f); // Machinery
-        final float[] P = job.trim != null ? c(job.trim[0], job.trim[1], job.trim[2]) : red ? c(.80f, .10f, .08f) : c(.05f, .25f, .88f); // Paint
-        final float[] G = red ? lit(1.5f, .20f, .07f) : lit(.30f, .85f, 1.5f); // Lamps and engine glow
-        final float[] E = {1.25f, .10f, .04f, .75f};                              // The Hollow's glowing edges
-        final float[] GLASS = hollow ? lit(1.4f, .22f, .08f) : new float[]{.05f, .10f, .17f, .2f};
-        // On the hulls, the faces just above the widest point are lit: that draws a line of light down each side.
-        final Paint shadow = (x, y, z) -> S, dark = (x, y, z) -> D, glass = (x, y, z) -> GLASS, plain = (x, y, z) -> y < -.04f ? S : W;
+        Pal c = new Pal(shape >= 8, team == 1, job);
         switch (shape) {
-            case 2: { // BULWARK: a broad armored block with a shield emitter on each wingtip.
-                k.body(0, new float[][]{s(-6.4f, .42f, .3f, .3f, 0, 3), s(-5.6f, .9f, .52f, .48f, .04f, 3.6f), s(-4.6f, 1.4f, .8f, .7f, .08f, 3.8f), s(-1.4f, 2.05f, 1.1f, .9f, .15f, 4), s(1, 2.16f, 1.16f, .93f, .15f, 4), s(2, 2.2f, 1.18f, .94f, .15f, 4), s(3, 2.25f, 1.2f, .95f, .15f, 4), s(5.2f, 1.9f, 1, .85f, .15f, 3.6f)},
-                    16, (x, y, z) -> z < -5.6f ? P : y < -.2f ? S : z > 1 && z < 2 ? P : y > .2f && y < .62f && Math.abs(x) > 1 ? G : W);
-                k.body(0, new float[][]{s(-4.8f, .05f, .04f, 0, .68f, 2), s(-3.5f, .66f, .34f, 0, .84f, 2), s(-1.6f, .72f, .4f, 0, 1.06f, 2), s(-.2f, .5f, .26f, 0, 1.12f, 2), s(.8f, .05f, .04f, 0, 1.14f, 2)}, 10, glass);
-                k.body(0, new float[][]{s(.6f, .6f, .2f, 0, 1.2f, 4), s(1.4f, 1.2f, .3f, 0, 1.24f, 4), s(3.6f, 1.3f, .3f, 0, 1.26f, 4), s(4.8f, .9f, .16f, 0, 1.1f, 4)}, 10, shadow); // Armor over the engines
-                k.wing(w(2, -.1f, -.8f, 4.4f, .3f), w(5.3f, -.1f, 1.2f, 4.4f, .16f), W, G, null, 1, true);
-                k.wing(w(0, 1.4f, .4f, 4.6f, .14f), w(0, 2.7f, 2.9f, 4.9f, .05f), P, null, W, .72f, false);
-                for (int e = -1; e <= 1; e += 2) {
-                    k.body(e * 5.6f, new float[][]{s(-.2f, .2f, .2f, .2f, -.1f, 2), s(.8f, .72f, .72f, .72f, -.1f, 2.4f), s(1.9f, .76f, .76f, .76f, -.1f, 2.4f), s(2.25f, .76f, .76f, .76f, -.1f, 2.4f), s(3, .76f, .76f, .76f, -.1f, 2.4f), s(3.3f, .76f, .76f, .76f, -.1f, 2.4f), s(3.8f, .72f, .72f, .72f, -.1f, 2.4f), s(4.8f, .3f, .3f, .3f, -.1f, 2)},
-                        12, (x, y, z) -> z < .8f ? P : z > 1.9f && z < 2.25f || z > 3 && z < 3.3f ? G : D);
-                    k.tube(e * 1.2f, -.5f, -6.6f, -4.2f, .09f, .12f, 8, D);
-                    k.frontCap = D;
-                    k.body(e * 1.55f, new float[][]{s(-3.6f, .4f, .05f, .3f, -.5f, 4), s(-1, .5f, .05f, .34f, -.62f, 4), s(2.4f, .5f, .05f, .2f, -.7f, 4)}, 8, shadow); // Intakes under the nose
-                }
-                break;
-            }
-            case 3: { // TALON: a needle-nosed cockpit pod between two engine booms, on a sharp delta. Four missiles underneath.
-                k.body(0, new float[][]{s(-7.4f, .05f, .05f, .05f, 0, 2), s(-6.2f, .24f, .2f, .16f, 0, 2.2f), s(-5, .42f, .34f, .26f, 0, 2.4f), s(-2.6f, .7f, .52f, .38f, .04f, 2.8f), s(0, .78f, .56f, .42f, .06f, 2.8f), s(2.2f, .6f, .44f, .36f, .06f, 2.6f), s(3.9f, .2f, .16f, .14f, .06f, 2.2f)},
-                    16, (x, y, z) -> z < -6.2f ? P : y < -.1f ? S : y > .1f && y < .3f && Math.abs(x) > .25f && z > -5 && z < 2.2f ? G : W);
-                k.body(0, new float[][]{s(-4.4f, .05f, .04f, 0, .3f, 2), s(-3.2f, .36f, .3f, 0, .42f, 2), s(-1.6f, .42f, .38f, 0, .5f, 2), s(-.2f, .3f, .26f, 0, .54f, 2), s(.8f, .05f, .04f, 0, .5f, 2)}, 10, glass);
-                for (int e = -1; e <= 1; e += 2) { // The booms: a gun prong at the front, an engine at the back.
-                    k.body(e * 1.5f, new float[][]{s(-4.8f, .04f, .04f, .04f, 0, 2), s(-3.4f, .1f, .1f, .1f, 0, 2), s(-1.8f, .14f, .14f, .14f, .02f, 2), s(-1.4f, .34f, .32f, .28f, .03f, 2.6f), s(0, .5f, .46f, .38f, .06f, 3), s(2.4f, .6f, .52f, .42f, .1f, 3), s(3.2f, .6f, .52f, .42f, .1f, 3), s(4.6f, .58f, .5f, .42f, .1f, 2.6f)},
-                        12, (x, y, z) -> z < -1.4f ? D : z > 2.4f && z < 3.2f ? P : y < -.08f ? S : W);
-                    k.light(e * 1.5f, 0, -4.86f, .06f, G);
-                }
-                k.wing(w(.5f, .02f, -1.2f, 3.5f, .17f), w(1.3f, .04f, -.7f, 3.7f, .17f), S, null, null, 1, true);
-                k.wing(w(1.9f, 0, -1.4f, 4.8f, .18f), w(6.1f, -.45f, 3, 5.2f, .05f), W, G, P, .86f, true);
-                k.wing(w(1.5f, .5f, 2.3f, 5, .1f), w(2.05f, 2.5f, 4.1f, 5.5f, .035f), P, null, W, .76f, true);
-                for (int e = -1; e <= 1; e += 2) for (int i = 0; i < 2; i++) {
-                    final float px = 2.9f + i * 1.3f, z0 = 1 + i, py = -.56f - i * .1f;
-                    k.body(e * px, new float[][]{s(z0 - .7f, .03f, .03f, .03f, py, 2), s(z0, .24f, .24f, .24f, py, 2), s(z0 + 2, .24f, .24f, .24f, py, 2), s(z0 + 2.5f, .24f, .24f, .24f, py, 2), s(z0 + 2.7f, .15f, .15f, .15f, py, 2)}, 8, (x, y, z) -> z < z0 ? P : z > z0 + 2 ? D : W);
-                    k.box(e * px, py + .3f, z0 + 1.2f, .05f, .12f, .6f, S);
-                }
-                break;
-            }
-            case 5: { // BROADSIDE: four wings in a cross, with a long cannon on the end of each.
-                k.body(0, new float[][]{s(-6.3f, .16f, .14f, .14f, 0, 2.2f), s(-5.4f, .44f, .34f, .3f, 0, 2.4f), s(-4.6f, .66f, .5f, .42f, 0, 2.6f), s(-1.6f, 1.2f, .84f, .66f, .08f, 3), s(1.6f, 1.3f, .9f, .69f, .1f, 3.2f), s(2.4f, 1.32f, .91f, .7f, .1f, 3.2f), s(3, 1.34f, .92f, .7f, .1f, 3.2f), s(5, 1.04f, .74f, .6f, .1f, 2.8f)},
-                    16, (x, y, z) -> z < -5.4f ? P : y < -.16f ? S : z > 1.6f && z < 2.4f ? P : y > .14f && y < .46f && Math.abs(x) > .4f && z > -4.4f ? G : W);
-                k.body(0, new float[][]{s(-3.8f, .05f, .04f, 0, .44f, 2), s(-2.6f, .46f, .3f, 0, .62f, 2), s(-.8f, .5f, .36f, 0, .8f, 2), s(.4f, .34f, .24f, 0, .86f, 2), s(1.4f, .05f, .04f, 0, .88f, 2)}, 10, glass);
-                for (int up = -1; up <= 1; up += 2) {
-                    k.wing(w(1.1f, .1f + up * .3f, -.8f, 4, .17f), w(5, up * 1.9f, 1, 3.6f, .08f), W, G, P, .84f, true);
-                    for (int e = -1; e <= 1; e += 2) {
-                        float px = e * 5, py = up * 1.9f;
-                        k.body(px, new float[][]{s(-.6f, .17f, .17f, .17f, py, 2), s(.2f, .36f, .36f, .36f, py, 2.4f), s(1.2f, .38f, .38f, .38f, py, 2.4f), s(1.6f, .38f, .38f, .38f, py, 2.4f), s(3.4f, .36f, .36f, .36f, py, 2.4f), s(3.9f, .2f, .2f, .2f, py, 2)}, 10, (x, y, z) -> z > 1.2f && z < 1.6f ? P : z < .2f ? D : S);
-                        k.tube(px, py, -4.4f, -.6f, .1f, .17f, 8, D);
-                        k.tube(px, py, -4.7f, -4.4f, .16f, .16f, 8, D);
-                        k.light(px, py, -4.72f, .09f, G);
-                    }
-                }
-                break;
-            }
-            case 8: { // DRONE: an eye in a round shell, with four fins.
-                k.frontCap = E;
-                k.body(0, new float[][]{s(-2.7f, .5f, .5f, .5f, 0, 2), s(-1.9f, 1.45f, 1.45f, 1.45f, 0, 2), s(-.15f, 1.95f, 1.95f, 1.95f, 0, 2), s(.15f, 1.95f, 1.95f, 1.95f, 0, 2), s(1.7f, 1.45f, 1.45f, 1.45f, 0, 2), s(2.7f, .5f, .5f, .5f, 0, 2)}, 14, (x, y, z) -> Math.abs(z) < .15f ? E : z < -1.9f ? D : W);
-                k.wing(w(1.7f, 0, -.9f, 1.6f, .14f), w(4.8f, 0, 1.2f, 2.6f, .04f), W, E, null, 1, true);
-                k.wing(w(0, 1.7f, -.9f, 1.6f, .14f), w(0, 4.8f, 1.2f, 2.6f, .04f), W, E, null, 1, false);
-                k.wing(w(0, -1.7f, -.9f, 1.6f, .14f), w(0, -4.8f, 1.2f, 2.6f, .04f), W, E, null, 1, false);
-                break;
-            }
-            case 9: { // RAIDER: a wedge with two long claws swept forward past its nose.
-                k.body(0, new float[][]{s(-5.9f, .05f, .05f, .05f, 0, 2), s(-3.6f, .64f, .42f, .36f, 0, 2), s(-.6f, 1.1f, .68f, .56f, 0, 2), s(2.2f, .98f, .6f, .5f, 0, 2), s(3.6f, .6f, .42f, .4f, 0, 2)}, 6, plain);
-                k.body(0, new float[][]{s(-3.6f, .05f, .03f, 0, .2f, 2), s(-3.2f, .4f, .16f, 0, .22f, 2), s(-1.8f, .66f, .2f, 0, .34f, 2), s(-1.4f, .05f, .03f, 0, .4f, 2)}, 6, glass);
-                k.wing(w(.95f, 0, -1.8f, 2.2f, .2f), w(6.1f, -.6f, -5.7f, -3.5f, .05f), W, E, null, 1, true);
-                k.wing(w(.5f, .4f, 1, 3.2f, .1f), w(1.7f, 1.6f, 2.6f, 3.9f, .03f), S, E, null, 1, true);
-                for (int e = -1; e <= 1; e += 2) k.body(e * 1.05f, new float[][]{s(-.8f, .05f, .05f, .05f, -.2f, 2), s(.2f, .3f, .24f, .24f, -.2f, 2), s(2.6f, .32f, .26f, .26f, -.2f, 2), s(3.4f, .16f, .14f, .14f, -.2f, 2)}, 6, dark);
-                break;
-            }
-            case 10: { // HUNTER: a trident of spikes with four blades swept forward around it.
-                k.body(0, new float[][]{s(-8, .04f, .04f, .04f, 0, 2), s(-6.6f, .22f, .18f, .16f, 0, 2), s(-5, .46f, .38f, .34f, 0, 2), s(-2, .95f, .74f, .6f, 0, 2), s(2, 1.25f, .92f, .74f, 0, 2), s(4.2f, .88f, .66f, .58f, 0, 2), s(5.1f, .5f, .4f, .38f, 0, 2)}, 6, (x, y, z) -> z < -6.6f ? E : y < -.04f ? S : W);
-                k.body(0, new float[][]{s(-4.6f, .05f, .03f, 0, .24f, 2), s(-4, .34f, .16f, 0, .3f, 2), s(-2.2f, .6f, .22f, 0, .46f, 2), s(-1.6f, .05f, .03f, 0, .54f, 2)}, 6, glass);
-                for (int up = -1; up <= 1; up += 2) k.wing(w(.9f, up * .3f, -3.2f, 3.4f, .17f), w(6.2f, up * 1.7f, -6.3f, -4.3f, .04f), W, E, null, 1, true);
-                k.wing(w(0, .8f, 1.4f, 4.4f, .12f), w(0, 2.2f, 3.8f, 5, .03f), S, E, null, 1, false);
-                for (int e = -1; e <= 1; e += 2) k.body(e * 1.3f, new float[][]{s(-6.6f, .03f, .03f, .03f, -.1f, 2), s(-5.4f, .1f, .08f, .08f, -.1f, 2), s(-1.5f, .2f, .16f, .16f, -.1f, 2), s(1.2f, .34f, .28f, .28f, -.1f, 2), s(3.8f, .36f, .3f, .3f, -.1f, 2), s(4.7f, .18f, .16f, .16f, -.1f, 2)}, 6, (x, y, z) -> z < -5.4f ? E : D);
-                break;
-            }
-            default: { // DART: a needle-nosed dart with canards, gun prongs, one big engine and angled tails.
-                k.body(0, new float[][]{s(-8.8f, .05f, .05f, .05f, 0, 2), s(-7.2f, .2f, .16f, .14f, 0, 2.1f), s(-6, .3f, .24f, .2f, 0, 2.2f), s(-3, .66f, .5f, .4f, .03f, 2.6f), s(0, .9f, .66f, .5f, .08f, 2.8f), s(2.2f, .9f, .66f, .5f, .08f, 2.8f), s(3, .86f, .64f, .5f, .08f, 2.7f), s(5, .64f, .52f, .46f, .05f, 2.4f)},
-                    16, (x, y, z) -> z < -7.2f || z > 2.2f && z < 3 ? P : y < -.1f ? S : y > .1f && y < .32f && Math.abs(x) > .3f && z > -5.6f ? G : W);
-                k.body(0, new float[][]{s(-4.6f, .05f, .04f, 0, .28f, 2), s(-3.3f, .36f, .3f, 0, .4f, 2), s(-1.5f, .42f, .4f, 0, .54f, 2), s(-.2f, .3f, .24f, 0, .62f, 2), s(.7f, .05f, .04f, 0, .64f, 2)}, 10, glass);
-                for (int e = -1; e <= 1; e += 2) {
-                    k.frontCap = D;
-                    k.body(e * .86f, new float[][]{s(-1.9f, .2f, .22f, .22f, -.04f, 3.5f), s(-1.6f, .3f, .3f, .3f, -.04f, 3.5f), s(2.4f, .34f, .3f, .3f, 0, 3.5f), s(4.4f, .18f, .2f, .2f, .02f, 2.5f)}, 10, shadow);
-                    k.tube(e * 1.25f, -.1f, -4.2f, .6f, .035f, .1f, 6, D); // Gun prongs
-                    k.light(e * 1.25f, -.1f, -4.26f, .05f, G);
-                }
-                k.wing(w(.8f, 0, -.6f, 4.2f, .16f), w(4.8f, -.18f, 2.9f, 4.7f, .05f), W, G, P, .82f, true);
-                k.wing(w(.34f, .55f, 2.5f, 4.9f, .09f), w(1.6f, 2.2f, 4.1f, 5.3f, .03f), P, null, W, .78f, true);
-                k.wing(w(.4f, 0, -4.5f, -3, .06f), w(1.7f, 0, -3.4f, -2.9f, .02f), W, G, null, 1, true);
-                k.wing(w(4.8f, -.18f, 3, 4.7f, .05f), w(5.5f, -1, 4, 4.9f, .02f), P, G, null, 1, true); // Wingtips turned down
-            }
+            case 2: bulwark(k, c); break;
+            case 3: talon(k, c); break;
+            case 5: broadside(k, c); break;
+            case 8: drone(k, c); break;
+            case 9: raider(k, c); break;
+            case 10: hunter(k, c); break;
+            default: shape = 0; dart(k, c);
         }
-        for (float[] e : NOZZLES[NOZZLES[shape].length == 0 ? 0 : shape]) k.nozzle(e[0], e[1], e[2], e[3], D, G);
+        for (float[] e : NOZZLES[shape]) k.nozzle(e[0], e[1], e[2], e[3], c.D, c.G);
         return k.build();
+    }
+
+    /** A glazed canopy with frames across it at the given places and one along the top. */
+    private static void canopy(Kit k, Pal c, float[][] st, float... frames) {
+        final float[] glass = c.GLASS, frame = c.D;
+        k.body(0, seams(st, frames), 12, (x, y, z) -> on(z, frames) || k.facet == 2 ? frame : glass);
+    }
+
+    /** A blade with a dark line across its first piece, part of the way along. */
+    private static void lined(Kit k, float[][] sec, float[][] cols, float[] lead, boolean mirror, float at, float[] line) {
+        float[] a = sec[0], b = sec[1];
+        float len = (float) Math.sqrt((b[0] - a[0]) * (b[0] - a[0]) + (b[1] - a[1]) * (b[1] - a[1])), e = .035f / len;
+        float[][] out = new float[sec.length + 2][], oc = new float[cols.length + 2][];
+        out[0] = a;
+        for (int i = 0; i < 2; i++) { float f = at + (i == 0 ? -e : e); float[] q = new float[5]; for (int j = 0; j < 5; j++) q[j] = a[j] + (b[j] - a[j]) * f; out[1 + i] = q; }
+        System.arraycopy(sec, 1, out, 3, sec.length - 1);
+        oc[0] = cols[0]; oc[1] = line; oc[2] = cols[0];
+        System.arraycopy(cols, 1, oc, 3, cols.length - 1);
+        k.blade(out, oc, lead, mirror);
+    }
+
+    /** A missile on its rail, nose at z0. */
+    private static void missile(Kit k, Pal c, float x, float y, final float z0, float rail) {
+        final float[] P = c.P, W = c.W, D = c.D;
+        k.body(x, new float[][]{s(z0, .03f, .03f, .03f, y, 2), s(z0 + .7f, .2f, .2f, .2f, y, 2), s(z0 + 1, .22f, .22f, .22f, y, 2), s(z0 + 2.6f, .22f, .22f, .22f, y, 2), s(z0 + 3.1f, .22f, .22f, .22f, y, 2), s(z0 + 3.3f, .13f, .13f, .13f, y, 2)},
+            8, (px, py, pz) -> pz < z0 + 1 ? P : pz > z0 + 2.6f ? D : W);
+        for (int i = 0; i < 4; i++) { k.roll(45 + i * 90, x, y, 0); k.blade(new float[][]{b(.2f, 0, z0 + 2.5f, z0 + 3.2f, .02f), b(.46f, 0, z0 + 2.9f, z0 + 3.25f, .01f)}, new float[][]{D}, null, false); }
+        k.reset();
+        if (rail != 0) k.box(x, y + rail * .3f, z0 + 1.7f, .05f, .12f, .7f, c.M);
+    }
+
+    /** DART: a needle of a cockpit in front of one great engine, with three fins. Shaped like the thing it is named for. */
+    private static void dart(Kit k, Pal c) {
+        final float[] W = c.W, S = c.S, D = c.D, M = c.M, P = c.P, G = c.G, H = c.H;
+        k.shell(0, CHINE, seams(new float[][]{h(-9.4f, .03f, .025f, .025f, 0), h(-7.6f, .2f, .15f, .12f, 0), h(-6, .36f, .25f, .2f, 0), h(-4.2f, .56f, .37f, .3f, .02f), h(-2.4f, .7f, .47f, .38f, .05f), h(-1, .6f, .45f, .4f, .08f), h(.4f, .42f, .4f, .4f, .1f)}, -6, -2.3f),
+            (x, y, z) -> on(z, -6, -2.3f) ? D : z < -7.6f ? P : k.facet == 2 ? (z > -5 && z < -2.3f ? G : D) : k.facet >= 3 ? S : z > -2.3f ? M : W);
+        canopy(k, c, new float[][]{s(-5.4f, .05f, .04f, .04f, .26f, 2), s(-4.5f, .3f, .27f, .2f, .33f, 2), s(-3.3f, .41f, .42f, .25f, .43f, 2), s(-2.3f, .41f, .42f, .25f, .5f, 2), s(-1.4f, .27f, .22f, .2f, .54f, 2), s(-.9f, .05f, .04f, .04f, .52f, 2)}, -3.9f, -2.7f);
+        // The engine: air goes in through a ring around the fuselage.
+        k.hoop(0, .1f, -1.1f, .7f, 1.02f, 1.12f, .88f, 18, W, D, P);
+        k.frontCap = D;
+        k.body(0, seams(new float[][]{s(-.2f, .7f, .7f, .7f, .1f, 2), s(.7f, 1.1f, 1.1f, 1.1f, .1f, 2), s(2.6f, 1.1f, 1.1f, 1.1f, .1f, 2), s(3.4f, 1.04f, 1.04f, 1.04f, .1f, 2), s(4.3f, .9f, .9f, .9f, .1f, 2), s(5, .74f, .74f, .74f, .1f, 2)}, 1.5f, 3.4f),
+            16, (x, y, z) -> on(z, 1.5f, 3.4f) ? D : z > 3.4f ? H : z > 2.5f && z < 3.1f ? P : y < -.25f ? S : W);
+        k.bands(0, .1f, 3.8f, 4.4f, 1.0f, 1, D); k.bands(0, .1f, 4.45f, 4.45f, .9f, 1, D);
+        for (int i = 0; i < 3; i++) { double a = Math.toRadians(90 + i * 120); float co = (float) Math.cos(a), si = (float) Math.sin(a); k.bar(new float[]{co * .3f, .1f + si * .3f, -.5f}, new float[]{co * .93f, .1f + si * .93f, -.5f}, .05f, D); }
+        // A spine from the cockpit over the engine to the fin.
+        k.shell(0, BRICK, new float[][]{h(-1.7f, .1f, .06f, .1f, .56f), h(-.9f, .2f, .16f, .3f, 1.02f), h(1.2f, .22f, .14f, .2f, 1.2f), h(2.6f, .14f, .08f, .1f, 1.16f)}, (x, y, z) -> k.facet == 0 ? W : M);
+        k.vents(0, 1.35f, -.6f, .9f, .13f, 4, 1, D);
+        // Three fins: one up, two down and out, with a gun on each.
+        lined(k, new float[][]{b(0, 1.12f, 1.6f, 4.9f, .13f), b(0, 2.5f, 3.4f, 5.9f, .07f), b(0, 3.6f, 5, 6.6f, .03f)}, new float[][]{W, P}, null, false, .5f, D);
+        lined(k, new float[][]{b(.9f, -.32f, .9f, 4.8f, .17f), b(3.5f, -1.45f, 3.3f, 5.8f, .09f), b(4.2f, -3, 5, 6.7f, .03f)}, new float[][]{W, P}, G, true, .45f, D);
+        for (int e = -1; e <= 1; e += 2) {
+            k.shell(e * 2.2f, BRICK, new float[][]{h(1.0f, .12f, .12f, .12f, -1.08f), h(1.6f, .25f, .22f, .22f, -1.1f), h(3.7f, .25f, .22f, .22f, -1.1f), h(4.3f, .13f, .1f, .1f, -1.1f)}, (x, y, z) -> k.facet == 0 ? M : D);
+            k.gun(e * 2.2f, -1.1f, -3.6f, 1.5f, .075f, D, M, G);
+        }
+        k.body(0, new float[][]{s(-7.2f, .03f, .03f, .03f, -.2f, 2), s(-6.7f, .16f, .05f, .12f, -.16f, 2), s(-6, .03f, .03f, .03f, -.2f, 2)}, 8, (x, y, z) -> D); // A sensor under the nose
+    }
+
+    /** TALON: a cockpit pod set back between two long booms. Each boom has a missile launcher at the front and an engine at the back. The wings sweep forward. */
+    private static void talon(Kit k, Pal c) {
+        final float[] W = c.W, S = c.S, D = c.D, M = c.M, P = c.P, G = c.G, H = c.H;
+        k.shell(0, CHINE, seams(new float[][]{h(-5.9f, .05f, .04f, .04f, 0), h(-4.9f, .28f, .2f, .16f, 0), h(-3.4f, .55f, .4f, .3f, .02f), h(-1.2f, .78f, .56f, .42f, .05f), h(1.2f, .8f, .58f, .46f, .06f), h(3, .6f, .44f, .38f, .06f), h(4.3f, .22f, .18f, .18f, .06f)}, -3.4f, 1.2f),
+            (x, y, z) -> on(z, -3.4f, 1.2f) ? D : z < -4.9f ? P : k.facet == 2 ? (z > -3.4f && z < 1.2f ? G : D) : k.facet >= 3 ? S : z > 1.2f ? M : W);
+        canopy(k, c, new float[][]{s(-4.5f, .05f, .04f, .04f, .3f, 2), s(-3.5f, .34f, .28f, .2f, .4f, 2), s(-2.2f, .44f, .42f, .25f, .52f, 2), s(-1, .44f, .4f, .25f, .58f, 2), s(-.1f, .28f, .2f, .2f, .6f, 2), s(.5f, .05f, .04f, .04f, .58f, 2)}, -2.9f, -1.6f);
+        k.vents(0, .66f, 1.5f, 2.9f, .2f, 4, 1, D);
+        k.bar(new float[]{0, .6f, 3.2f}, new float[]{0, 1.5f, 3.9f}, .03f, D); // Aerial
+        // The plates that join the pod to the booms.
+        float[][] shoulder = {{.5f, -1.5f}, {1.75f, -.9f}, {1.75f, 3.3f}, {.45f, 3.7f}};
+        for (int e = -1; e <= 1; e += 2) { k.frame(new float[]{e, 0, 0}, new float[]{0, 1, 0}, new float[]{0, 0, 1}, 0, 0, 0); k.plate(shoulder, -.16f, .14f, .1f, M, W, S); }
+        k.reset();
+        for (int e = -1; e <= 1; e += 2) {
+            final float bx = e * 2;
+            // Launcher: four missiles look out of the front.
+            k.frontCap = D;
+            k.shell(bx, BRICK, seams(new float[][]{h(-6.7f, .42f, .42f, .42f, -.04f), h(-3.9f, .44f, .44f, .44f, -.04f), h(-3.3f, .26f, .28f, .28f, -.04f)}, -5.9f), (x, y, z) -> on(z, -5.9f) ? D : z < -5.9f ? P : k.facet == 0 ? W : k.facet == 4 ? S : M);
+            for (int i = 0; i < 4; i++) k.tube(bx + (i % 2 == 0 ? -.19f : .19f), -.04f + (i < 2 ? .19f : -.19f), -6.95f, -6.68f, .02f, .13f, 8, P);
+            k.tube(bx, -.04f, -3.4f, .4f, .2f, .24f, 8, D); // The beam
+            k.box(bx, .2f, -1.6f, .09f, .06f, 1.5f, W);
+            // Engine: an open intake, a painted band and a hot end.
+            k.hoop(bx, 0, -.1f, .9f, .6f, .7f, .5f, 14, W, D, P);
+            k.frontCap = D;
+            k.body(bx, seams(new float[][]{s(.4f, .5f, .5f, .5f, 0, 2), s(1, .7f, .7f, .7f, 0, 2), s(3.3f, .7f, .7f, .7f, 0, 2), s(4.2f, .62f, .62f, .62f, 0, 2), s(4.8f, .56f, .56f, .56f, 0, 2)}, 3.3f),
+                14, (x, y, z) -> on(z, 3.3f) ? D : z > 3.3f ? H : z > 2.2f && z < 2.8f ? P : y < -.2f ? S : W);
+            k.bands(bx, 0, 3.75f, 4.3f, .68f, 1, D);
+            k.vents(bx, .7f, 1.2f, 2, .16f, 3, 1, D);
+        }
+        // Wings sweep forward from the engines, tips turned down, with a missile on each tip and one underneath.
+        lined(k, new float[][]{b(2.55f, 0, 1.1f, 4.5f, .16f), b(4.6f, -.12f, -.5f, 2.5f, .1f), b(6.3f, -.25f, -1.9f, .1f, .04f)}, new float[][]{W, P}, G, true, .5f, D);
+        k.blade(new float[][]{b(6.3f, -.25f, -1.7f, .1f, .04f), b(6.7f, -1.4f, -.9f, .5f, .02f)}, new float[][]{P}, G, true);
+        k.blade(new float[][]{b(2.2f, .58f, 2.5f, 4.8f, .09f), b(3.15f, 2.3f, 4.1f, 5.4f, .03f)}, new float[][]{P, W}, null, true);
+        for (int e = -1; e <= 1; e += 2) { missile(k, c, e * 6.3f, .02f, -2.7f, 0); missile(k, c, e * 4, -.62f, -1, 1); k.gun(e * 1.3f, -.5f, -4.2f, -.4f, .075f, D, M, G); k.box(e * 1.3f, -.34f, .3f, .2f, .17f, .9f, M); }
+    }
+
+    /** BROADSIDE: a broad armored wedge under bent wings. Each wing carries two heavy cannons, one above the other, at the bend. */
+    private static void broadside(Kit k, Pal c) {
+        final float[] W = c.W, S = c.S, D = c.D, M = c.M, P = c.P, G = c.G, H = c.H, A = c.A;
+        k.shell(0, SLAB, seams(new float[][]{h(-6.1f, .55f, .1f, .12f, 0), h(-5.3f, .85f, .3f, .26f, 0), h(-3.6f, 1.2f, .52f, .4f, .02f), h(-1, 1.6f, .74f, .52f, .06f), h(1.6f, 1.74f, .8f, .56f, .08f), h(3.7f, 1.6f, .76f, .56f, .08f), h(4.9f, 1.25f, .58f, .5f, .08f)}, -3.6f, -1, 1.6f),
+            (x, y, z) -> on(z, -3.6f, -1, 1.6f) ? D : z < -5.3f ? P : k.facet == 2 ? D : k.facet >= 3 ? S : z > 1.6f && z < 2.4f ? P : W);
+        canopy(k, c, new float[][]{s(-5, .1f, .04f, .04f, .24f, 3), s(-4.3f, .5f, .22f, .2f, .34f, 3), s(-3.2f, .62f, .32f, .2f, .5f, 3), s(-2.2f, .6f, .3f, .2f, .62f, 3), s(-1.6f, .3f, .1f, .1f, .7f, 3)}, -3.8f, -2.7f);
+        // An armored spine with an intake at the front and slats along the top.
+        k.frontCap = D;
+        k.shell(0, BRICK, seams(new float[][]{h(-1.2f, .62f, .26f, .3f, .92f), h(3, .66f, .3f, .3f, .98f), h(4.4f, .36f, .12f, .2f, .86f)}, -.9f), (x, y, z) -> z < -.9f ? A : on(z, -.9f) ? D : k.facet == 0 ? W : M);
+        k.vents(0, 1.3f, -.4f, 2.8f, .4f, 7, 1, D);
+        k.bar(new float[]{.5f, 1.2f, 3.4f}, new float[]{.5f, 2.3f, 4.1f}, .03f, D);
+        // Wings rise to a bend, then drop to the tips.
+        lined(k, new float[][]{b(1.5f, .3f, -.9f, 3.9f, .2f), b(3.5f, 1.3f, -.3f, 3.7f, .17f), b(5.3f, .1f, 1, 3.8f, .09f), b(6.4f, -.75f, 2, 4, .04f)}, new float[][]{W, W, P}, G, true, .5f, D);
+        for (int e = -1; e <= 1; e += 2) {
+            final float gx = e * 3.5f, gy = 1.3f;
+            k.frontCap = D;
+            k.shell(gx, BRICK, seams(new float[][]{h(-1.8f, .34f, .56f, .56f, gy), h(-1.1f, .46f, .7f, .7f, gy), h(2.5f, .46f, .7f, .7f, gy), h(3.4f, .28f, .4f, .4f, gy)}, -.3f, 1.9f), (x, y, z) -> on(z, -.3f, 1.9f) ? D : z > -.3f && z < .5f ? P : k.facet == 0 || k.facet == 4 ? M : S);
+            k.gun(gx, gy + .34f, -5.8f, -1.4f, .11f, D, M, G); k.gun(gx, gy - .34f, -5.8f, -1.4f, .11f, D, M, G);
+            k.box(gx, gy, -3.2f, .05f, .34f, .12f, D); // A brace between the barrels
+            k.backCap = G; k.tube(gx, gy, 3.3f, 3.5f, .2f, .2f, 8, D); // Spent heat glows out of the back
+            // Engines sit in housings either side of the tail.
+            k.shell(e * .9f, BRICK, new float[][]{h(2.6f, .5f, .5f, .5f, .1f), h(3.4f, .74f, .7f, .66f, .1f), h(5.1f, .72f, .68f, .64f, .1f)}, (x, y, z) -> k.facet == 0 ? M : z > 4.4f ? H : D);
+        }
+        k.blade(new float[][]{b(0, -.5f, 1.2f, 4.6f, .12f), b(0, -1.9f, 3.3f, 5.1f, .04f)}, new float[][]{P}, null, false); // Keel
+        k.box(0, -.52f, -2.6f, .5f, .08f, .9f, D); // Sensor tray under the nose
+    }
+
+    /** BULWARK: three overlapping shells of armor, a slit to see through, and a shield emitter ring held out ahead on each side. */
+    private static void bulwark(Kit k, Pal c) {
+        final float[] W = c.W, S = c.S, D = c.D, M = c.M, P = c.P, G = c.G, H = c.H, A = c.A;
+        final Paint armor = (x, y, z) -> k.facet == 2 ? M : k.facet >= 3 ? S : W;
+        k.frontCap = M;
+        k.shell(0, SLAB, seams(new float[][]{h(-5.9f, 1, .34f, .4f, 0), h(-5, 1.4f, .62f, .6f, .02f), h(-2.6f, 1.78f, .86f, .74f, .06f)}, -5), (x, y, z) -> on(z, -5) ? D : z < -5 ? P : armor.at(x, y, z));
+        k.frontCap = D;
+        k.shell(0, SLAB, seams(new float[][]{h(-2.9f, 1.95f, 1, .82f, .08f), h(1.8f, 2.2f, 1.14f, .92f, .12f)}, .7f, 1.4f), (x, y, z) -> on(z, .7f, 1.4f) ? D : z > .7f && z < 1.4f && k.facet < 2 ? P : armor.at(x, y, z));
+        k.frontCap = D;
+        k.shell(0, SLAB, new float[][]{h(1.5f, 2.36f, 1.26f, .98f, .14f), h(4, 2.36f, 1.24f, .98f, .14f), h(5.1f, 1.9f, .95f, .8f, .14f)}, (x, y, z) -> k.facet == 0 ? S : armor.at(x, y, z));
+        // The slit: glass behind thick bars.
+        k.body(0, new float[][]{s(-5.3f, .6f, .1f, .1f, .5f, 4), s(-4.7f, 1.02f, .2f, .15f, .66f, 4), s(-3.7f, 1.1f, .22f, .15f, .84f, 4), s(-3.2f, .7f, .08f, .1f, .92f, 4)}, 12, (x, y, z) -> c.GLASS);
+        for (int i = -2; i <= 2; i++) k.bar(new float[]{i * .42f, .6f, -5.25f}, new float[]{i * .46f, 1.05f, -3.3f}, .055f, M);
+        // A hatch, slats over the engines and an aerial.
+        k.box(0, 1.24f, -1.2f, .5f, .05f, .5f, M); k.box(0, 1.3f, -1.2f, .32f, .04f, .32f, D);
+        for (int e = -1; e <= 1; e += 2) k.vents(e * 1.1f, 1.42f, 2, 3.8f, .6f, 6, 1, D);
+        k.bar(new float[]{-1.5f, 1.3f, .6f}, new float[]{-1.5f, 2.6f, 1.2f}, .035f, D);
+        for (int e = -1; e <= 1; e += 2) { k.gun(e * .95f, -.52f, -6.7f, -3.6f, .1f, D, M, G); k.box(e * .95f, -.56f, -3.2f, .3f, .2f, .8f, M); } // Two cannons under the prow
+        k.blade(new float[][]{b(2.1f, .05f, -.9f, 1.7f, .3f), b(3.75f, .05f, -.5f, 1.3f, .26f)}, new float[][]{W}, null, true);
+        for (int e = -1; e <= 1; e += 2) {
+            final float ax = e * 3.75f;
+            // Skirt armor down each side.
+            k.frame(new float[]{0, 1, 0}, new float[]{e, 0, 0}, new float[]{0, 0, 1}, e * 2.3f, 0, 0);
+            k.plate(new float[][]{{-.95f, -2.2f}, {.5f, -2.6f}, {.5f, 3.9f}, {-.6f, 4.4f}}, 0, .16f, .08f, M, W, S);
+            k.reset();
+            for (int i = 0; i < 3; i++) k.box(e * 2.48f, -.6f, -1.4f + i * .42f, .02f, .2f, .1f, A);
+            // The emitter arm: a stub out from the hull, a boom forward, and the ring.
+            k.frontCap = D; k.backCap = G;
+            k.shell(ax, BRICK, seams(new float[][]{h(-2.5f, .3f, .3f, .3f, .05f), h(-.6f, .36f, .36f, .36f, .05f), h(1.5f, .36f, .36f, .36f, .05f), h(2, .22f, .22f, .22f, .05f)}, -1.6f, -.9f), (x, y, z) -> on(z, -1.6f, -.9f) ? D : z > -1.6f && z < -.9f ? P : k.facet == 0 ? W : M);
+            k.hoop(ax, .05f, -3.9f, -2.5f, .96f, 1.04f, .72f, 16, W, new float[]{G[0] * .6f, G[1] * .6f, G[2] * .6f, .7f}, P);
+            k.bands(ax, .05f, -3.2f, -3.2f, 1.06f, 1, P);
+            for (int i = 0; i < 4; i++) { double a = Math.toRadians(45 + i * 90); float co = (float) Math.cos(a), si = (float) Math.sin(a); k.bar(new float[]{ax + co * .2f, .05f + si * .2f, -2.7f}, new float[]{ax + co * .76f, .05f + si * .76f, -2.7f}, .04f, D); }
+            k.light(ax, .05f, -2.9f, .2f, G);
+            // Tail fins, up and down.
+            k.blade(new float[][]{b(e * 2.25f, .6f, 2.3f, 4.9f, .14f), b(e * 3, 2.2f, 3.8f, 5.4f, .05f)}, new float[][]{P, W}, null, false);
+            k.blade(new float[][]{b(e * 2.25f, -.4f, 2.7f, 4.9f, .12f), b(e * 2.8f, -1.6f, 4, 5.3f, .04f)}, new float[][]{M}, null, false);
+            k.tube(e * 1.15f, .2f, 4.5f, 5.3f, .95f, .9f, 14, D); k.bands(e * 1.15f, .2f, 4.75f, 5.1f, .98f, 2, H);
+        }
+    }
+
+    /** DRONE: an eye in a faceted shell, gripped by three curved claws that close in ahead of it. */
+    private static void drone(Kit k, Pal c) {
+        final float[] W = c.W, S = c.S, D = c.D, M = c.M, E = c.E;
+        k.crease = .93f;
+        k.frontCap = E;
+        k.body(0, seams(new float[][]{s(-1.5f, .82f, .82f, .82f, 0, 2), s(-.9f, 1.3f, 1.3f, 1.3f, 0, 2), s(.2f, 1.5f, 1.5f, 1.5f, 0, 2), s(1.4f, 1.2f, 1.2f, 1.2f, 0, 2), s(2.3f, .66f, .66f, .66f, 0, 2)}, .2f), 8,
+            (x, y, z) -> on(z, .2f) ? E : z < -.9f ? D : y < -.3f ? S : W);
+        k.crease = .64f;
+        k.hoop(0, 0, -1.78f, -1.45f, .9f, .96f, .52f, 12, D, D, D);
+        k.light(0, 0, -1.62f, .2f, lit(1.6f, .7f, .35f));
+        for (int i = 0; i < 3; i++) {
+            double a = Math.toRadians(90 + i * 120); float co = (float) Math.cos(a), si = (float) Math.sin(a);
+            k.bar(new float[]{co * 1.2f, si * 1.2f, .5f}, new float[]{co * 2.2f, si * 2.2f, .5f}, .12f, D);
+            k.frame(new float[]{0, 0, -1}, new float[]{co, si, 0}, new float[]{si, -co, 0}, 0, 0, 0); // Each claw is built lying down, pointing forward.
+            k.blade(new float[][]{b(-2.4f, .8f, -.4f, .4f, .1f), b(-.6f, 2.2f, -1, .9f, .15f), b(1.6f, 2.5f, -.8f, .7f, .11f), b(3.5f, 2, -.42f, .32f, .07f), b(4.8f, 1.2f, -.07f, .05f, .03f)}, new float[][]{W, M, W, W}, E, false);
+            k.reset();
+        }
+    }
+
+    /** RAIDER: a flat wedge with two jaws that reach out ahead of its nose and curl in. */
+    private static void raider(Kit k, Pal c) {
+        final float[] W = c.W, S = c.S, D = c.D, M = c.M, E = c.E;
+        k.shell(0, SPEAR, seams(new float[][]{h(-4.9f, .04f, .03f, .03f, 0), h(-3.2f, .55f, .34f, .28f, 0), h(-.4f, 1.3f, .62f, .5f, 0), h(2.2f, 1.15f, .6f, .5f, 0), h(3.9f, .64f, .5f, .48f, 0)}, -.4f, 2.2f),
+            (x, y, z) -> on(z, -.4f, 2.2f) ? E : k.facet == 0 ? M : k.facet == 1 ? W : k.facet == 2 ? S : D);
+        for (int e = -1; e <= 1; e += 2) {
+            k.body(e * .38f, new float[][]{s(-3, .03f, .02f, .02f, .27f, 2), s(-2.4f, .15f, .08f, .04f, .33f, 2), s(-1.5f, .2f, .09f, .04f, .44f, 2), s(-1.2f, .03f, .02f, .02f, .47f, 2)}, 6, (x, y, z) -> c.GLASS); // Eyes
+            k.body(e * 1.05f, new float[][]{s(-.8f, .05f, .05f, .05f, -.26f, 2), s(.2f, .3f, .24f, .24f, -.26f, 2), s(2.6f, .32f, .26f, .26f, -.26f, 2), s(3.4f, .16f, .14f, .14f, -.26f, 2)}, 6, (x, y, z) -> D);
+            k.body(e * 1.2f, new float[][]{s(2, .2f, .15f, .15f, .08f, 2), s(4.4f, .12f, .1f, .1f, .08f, 2), s(6.6f, .02f, .02f, .02f, .08f, 2)}, 6, (x, y, z) -> z > 5.4f ? E : D); // Tail spikes
+        }
+        k.blade(new float[][]{b(1, 0, -1.7f, 2.4f, .22f), b(3.5f, -.3f, -3.7f, -.3f, .18f), b(4, -.42f, -5.7f, -3.3f, .11f), b(3.3f, -.5f, -7.6f, -6.3f, .03f)}, new float[][]{W, M, W}, E, true);
+        k.blade(new float[][]{b(.5f, .42f, .6f, 3.2f, .1f), b(1.6f, 1.9f, 2.7f, 4.1f, .03f)}, new float[][]{W}, E, true);
+    }
+
+    /** HUNTER: a spear with a prong either side and four blades swept forward around it. Aces fly these. */
+    private static void hunter(Kit k, Pal c) {
+        final float[] W = c.W, S = c.S, D = c.D, M = c.M, E = c.E;
+        final float[][] st = {h(-8.8f, .03f, .03f, .03f, 0), h(-6.6f, .22f, .18f, .16f, 0), h(-4.8f, .48f, .4f, .34f, 0), h(-2, .98f, .76f, .6f, 0), h(2, 1.3f, .94f, .74f, 0), h(4.3f, .9f, .66f, .58f, 0), h(5.3f, .54f, .46f, .44f, 0)};
+        k.shell(0, SPEAR, seams(st, -2, 2), (x, y, z) -> z < -6.6f || on(z, -2, 2) ? E : k.facet == 0 ? M : k.facet == 1 ? W : k.facet == 2 ? S : D);
+        k.body(0, new float[][]{s(-4.8f, .05f, .03f, .02f, .3f, 2), s(-4.1f, .34f, .16f, .05f, .36f, 2), s(-2.4f, .6f, .22f, .05f, .56f, 2), s(-1.8f, .05f, .03f, .02f, .64f, 2)}, 6, (x, y, z) -> c.GLASS);
+        for (int i = 0; i < 6; i++) { // A backbone that glows between its plates.
+            float z = -1.2f + i * .9f, f = z < 2 ? (z + 2) / 4 : 1 - (z - 2) / 2.3f * .3f, top = z < 2 ? .76f + .18f * f : .94f * f;
+            k.box(0, top, z, .2f, .07f, .3f, D); k.box(0, top + .03f, z + .43f, .1f, .04f, .09f, E);
+        }
+        for (int e = -1; e <= 1; e += 2) {
+            k.body(e * 1.55f, new float[][]{s(-7.4f, .03f, .03f, .03f, -.1f, 2), s(-5.6f, .1f, .08f, .08f, -.1f, 2), s(-1.5f, .2f, .16f, .16f, -.1f, 2), s(1.2f, .36f, .3f, .3f, -.1f, 2), s(3.9f, .38f, .32f, .32f, -.1f, 2), s(4.8f, .18f, .16f, .16f, -.1f, 2)}, 6, (x, y, z) -> z < -5.6f ? E : D);
+            k.body(e * .95f, new float[][]{s(4, .2f, .16f, .16f, .1f, 2), s(5.6f, .12f, .1f, .1f, .1f, 2), s(7.4f, .02f, .02f, .02f, .1f, 2)}, 6, (x, y, z) -> z > 6.2f ? E : D);
+        }
+        for (int up = -1; up <= 1; up += 2) k.blade(new float[][]{b(.9f, up * .3f, -2.9f, 3.4f, .18f), b(2.6f, up * .84f, -4, .8f, .15f), b(3.9f, up * 1.25f, -4.9f, -1.1f, .13f), b(5.6f, up * 2.05f, -7.8f, -6.3f, .04f)}, new float[][]{M, W, W}, E, true);
+        k.blade(new float[][]{b(0, .86f, 1.5f, 4.6f, .12f), b(0, 2.7f, 4.1f, 5.5f, .03f)}, new float[][]{W}, E, false);
+        k.blade(new float[][]{b(0, -.7f, 2, 4.6f, .1f), b(0, -1.9f, 4, 5.2f, .03f)}, new float[][]{S}, E, false);
     }
 
     // ---- The cockpit -----------------------------------------------------------------------

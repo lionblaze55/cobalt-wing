@@ -1,3 +1,4 @@
+import java.util.Arrays;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import io.github.lionblaze55.cobaltwing.core.*;
@@ -76,9 +77,38 @@ public class NetTest {
         a.close(); disc.close();
     }
 
+    /** Upgrades, orders and the dreadnought have to look the same on a guest's phone as on the host's. */
+    static void rules() throws Exception {
+        Net.testDropRate = .1f; int port = 47113; float dt = 1 / 60f;
+        Net.Host h = new Net.Host("host", new Loadout(1, 0, 0), port); h.lobby.bots = 1; h.lobby.mode = World.MODE_SURVIVAL; h.lobby.env = Data.E_BELT;
+        Net.Client a = new Net.Client(InetAddress.getByName("127.0.0.1"), port, "alice", new Loadout(1, 0, 0)); Input ia = new Input();
+        for (int i = 0; i < 400 && (i < 60 || !a.connected || h.humans() < 2); i++) { h.update(dt); a.update(dt, ia); Thread.sleep(8); }
+        h.start(); for (int i = 0; i < 400 && (a.world == null || a.myShip < 0); i++) { h.update(dt); a.update(dt, ia); Thread.sleep(8); }
+        if (a.world == null || a.myShip < 0) { check(false, "A guest joins a survival match"); a.close(); h.close(); return; }
+        World hw = h.world, wa = a.world; int id = a.myShip; Ship hs = hw.ships.get(id), cs = wa.ships.get(id);
+        boolean open = false, same = true, saw = false; float off = 0; int picks = 0;
+        for (int i = 0; i < 60 * 45 && !(saw && i > 60 * 30); i++) {
+            for (Ship s : hw.ships) { if (s.team == 0) { s.alive = true; s.hull = s.st.hull; } else if (s.alive && hw.wave < 5) hw.hurt(s, 1e6f, 0, false); }
+            hw.ships.get(0).in.pick = 1; hw.ships.get(0).in.pickWave = hw.wave;
+            if (wa.perkOpen(cs)) { open = true; if (hw.wave == wa.wave && hw.perkOpen(hs)) same &= Arrays.equals(wa.offers(cs), hw.offers(hs)); if (ia.pickWave != wa.wave) { ia.pick = 2; ia.pickWave = wa.wave; picks++; } }
+            cs.in.pick = ia.pick; cs.in.pickWave = ia.pickWave;
+            h.update(dt); hw.step(); a.update(dt, ia); a.smooth(dt); wa.step(); Thread.sleep(2);
+            if (hw.capital().alive && wa.capital().alive) { saw = true; if (i % 20 == 0) off = Math.max(off, wa.capital().pos.dist(hw.capital().pos)); }
+        }
+        for (int i = 0; i < 30; i++) { h.update(dt); a.update(dt, ia); Thread.sleep(8); }
+        check(open && same && picks >= 3, "A guest is offered the same upgrades and can pick them (" + picks + " waves)");
+        check(Arrays.equals(hs.perks, cs.perks) && hs.st.hull == cs.st.hull && hs.st.gunDamage == cs.st.gunDamage, "Both phones agree on what the guest's ship can do " + Arrays.toString(cs.perks));
+        check(saw && off < 12, "The dreadnought appears for the guest and stays in step (off by " + off + " m at most)");
+        ia.buttons = World.BTN_ORDER; for (int i = 0; i < 20; i++) { h.update(dt); hw.step(); a.update(dt, ia); wa.step(); Thread.sleep(8); }
+        ia.buttons = 0; for (int i = 0; i < 40; i++) { h.update(dt); hw.step(); a.update(dt, ia); wa.step(); Thread.sleep(8); }
+        check(hw.order[0] != World.ORD_FREE && wa.order[0] == hw.order[0], "A guest can give wing orders, and sees them (" + World.ORDER_NAMES[wa.order[0]] + ")");
+        a.close(); h.close(); Net.testDropRate = 0;
+    }
+
     public static void main(String[] x) throws Exception {
         run(0, 47111);
         run(.2f, 47112);
+        rules();
         System.out.println(fails == 0 ? "ALL PASS" : fails + " FAILED");
         System.exit(fails == 0 ? 0 : 1);
     }

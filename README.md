@@ -14,10 +14,13 @@ lock, and break away before theirs do. Play the campaign, or fight friends nearb
 - **Tilt or touch:** fly with the phone's motion sensor or an on-screen stick.
 - **Two ways to fly:** interceptors bank and keep the horizon level; fighters roll and pull in any direction.
 - **Four ships** with three guns, three kinds of missile and eight modules to fit.
-- **Campaign:** 14 missions, two tutorials and free flight, all open from the start.
+- **Campaign:** 16 missions, two tutorials and free flight, all open from the start.
 - **Local multiplayer** for up to eight: phones connect to each other directly, with no router, server or
-  internet. Team deathmatch, capture the flag and co-op survival.
-- **Bots** in every multiplayer mode, so you can play all of it alone.
+  internet. Team deathmatch, capture the flag, king of the hill, duels and co-op survival.
+- **Dreadnoughts:** shoot off the engines, then fly the trench to the reactor.
+- **Daily patrol:** a new mission every day, the same on every phone, with a score to beat.
+- **Survival upgrades:** pick one of three after every wave.
+- **Wingmen** who take orders, and bots in every multiplayer mode, so you can play all of it alone.
 - **Eight arenas**, from Earth orbit to the surface of Titan.
 - **First person, cockpit or chase view**, with a field of view slider.
 - **Sound made entirely by code**, in stereo. Nine pieces of music, one for each part of the game, with battle
@@ -51,8 +54,9 @@ If you enjoy Cobalt Wing, you can support its development on [Ko-fi](https://ko-
 Cobalt Wing is a tribute to StarPagga by Funsuma Games, a phone game from around 2010 that is no longer
 available. It isn't affiliated with Funsuma Games and uses none of StarPagga's code, art or sound.
 
-The ship models are original, with ideas borrowed from the small fighters in [Naev](https://naev.org): cockpit
-pods between engine booms, gun prongs, and spiky enemies.
+The ship models are original. Their style owes something to the small fighters in [Naev](https://naev.org) and to
+the worn, machine-covered ships of film space opera: sharp-edged armor, engines and guns that are things of their
+own, and spiky enemies.
 
 ## License
 

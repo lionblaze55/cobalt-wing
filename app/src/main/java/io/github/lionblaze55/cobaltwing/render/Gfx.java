@@ -70,10 +70,14 @@ public final class Gfx {
     static FloatBuffer floats(int n) { return ByteBuffer.allocateDirect(n * 4).order(ByteOrder.nativeOrder()).asFloatBuffer(); }
 
     // ---- Static mesh: pos3 normal3 color4 --------------------------------------------------
+    /** For the model viewer in tools: holds on to the last mesh built. */
+    static boolean keep; static float[] kept;
+
     public static final class Mesh {
         final int vao, vbo, count, mode; public float radius;
         Mesh(float[] data, int n, int mode) {
             this.mode = mode;
+            if (keep) kept = java.util.Arrays.copyOf(data, n);
             count = n / 10;
             int[] id = new int[1];
             glGenVertexArrays(1, id, 0); vao = id[0];

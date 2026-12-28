@@ -13,10 +13,12 @@ import io.github.lionblaze55.cobaltwing.core.Data.Stats;
  * same class with authoritative=false: no damage or AI, only motion, visuals and data from snapshots.
  */
 public final class World {
-    public static final int MODE_CAMPAIGN = 0, MODE_SURVIVAL = 1, MODE_TDM = 2, MODE_CTF = 3;
-    public static final String[] MODE_NAMES = {"CAMPAIGN", "CO-OP SURVIVAL", "TEAM DEATHMATCH", "CAPTURE THE FLAG"};
+    public static final int MODE_CAMPAIGN = 0, MODE_SURVIVAL = 1, MODE_TDM = 2, MODE_CTF = 3, MODE_KOTH = 4, MODE_DUEL = 5;
+    public static final String[] MODE_NAMES = {"CAMPAIGN", "CO-OP SURVIVAL", "TEAM DEATHMATCH", "CAPTURE THE FLAG", "KING OF THE HILL", "DUEL"};
+    /** The next mode in menus. The campaign is not one of them. */
+    public static int nextMode(int m) { return m >= MODE_DUEL ? MODE_SURVIVAL : m + 1; }
     public static final float DT = 1f / 60f, SHIP_RADIUS = 6f;
-    public static final int BTN_FIRE = 1, BTN_MISSILE = 2, BTN_EVADE = 4, BTN_BOOST = 8, BTN_CLOAK = 16, BTN_BATTERY = 32;
+    public static final int BTN_FIRE = 1, BTN_MISSILE = 2, BTN_EVADE = 4, BTN_BOOST = 8, BTN_CLOAK = 16, BTN_BATTERY = 32, BTN_ORDER = 64;
     public static final int RUNNING = 0, TEAM0_WON = 1, TEAM1_WON = 2;
     public static final int BODY_ID = 1000;
     /** Lock cone half-angle. StarPagga locks anything inside its big reticle ring, about a quarter of the screen height in radius. */
@@ -30,6 +32,10 @@ public final class World {
     public static final class Input {
         public float pitch, roll, throttle = 0.7f;
         public int buttons, prev;
+        /** The survival upgrade picked (1 to 3), and the wave it was offered after. */
+        public int pick, pickWave;
+        /** How long ago the missile and roll buttons were pressed. A press just too early still counts. */
+        float missileAsk = 9, evadeAsk = 9;
         public boolean pressed(int b) { return (buttons & b) != 0 && (prev & b) == 0; }
         public boolean held(int b) { return (buttons & b) != 0; }
     }
@@ -49,13 +55,16 @@ public final class World {
         public float lockT; public boolean alive, active, boosting, ace;
         public float rollT, rollDir = 1, evadeRegen, streakT; public int streak;
         public final Input in = new Input();
+        /** Survival upgrades taken, by kind, and the last wave one was taken after. */
+        public final int[] perks = new int[Data.PERKS]; public int perkWave, twist; float reload;
+        public void refit() { st = new Stats(loadout, perks, twist); }
         // Bot brain state
         public float thinkT, aim = 1, dodgeT, dodgeX, dodgeY, extendT, jinkT, jinkX, jinkY, breakT, chasedT; public int goal = -1;
         public final V3 extendDir = new V3(), breakDir = new V3();
         /** The name shown to players. Aces get one of their own. */
         public String label() { return ace ? "ACE " + ACES[id % ACES.length] : name; }
         public boolean cloaked() { return cloakT > 0; }
-        public void setLoadout(Loadout l) { loadout = l; st = new Stats(l); }
+        public void setLoadout(Loadout l) { loadout = l; refit(); }
         public boolean loadout_fighter() { return loadout.fighter; }
     }
 
@@ -66,21 +75,30 @@ public final class World {
         public float life, dmg, blast;
     }
 
-    public static final int B_GENERATOR = 0, B_TURRET = 1, B_CORE = 2, B_TRANSPORT = 3, B_HULL = 4, B_FRIGATE = 5;
+    public static final int B_GENERATOR = 0, B_TURRET = 1, B_CORE = 2, B_TRANSPORT = 3, B_HULL = 4, B_FRIGATE = 5, B_CAPITAL = 6, B_ENGINE = 7, B_REACTOR = 8;
     public static final class Body {
         public int id, kind, team; public final V3 pos = new V3(), vel = new V3(); public final Quat rot = new Quat();
         public float radius, hp, maxHp, cd; public boolean alive = true; public String name;
-        public boolean destructible() { return kind != B_HULL; }
+        /** Parts of a dreadnought hang off it: the id of the hull they belong to, and where on it they sit. */
+        public int parent = -1; public final V3 local = new V3();
+        /** A guarded reactor can't be hurt or locked. */
+        public boolean guarded;
+        /** Dreadnought hulls: heading, speed, time left once the reactor goes, and time since it broke up. */
+        public float yaw, speed, dyingT = -1, deadT = 99; int dyingBy = -1;
+        public boolean destructible() { return kind != B_HULL && kind != B_CAPITAL; }
+        public boolean targetable() { return alive && destructible() && !guarded; }
     }
 
     public static final class Rock { public final V3 pos = new V3(); public final Quat rot = new Quat(); public float radius; public int kind, shape; }
 
-    public static final int EV_SHOT = 0, EV_BOOM = 1, EV_HIT = 2, EV_LAUNCH = 3, EV_FLARE = 4, EV_KILL = 5, EV_BLAST = 6, EV_LIGHTNING = 7, EV_FLAG = 8;
+    public static final int EV_SHOT = 0, EV_BOOM = 1, EV_HIT = 2, EV_LAUNCH = 3, EV_FLARE = 4, EV_KILL = 5, EV_BLAST = 6, EV_LIGHTNING = 7, EV_FLAG = 8, EV_ORDER = 9, EV_HILL = 10, EV_ROUND = 11;
     public static final class Event { public int seq, type, a, b; public float x, y, z, vx, vy, vz; }
 
     public static final class Config {
         public int mode = MODE_TDM, env, mission, difficulty = 1; public long seed = 7; public ArrayList<Slot> roster = new ArrayList<>();
         public int scoreLimit = 15; public float timeLimit = 480;
+        /** The daily patrol: a mission that is not in the campaign, and the day's twist. */
+        public Mission custom; public int twist;
     }
 
     // ---- State ----------------------------------------------------------------------------
@@ -99,15 +117,17 @@ public final class World {
     public final ArrayList<String> comm = new ArrayList<>();
     public int commSeq;
     private int tipIdx;
+    /** Points for the daily patrol: what the player shot down. */
+    public int points;
     private final Random rng;
     private int firstEnemyPool = 0, enemyPool = 0;
 
     public World(Config c, boolean authoritative) {
         cfg = c; this.authoritative = authoritative;
-        mission = c.mode == MODE_CAMPAIGN ? Data.MISSIONS[c.mission] : null;
+        mission = c.mode != MODE_CAMPAIGN ? null : c.custom != null ? c.custom : Data.MISSIONS[c.mission];
         env = Data.ENVS[mission != null ? mission.env : c.env];
         rng = new Random(c.seed);
-        timeLeft = c.timeLimit;
+        timeLeft = c.mode == MODE_DUEL ? ROUND_TIME : c.timeLimit;
         buildEnvironment();
         for (Slot s : c.roster) addShip(s.name, s.team, s.loadout, s.bot);
         int humans = ships.size();
@@ -117,7 +137,7 @@ public final class World {
 
     public Ship addShip(String name, int team, Loadout l, boolean bot) {
         Ship s = new Ship();
-        s.id = ships.size(); s.name = name; s.team = team; s.bot = bot; s.human = !bot; s.active = true;
+        s.id = ships.size(); s.name = name; s.team = team; s.bot = bot; s.human = !bot; s.active = true; s.twist = cfg.twist;
         s.setLoadout(l);
         s.aim = bot ? 0.8f : 1;
         ships.add(s);
@@ -176,6 +196,7 @@ public final class World {
             case MODE_SURVIVAL:
                 objectiveText = "Survive the waves together";
                 reservePool(14);
+                addCapital(true, 0); // Waits out of sight for every fifth wave.
                 break;
             case MODE_CTF:
                 float d = env.arena * .62f;
@@ -183,6 +204,8 @@ public final class World {
                 flagPos[0].set(flagBase[0]); flagPos[1].set(flagBase[1]);
                 objectiveText = "Bring their flag to your base";
                 break;
+            case MODE_KOTH: objectiveText = "Hold the hill alone to score"; break;
+            case MODE_DUEL: objectiveText = "One life a round. First to three."; break;
             default:
                 objectiveText = "Most kills wins";
         }
@@ -233,6 +256,7 @@ public final class World {
             Body b = addBody(B_FRIGATE, 1, a * .35f * (i == 0 ? 1 : -1), 40, a * .3f * (i == 0 ? -1 : 1), 60, 900, "FRIGATE " + (i + 1));
             b.vel.set(i == 0 ? -5 : 5, 0, 3);
         }
+        for (int i = 0; i < m.capitals; i++) addCapital(false, i * 3.1416f + 2.4f);
         if (m.objective == Data.OBJ_CORE_RUN) addBody(B_CORE, 1, 0, 205, 0, 34, 420, "CORE");
         comm("VARGA: " + m.brief);
     }
@@ -245,9 +269,130 @@ public final class World {
             + 42 * (float) Math.sin(x * .011 + z * .007) + 18 * (float) (Math.sin(x * .031) * Math.cos(z * .027));
     }
 
+    // ---- Dreadnoughts -----------------------------------------------------------------------
+    /**
+     * The hull as boxes: middle x, y, z and half sizes. Bow toward -Z. Two ridges along the top leave a trench
+     * down the middle, 42 meters wide, that ends at the tower. The reactor sits in front of it.
+     */
+    public static final float[][] CAP_BOXES = {
+        {0, -5, 0, 40, 7, 200}, {0, -16.5f, 0, 36, 4.5f, 198}, {0, -25.5f, 0, 31, 4.5f, 198},   // The hull: an armored belt over a belly that slopes in
+        {-30, 13, 0, 9, 11, 170}, {30, 13, 0, 9, 11, 170},                                        // The ridges either side of the trench
+        {-28, -6, -226, 10, 7, 26}, {28, -6, -226, 10, 7, 26},                                    // The jaws ahead of the bow
+        {0, 14, 182, 28, 16, 14}, {0, 45, 184, 17, 15, 11},                                       // The tower
+        {-50, -6, 155, 10, 4, 41}, {50, -6, 155, 10, 4, 41}, {-70, -6, 180, 10, 3, 16}, {70, -6, 180, 10, 3, 16}, // The stern wings
+        {0, -33, 14, 6, 3, 124}, {0, -38, 168, 2.5f, 8, 30}, {0, -54, 184, 2, 8, 15},             // The keel and the fin under the stern
+        {0, 3.2f, -31, 3.6f, 1.2f, 160},                                                          // The spine along the trench floor
+        {0, 30.5f, -160, 22, 2.5f, 1.6f}, {0, 30.5f, -95, 22, 2.5f, 1.6f}, {0, 30.5f, -25, 22, 2.5f, 1.6f}, {0, 30.5f, 25, 22, 2.5f, 1.6f}, {0, 30.5f, 92, 22, 2.5f, 1.6f}, // The ribs over it
+    };
+    public static final int CAP_ENGINES = 3;
+    private static final float CAP_CIRCLE = 480, CAP_SPEED = 14, CAP_REACH = 285;
+    private static final float[][] CAP_TURRETS = {{-30, 30, -140}, {30, 30, -140}, {-30, 30, -50}, {30, 30, -50}, {-30, 30, 50}, {30, 30, 50}, {-30, 30, 130}, {30, 30, 130}, {0, -36, -90}, {0, -36, 70}};
+
+    private float capHeight() { return env.ground ? 180 : env.station ? 190 : 30; }
+
+    /** Puts a dreadnought on its slow circle around the arena. A dormant one is only a promise until wakeCapital. */
+    private void addCapital(boolean dormant, float angle) {
+        final float y = capHeight();
+        for (int i = rocks.size() - 1; i >= 0; i--) { // Clear its lane.
+            Rock r = rocks.get(i);
+            float off = Math.abs((float) Math.sqrt(r.pos.x * r.pos.x + r.pos.z * r.pos.z) - CAP_CIRCLE);
+            if (off < 100 + r.radius && Math.abs(r.pos.y - y) < 110 + r.radius) rocks.remove(i);
+        }
+        Body h = addBody(B_CAPITAL, 1, 0, y, 0, 230, 1, "DREADNOUGHT");
+        for (int i = 0; i < CAP_ENGINES; i++) part(h, B_ENGINE, -26 + 26 * i, -14, 206, 13, 300, "ENGINE " + (i + 1));
+        part(h, B_REACTOR, 0, 17, 148, 13, 1000, "REACTOR").guarded = true;
+        for (int i = 0; i < CAP_TURRETS.length; i++) part(h, B_TURRET, CAP_TURRETS[i][0], CAP_TURRETS[i][1], CAP_TURRETS[i][2], 9, 70, "FLAK " + (i + 1));
+        placeCapital(h, angle);
+        if (dormant) for (Body b : bodies) if (b == h || b.parent == h.id) b.alive = false;
+    }
+    private Body part(Body h, int kind, float x, float y, float z, float r, float hp, String name) {
+        Body b = addBody(kind, 1, 0, 0, 0, r, hp, name);
+        b.parent = h.id; b.local.set(x, y, z);
+        return b;
+    }
+    private void placeCapital(Body h, float angle) {
+        h.yaw = angle; h.rot.set(Quat.axis(0, 1, 0, angle)); h.speed = CAP_SPEED;
+        h.pos.set(h.rot.right().times(CAP_CIRCLE)).y = capHeight();
+        for (Body b : bodies) if (b.parent == h.id) b.pos.set(h.pos.plus(h.rot.rot(b.local)));
+    }
+    public Body capital() { for (Body b : bodies) if (b.kind == B_CAPITAL) return b; return null; }
+    private boolean capitalAlive() { Body c = capital(); return c != null && c.alive; }
+
+    /** Brings the waiting dreadnought into a survival wave, whole again and tougher each time. */
+    private void wakeCapital() {
+        Body h = capital();
+        if (h == null) return;
+        float tough = 1 + .2f * (wave / 5f - 1);
+        h.dyingT = -1; h.alive = true; h.hp = 1;
+        for (Body b : bodies) if (b.parent == h.id) { b.alive = true; b.hp = Math.min(30000, b.maxHp * tough); b.cd = 2; }
+        placeCapital(h, rng.nextFloat() * 6.28f);
+        comm("VARGA: Dreadnought! Take out its engines and the reactor shield drops. Then hit the reactor, at the end of the trench.");
+    }
+
+    /**
+     * How a sphere touches a dreadnought's hull: the way out in world space and how far, as {x, y, z, depth}. Null
+     * when it doesn't.
+     */
+    float[] hullTouch(Body h, V3 p, float r) {
+        if (p.dist2(h.pos) > (CAP_REACH + r) * (CAP_REACH + r)) return null;
+        V3 q = h.rot.conj().rot(p.minus(h.pos));
+        for (float[] b : CAP_BOXES) {
+            float dx = q.x - b[0], dy = q.y - b[1], dz = q.z - b[2];
+            float cx = V3.clamp(dx, -b[3], b[3]), cy = V3.clamp(dy, -b[4], b[4]), cz = V3.clamp(dz, -b[5], b[5]);
+            float ex = dx - cx, ey = dy - cy, ez = dz - cz, d2 = ex * ex + ey * ey + ez * ez;
+            if (d2 >= r * r) continue;
+            V3 n; float depth;
+            if (d2 > 1e-6f) { float d = (float) Math.sqrt(d2); n = new V3(ex / d, ey / d, ez / d); depth = r - d; }
+            else { // The middle is inside: leave by the nearest face.
+                float px = b[3] - Math.abs(dx), py = b[4] - Math.abs(dy), pz = b[5] - Math.abs(dz);
+                if (px <= py && px <= pz) { n = new V3(Math.signum(dx), 0, 0); depth = px + r; }
+                else if (py <= pz) { n = new V3(0, Math.signum(dy), 0); depth = py + r; }
+                else { n = new V3(0, 0, Math.signum(dz)); depth = pz + r; }
+                if (n.len2() < .5f) n = new V3(0, 1, 0);
+            }
+            n = h.rot.rot(n);
+            return new float[]{n.x, n.y, n.z, depth};
+        }
+        return null;
+    }
+
+    /** Moves a dreadnought and carries its parts along. Runs on clients too; the host's snapshots correct any drift. */
+    private void stepCapital(Body h) {
+        int engines = 0;
+        for (Body b : bodies) if (b.parent == h.id && b.kind == B_ENGINE && b.alive) engines++;
+        float want = h.dyingT >= 0 ? 0 : CAP_SPEED * engines / CAP_ENGINES;
+        h.speed += (want - h.speed) * DT * .4f;
+        h.yaw += h.speed / CAP_CIRCLE * DT;
+        h.rot.set(Quat.axis(0, 1, 0, h.yaw));
+        h.vel.set(h.rot.forward().times(h.speed));
+        h.pos.addScaled(h.vel, DT);
+        for (Body b : bodies) if (b.parent == h.id) {
+            b.pos.set(h.pos.plus(h.rot.rot(b.local))); b.rot.set(h.rot); b.vel.set(h.vel);
+            if (b.kind == B_REACTOR) b.guarded = engines > 0;
+        }
+        if (!authoritative || h.dyingT < 0) return;
+        // The reactor has gone. Fires run along the hull for a few seconds, then it breaks in two.
+        float before = h.dyingT;
+        h.dyingT -= DT;
+        if ((int) (before * 3.2f) != (int) (h.dyingT * 3.2f)) {
+            V3 p = h.pos.plus(h.rot.rot((rng.nextFloat() - .5f) * 70, rng.nextFloat() * 30, (rng.nextFloat() - .5f) * 380));
+            emit(EV_BOOM, -1, 50 + rng.nextInt(50), p.x, p.y, p.z, 0, 0, 0);
+        }
+        if (h.dyingT >= 0) return;
+        h.alive = false; h.hp = 0;
+        for (Body b : bodies) if (b.parent == h.id) b.alive = false;
+        for (int i = -1; i <= 1; i++) { V3 p = h.pos.plus(h.rot.rot(0, 0, i * 110)); emit(EV_BOOM, -1, i == 0 ? 255 : 180, p.x, p.y, p.z, 0, 0, 0); }
+        emit(EV_KILL, h.dyingBy, BODY_ID + h.id, h.pos.x, h.pos.y, h.pos.z, 0, 0, 0);
+        points += 1500;
+        comm("VARGA: Dreadnought destroyed. Outstanding.");
+        for (Ship s : ships) if (s.alive && hullDistance(h, s.pos) < 70) hurt(s, 60, -1, true);
+    }
+    /** Roughly how far a point is from the hull's long axis. */
+    private static float hullDistance(Body h, V3 p) { V3 q = h.rot.conj().rot(p.minus(h.pos)); q.z -= V3.clamp(q.z, -200, 200); return q.len(); }
+
     // ---- Spawning -------------------------------------------------------------------------
     public void spawn(Ship s, boolean first) {
-        float a = env.arena * .55f;
+        float a = env.arena * (cfg.mode == MODE_DUEL ? .3f : .55f); // Duels start closer.
         float side = s.team == 0 ? 1 : -1;
         float z = side * a + (rng.nextFloat() - .5f) * 100;
         float x = (s.id % 6 - 2.5f) * 45 + (rng.nextFloat() - .5f) * 16;
@@ -262,6 +407,7 @@ public final class World {
         s.speed = s.st.speed * .7f; s.vel.set(s.rot.forward().times(s.speed)); s.netVel.set(s.vel);
         s.hull = s.st.hull; s.shield = s.st.shield; s.ammo = s.st.ammo; s.evades = s.st.evades; s.batteries = s.st.batteries;
         s.alive = true; s.fuel = 1; s.cloakT = 0; s.cloakCd = 0; s.lockT = 0; s.target = -1; s.boundaryT = 0; s.throttle = .7f;
+        s.in.missileAsk = s.in.evadeAsk = 9; s.reload = 0;
         s.rollT = 0; s.evadeRegen = 0; s.streak = 0; s.streakT = 0; s.ace = false; s.jinkT = 0; s.breakT = 0; s.chasedT = 0;
         s.in.throttle = .7f;
     }
@@ -274,6 +420,9 @@ public final class World {
                 s.active = true; s.lives = 0;
                 s.aim = Data.DIFF_ENEMY_AIM[cfg.difficulty];
                 spawn(s, false);
+                if (cfg.mode == MODE_SURVIVAL && wave > 6) { // Upgraded pilots need tougher company.
+                    s.aim = Math.min(1.15f, s.aim + .02f * (wave - 6)); s.hull *= 1 + .06f * (wave - 6);
+                }
                 return s;
             }
         }
@@ -304,6 +453,7 @@ public final class World {
             s.in.prev = s.in.buttons;
         }
         stepBodies();
+        if (cfg.mode == MODE_KOTH) stepHill();
         stepBolts();
         stepMissiles();
         if (authoritative) rules();
@@ -383,6 +533,14 @@ public final class World {
         for (int i = 0; i < bodies.size(); i++) {
             Body b = bodies.get(i);
             if (!b.alive) continue;
+            if (b.kind == B_CAPITAL) {
+                for (int k = 0; k < 2; k++) { // Twice, for the corner between a trench wall and its floor.
+                    float[] t = hullTouch(b, s.pos, SHIP_RADIUS);
+                    if (t == null) break;
+                    scrape(s, new V3(t[0], t[1], t[2]), t[3]);
+                }
+                continue;
+            }
             float d = b.radius + SHIP_RADIUS;
             if (s.pos.dist2(b.pos) < d * d) bounce(s, b.pos, d);
         }
@@ -396,6 +554,20 @@ public final class World {
                 if (authoritative) hurt(s, 30 * Math.max(.4f, s.speed / 140f), -1, false);
             }
         }
+    }
+
+    /** Touching a flat wall: a glancing touch slides along it, a square hit bounces. */
+    private void scrape(Ship s, V3 n, float depth) {
+        s.pos.addScaled(n, depth + .3f);
+        float into = -s.vel.dot(n);
+        if (into <= 0) return;
+        boolean hard = into > .45f * s.vel.len();
+        s.vel.addScaled(n, into * (hard ? 1.6f : 1.15f));
+        if (hard) s.speed *= .6f;
+        float turn = hard ? .3f : .05f, side = n.dot(s.rot.right()), up = n.dot(s.rot.up());
+        if (!s.loadout_fighter()) { s.yaw -= turn * side; s.pitch = V3.clamp(s.pitch + turn * n.y, -1.4f, 1.4f); }
+        else s.rot.set(s.rot.mul(Quat.axis(0, 1, 0, -turn * side)).mul(Quat.axis(1, 0, 0, turn * up)).normalize());
+        if (authoritative && into > 10) hurt(s, hard ? Math.min(40, into * .35f) : 1.5f, -1, false);
     }
 
     private void bounce(Ship s, V3 c, float d) {
@@ -417,8 +589,13 @@ public final class World {
         updateLock(s, dt);
         Input in = s.in;
         if (in.held(BTN_FIRE) && s.gunCd <= 0) fireGun(s);
-        if (in.pressed(BTN_MISSILE) || (s.bot && in.held(BTN_MISSILE))) fireSecondary(s);
-        if (in.pressed(BTN_EVADE) && s.evades > 0 && s.evadeCd <= 0) {
+        // A press a moment too early, just before the lock closes or a roll comes back, is remembered and carried out.
+        in.missileAsk = in.pressed(BTN_MISSILE) ? 0 : in.missileAsk + dt; in.evadeAsk = in.pressed(BTN_EVADE) ? 0 : in.evadeAsk + dt;
+        if (in.missileAsk < ASK || (s.bot && in.held(BTN_MISSILE))) { if (fireSecondary(s)) in.missileAsk = 9; }
+        if (in.pressed(BTN_ORDER)) giveOrder(s);
+        if (cfg.twist == Daily.MISSILES && s.ammo < s.st.ammo) { s.reload += dt; if (s.reload > (s.loadout.secondary == Data.SEC_MISSILE ? 1.2f : 5)) { s.ammo++; s.reload = 0; } }
+        if (in.evadeAsk < ASK && s.evades > 0 && s.evadeCd <= 0) {
+            in.evadeAsk = 9;
             // A barrel roll toward the side being steered to. It shakes off missiles and anyone locking on.
             s.evades--; s.evadeCd = 1.1f; s.rollT = ROLL_TIME;
             s.rollDir = in.roll > .15f ? 1 : in.roll < -.15f ? -1 : -s.rollDir;
@@ -431,6 +608,31 @@ public final class World {
         if (in.pressed(BTN_CLOAK) && s.st.cloak && s.cloakCd <= 0) { s.cloakT = 6; s.cloakCd = 20; }
         if (in.pressed(BTN_BATTERY) && s.batteries > 0 && s.shield < s.st.shield) { s.batteries--; s.shield = s.st.shield; }
         if (cfg.mode == MODE_CTF) ctfShip(s);
+    }
+
+    /** How long an early press of the missile or roll button is remembered, in seconds. */
+    private static final float ASK = .25f;
+
+    // ---- Wingman orders ---------------------------------------------------------------------
+    public static final int ORD_FREE = 0, ORD_ATTACK = 1, ORD_COVER = 2, ORD_REGROUP = 3;
+    public static final String[] ORDER_NAMES = {"FREE", "ATTACK", "COVER ME", "REGROUP"};
+    /** The standing order for each team's bots, who gave it, and the target of an attack order. */
+    public final int[] order = new int[2], orderBy = {-1, -1}, orderTarget = {-1, -1};
+
+    /** The first of a team's bots still flying: the one who answers on the radio. Null if there are none. */
+    public Ship wingman(int team) { for (Ship s : ships) if (s.bot && s.active && s.alive && s.team == team && !s.name.startsWith("HOLLOW")) return s; return null; }
+
+    /** Steps through the orders. Asking for an attack again with something new in the sights moves the attack there. */
+    private void giveOrder(Ship s) {
+        Ship w = wingman(s.team);
+        if (w == null || !s.human) return;
+        int t = s.team, next = (order[t] + 1) % 4;
+        if (order[t] == ORD_ATTACK && s.target >= 0 && s.target != orderTarget[t]) next = ORD_ATTACK;
+        if (next == ORD_ATTACK && s.target < 0) next = ORD_COVER;
+        order[t] = next; orderBy[t] = s.id; orderTarget[t] = next == ORD_ATTACK ? s.target : -1;
+        for (Ship o : ships) if (o.bot && o.team == t) o.thinkT = 0;
+        emit(EV_ORDER, s.id, next, s.pos.x, s.pos.y, s.pos.z, 0, 0, 0);
+        comm(w.name + ": " + (next == ORD_ATTACK ? "On your target." : next == ORD_COVER ? "Covering you." : next == ORD_REGROUP ? "Forming up on you." : "Breaking off. Hunting on our own."));
     }
 
     /** Picks the enemy closest to the nose and winds up the missile lock while it stays near the crosshair. */
@@ -447,9 +649,9 @@ public final class World {
         }
         for (int i = 0; i < bodies.size(); i++) {
             Body b = bodies.get(i);
-            if (!b.alive || b.team == s.team || !b.destructible()) continue;
+            if (b.team == s.team || !b.targetable()) continue;
             V3 to = b.pos.minus(s.pos); if (to.len2() > 2000 * 2000) continue;
-            float dot = to.norm().dot(f) + (BODY_ID + b.id == s.target ? .03f : 0);
+            float dot = to.norm().dot(f) - (b.parent >= 0 && b.kind == B_TURRET ? .015f : 0) + (BODY_ID + b.id == s.target ? .03f : 0);
             if (dot > bestDot) { bestDot = dot; best = BODY_ID + b.id; }
         }
         if (best != s.target) s.lockT = 0;
@@ -481,10 +683,11 @@ public final class World {
     private void fireGun(Ship s) {
         int g = s.loadout.gun;
         int mounts = Data.SHIPS[s.loadout.ship].guns;
-        s.gunCd = 1f / (Data.GUN_ROF[g] * Math.max(1, mounts / 2f)); // Four mounts fire twice as fast as two.
+        s.gunCd = 1f / (Data.GUN_ROF[g] * Math.max(1, mounts / 2f) * s.st.gunRate); // Four mounts fire twice as fast as two.
         s.side = (s.side + 1) % Math.max(1, mounts);
-        float off = mounts == 1 ? 0 : (s.side - (mounts - 1) / 2f) * 3.4f;
-        V3 p = s.pos.plus(s.rot.rot(off, -.6f, -6));
+        float[][] ends = Data.MUZZLES[Data.SHIPS[s.loadout.ship].shape];
+        float[] end = ends[s.side % ends.length];
+        V3 p = s.pos.plus(s.rot.rot(end[0], end[1], end[2]));
         V3 f = s.rot.forward();
         float sp = Data.GUN_SPEED[g];
         int n = g == Data.GUN_SCATTER ? 3 : 1;
@@ -492,7 +695,7 @@ public final class World {
             V3 dir = f;
             if (n > 1) dir = f.plus(s.rot.rot((i - 1) * .022f, (rng.nextFloat() - .5f) * .02f, 0)).norm();
             V3 v = dir.times(sp).plus(s.vel);
-            shoot(p, v, Data.GUN_DMG[g], Data.GUN_LIFE[g], s.team, s.id, g);
+            shoot(p, v, Data.GUN_DMG[g] * s.st.gunDamage, Data.GUN_LIFE[g], s.team, s.id, g);
         }
     }
 
@@ -509,15 +712,21 @@ public final class World {
         bolts.add(b);
     }
 
-    private void fireSecondary(Ship s) {
-        if (s.ammo <= 0 || s.missileCd > 0) return;
+    private boolean fireSecondary(Ship s) {
+        if (s.ammo <= 0 || s.missileCd > 0) return false;
         int k = s.loadout.secondary;
-        if (k != Data.SEC_TORPEDO && (s.lockT < 1 || s.target < 0)) return;
+        if (k != Data.SEC_TORPEDO && (s.lockT < 1 || s.target < 0)) return false;
         s.ammo--; s.missileCd = k == Data.SEC_MISSILE ? .55f : 1.4f; s.lockT = 0;
+        launch(s, k, 0);
+        if (s.st.twin) launch(s, k, 3); // The second one of a pair is free.
+        return true;
+    }
+
+    private void launch(Ship s, int k, float side) {
         Missile m = new Missile();
         m.id = nextMissileId++; m.owner = s.id; m.team = s.team; m.kind = k;
         m.target = k == Data.SEC_TORPEDO ? -1 : s.target;
-        m.pos.set(s.pos.plus(s.rot.rot(0, -2, -5))); m.netPos.set(m.pos);
+        m.pos.set(s.pos.plus(s.rot.rot(side, -2, -5))); m.netPos.set(m.pos);
         m.vel.set(s.vel.plus(s.rot.forward().times(k == Data.SEC_TORPEDO ? 60 : 40)));
         m.life = k == Data.SEC_TORPEDO ? 9 : 7; m.dmg = Data.SEC_DMG[k]; m.blast = Data.SEC_BLAST[k];
         missiles.add(m);
@@ -544,11 +753,17 @@ public final class World {
         if (env.ground && b.pos.y < height(b.pos.x, b.pos.z)) return true;
         for (int i = 0; i < bodies.size(); i++) {
             Body o = bodies.get(i);
-            if (!o.alive || (o.team == b.team && o.kind != B_HULL)) continue;
+            if (!o.alive || o.kind == B_CAPITAL || (o.team == b.team && o.kind != B_HULL)) continue;
             if (V3.segDist2(from, b.pos, o.pos) < o.radius * o.radius) {
-                if (authoritative) { emit(EV_HIT, 1, 0, b.pos.x, b.pos.y, b.pos.z, b.owner, 0, 0); hurtBody(o, b.dmg, b.owner); }
+                if (authoritative) { emit(EV_HIT, o.guarded ? 0 : 1, 0, b.pos.x, b.pos.y, b.pos.z, b.owner, 0, 0); hurtBody(o, b.dmg, b.owner); }
                 return true;
             }
+        }
+        for (int i = 0; i < bodies.size(); i++) {
+            Body h = bodies.get(i);
+            if (h.kind != B_CAPITAL || !h.alive || h.team == b.team) continue;
+            V3 mid = new V3((from.x + b.pos.x) / 2, (from.y + b.pos.y) / 2, (from.z + b.pos.z) / 2);
+            if (hullTouch(h, mid, 1) != null || hullTouch(h, b.pos, 1) != null) { if (authoritative) emit(EV_HIT, 0, 0, b.pos.x, b.pos.y, b.pos.z, b.owner, 0, 0); return true; }
         }
         if (!authoritative) return false; // Clients get ship hits from the host.
         float r2 = (SHIP_RADIUS + 3f) * (SHIP_RADIUS + 3f); // Generous hit sphere: touch aiming is coarse.
@@ -576,7 +791,8 @@ public final class World {
     public void hurt(Ship s, float d, int by, boolean blast) {
         if (!s.alive) return;
         if (blast) d *= s.st.blastScale;
-        s.regenDelay = 4.5f; s.hitFlash = 1;
+        if (cfg.twist == Daily.GLASS && d < 1000) d *= s.human ? 1.5f : 2;
+        s.regenDelay = s.st.regenDelay; s.hitFlash = 1;
         if (s.shield > 0) {
             float a = Math.min(s.shield, d);
             s.shield -= a; d -= a;
@@ -594,6 +810,7 @@ public final class World {
         Ship killer = by >= 0 && by < ships.size() ? ships.get(by) : null;
         if (killer != null && killer.team != s.team) {
             killer.kills++;
+            if (killer.human) points += (s.loadout.ship == Data.HUNTER ? 200 : s.loadout.ship == Data.RAIDER ? 150 : 100) + (s.ace ? 300 : 0);
             if (cfg.mode == MODE_TDM) score[killer.team]++;
             // A kill pays: shield back, a couple of missiles, a full boost tank. Kills in a row pay more.
             killer.streak++; killer.streakT = 10;
@@ -613,14 +830,25 @@ public final class World {
     }
 
     private void hurtBody(Body o, float d, int by) {
-        if (!o.destructible()) return;
+        if (!o.destructible() || o.guarded) return;
+        if (cfg.twist == Daily.GLASS) d *= 2;
         if (cfg.mode == MODE_CAMPAIGN && o.team == 0) d *= Data.DIFF_ENEMY_DMG[cfg.difficulty];
         o.hp -= d;
         if (o.hp <= 0) {
             o.alive = false; o.hp = 0;
             emit(EV_BOOM, -1, (int) Math.min(255, o.radius * 3), o.pos.x, o.pos.y, o.pos.z, 0, 0, 0);
             emit(EV_KILL, by, BODY_ID + o.id, o.pos.x, o.pos.y, o.pos.z, 0, 0, 0);
-            if (authoritative && o.team == 1 && o.kind != B_TURRET) comm("VARGA: " + o.name + " destroyed.");
+            Ship by0 = by >= 0 && by < ships.size() ? ships.get(by) : null;
+            if (by0 != null && by0.human && o.team != by0.team) points += o.kind == B_TURRET ? 50 : 200;
+            if (o.kind == B_ENGINE) {
+                int left = 0;
+                for (Body b : bodies) if (b.parent == o.parent && b.kind == B_ENGINE && b.alive) left++;
+                comm(left > 0 ? "VARGA: Engine down. " + left + " to go." : "VARGA: She's dead in space and the shield is down. Hit the reactor, at the end of the trench!");
+            } else if (o.kind == B_REACTOR) {
+                Body h = bodies.get(o.parent);
+                h.dyingT = 6; h.dyingBy = by;
+                comm("VARGA: Reactor breach! She's going up. Get clear!");
+            } else if (authoritative && o.team == 1 && o.kind != B_TURRET) comm("VARGA: " + o.name + " destroyed.");
             if (authoritative && o.team == 0) comm("VARGA: We lost " + o.name + "!");
             if (o.kind == B_CORE) { escapeT = 40; comm("VARGA: Core is going critical. Get clear, 40 seconds!"); }
             for (Missile m : missiles) if (m.target == BODY_ID + o.id) m.target = -1;
@@ -655,6 +883,7 @@ public final class World {
             if (env.ground && m.pos.y < height(m.pos.x, m.pos.z)) boom = true;
             for (int b = 0; b < bodies.size() && !boom; b++) {
                 Body o = bodies.get(b);
+                if (o.kind == B_CAPITAL) { if (o.alive && o.team != m.team && hullTouch(o, m.pos, 2) != null) boom = true; continue; }
                 if (o.alive && V3.segDist2(from, m.pos, o.pos) < (o.radius + 2) * (o.radius + 2) && (o.team != m.team || o.kind == B_HULL)) {
                     hurtBody(o, m.dmg, m.owner); boom = true;
                 }
@@ -670,7 +899,7 @@ public final class World {
                 emit(EV_BOOM, -1, m.blast > 0 ? (int) (m.blast * 1.4f) : 18, m.pos.x, m.pos.y, m.pos.z, 0, 0, 0);
                 if (m.blast > 0) {
                     for (Ship o : ships) if (o.alive && o.team != m.team && o.pos.dist(m.pos) < m.blast) hurt(o, scaleDmg(m.dmg * .6f, m.owner, o), m.owner, true);
-                    for (Body o : bodies) if (o.alive && o.team != m.team && o.pos.dist(m.pos) < m.blast + o.radius) hurtBody(o, m.dmg * .5f, m.owner);
+                    for (Body o : bodies) if (o.alive && o.kind != B_CAPITAL && o.team != m.team && o.pos.dist(m.pos) < m.blast + o.radius) hurtBody(o, m.dmg * .5f, m.owner);
                 }
                 int last = missiles.size() - 1; missiles.set(i, missiles.get(last)); missiles.remove(last);
             }
@@ -680,20 +909,25 @@ public final class World {
     private void stepBodies() {
         for (int i = 0; i < bodies.size(); i++) {
             Body b = bodies.get(i);
+            if (b.kind == B_CAPITAL) { if (b.alive) { b.deadT = 0; stepCapital(b); } else b.deadT += DT; continue; }
             if (!b.alive) continue;
-            b.pos.addScaled(b.vel, DT);
+            if (b.parent < 0) b.pos.addScaled(b.vel, DT);
             if (!authoritative || (b.kind != B_TURRET && b.kind != B_FRIGATE)) continue;
             b.cd -= DT;
             if (b.cd > 0) continue;
-            Ship best = null; float bd = 1100 * 1100;
+            boolean onHull = b.parent >= 0;
+            if (onHull && bodies.get(b.parent).dyingT >= 0) continue; // Its crew has other problems.
+            V3 deck = onHull ? bodies.get(b.parent).rot.rot(0, b.local.y > 0 ? 1 : -1, 0) : null;
+            Ship best = null; float bd = onHull ? 720 * 720 : 1100 * 1100;
             for (int s = 0; s < ships.size(); s++) {
                 Ship o = ships.get(s);
                 if (!o.alive || o.team == b.team || o.cloaked()) continue;
                 float d = o.pos.dist2(b.pos);
+                if (onHull && o.pos.minus(b.pos).norm().dot(deck) < -.08f) continue; // It can't shoot through its own deck.
                 if (d < bd) { bd = d; best = o; }
             }
             if (best == null) { b.cd = .6f; continue; }
-            b.cd = (b.kind == B_FRIGATE ? .45f : 1.05f) * (cfg.mode == MODE_CAMPAIGN ? 1.3f - cfg.difficulty * .15f : 1);
+            b.cd = (b.kind == B_FRIGATE ? .45f : onHull ? 1.5f + rng.nextFloat() * .5f : 1.05f) * (cfg.mode == MODE_CAMPAIGN ? 1.3f - cfg.difficulty * .15f : 1);
             float sp = 430;
             V3 to = best.pos.plus(best.vel.times((float) Math.sqrt(bd) / sp));
             V3 dir = to.minus(b.pos).norm();
@@ -720,8 +954,11 @@ public final class World {
                 else if (timeLeft <= 0) state = score[0] >= score[1] ? TEAM0_WON : TEAM1_WON;
                 break;
             case MODE_SURVIVAL: rulesSurvival(); break;
+            case MODE_KOTH: rulesHill(); break;
+            case MODE_DUEL: rulesDuel(); break;
             default: rulesCampaign();
         }
+        for (int t = 0; t < 2; t++) if (order[t] == ORD_ATTACK && !targetAlive(orderTarget[t]) || order[t] >= ORD_COVER && (orderBy[t] < 0 || !ships.get(orderBy[t]).human)) order[t] = ORD_FREE;
     }
 
     private int enemiesAlive() {
@@ -738,16 +975,122 @@ public final class World {
         int deaths = 0, humans = 0;
         for (Ship s : ships) if (s.human) { humans++; deaths += s.deaths; }
         if (deaths >= 3 + humans * 2) { state = TEAM1_WON; return; }
-        if (enemiesAlive() == 0) {
+        if (waveClear()) {
+            if (!cleared) { // The wave just ended: patch everyone up and offer the upgrades.
+                cleared = true;
+                waveDelay = wave == 0 ? 2 : PICK_TIME;
+                if (wave > 0) for (Ship s : ships) if (s.team == 0 && s.alive) s.hull = Math.min(s.st.hull, s.hull + s.st.hull * .25f);
+            }
             waveDelay -= DT;
+            boolean waiting = false;
+            if (wave > 0) for (Ship s : ships) if (s.team == 0 && s.active && s.perkWave < wave) {
+                int[] o = offers(s);
+                if (!s.human || waveDelay <= 0) takePerk(s, o[0]); // Bots, and anyone who didn't choose, get the first.
+                else if (s.in.pick >= 1 && s.in.pick <= 3 && s.in.pickWave == wave) takePerk(s, o[s.in.pick - 1]);
+                else waiting = true;
+            }
+            if (!waiting) waveDelay = Math.min(waveDelay, 2);
             if (waveDelay <= 0) {
-                wave++; waveDelay = 4;
-                int n = Math.min(enemyPool, 2 + wave);
+                wave++; cleared = false;
+                boolean big = wave % 5 == 0;
+                int n = Math.min(enemyPool, big ? 1 + wave / 3 : 2 + wave);
+                if (big) wakeCapital();
                 Ship last = null;
                 for (int i = 0; i < n; i++) last = spawnEnemy(wave > 6 && i % 2 == 0 ? Data.HUNTER : wave > 2 && i % 2 == 0 ? Data.RAIDER : Data.DRONE);
                 if (wave >= 3 && wave % 3 == 0) makeAce(last);
             }
         }
+    }
+    private boolean cleared;
+    public static final float PICK_TIME = 12;
+    public boolean waveClear() { return enemiesAlive() == 0 && !capitalAlive(); }
+
+    /** True while a pilot has a survival upgrade waiting to be picked. */
+    public boolean perkOpen(Ship s) { return cfg.mode == MODE_SURVIVAL && state == RUNNING && wave > 0 && s.perkWave < wave && s.team == 0 && waveClear(); }
+
+    /**
+     * The three upgrades offered to a pilot after this wave. Worked out from the match seed, so a client shows the
+     * same three as the host without being told.
+     */
+    public int[] offers(Ship s) {
+        Random r = new Random(cfg.seed * 31 + s.id * 977 + wave * 7177L);
+        r.nextInt();
+        int[] out = new int[3];
+        boolean[] used = new boolean[Data.PERKS];
+        for (int i = 0; i < 3; i++) {
+            int k = r.nextInt(Data.PERKS);
+            for (int t = 0; t < Data.PERKS && (used[k] || s.perks[k] >= Data.PERK_MAX[k]); t++) k = (k + 1) % Data.PERKS;
+            used[k] = true; out[i] = k;
+        }
+        return out;
+    }
+
+    private void takePerk(Ship s, int k) {
+        s.perkWave = wave;
+        float hull = s.st.hull, shield = s.st.shield; int ammo = s.st.ammo;
+        if (s.perks[k] < Data.PERK_MAX[k]) s.perks[k]++;
+        s.refit();
+        s.hull += s.st.hull - hull; s.shield += s.st.shield - shield; s.ammo += s.st.ammo - ammo;
+        if (k == Data.PERK_PLATING) s.hull = s.st.hull;
+        if (k == Data.PERK_MAGAZINE) s.ammo = s.st.ammo;
+    }
+
+    // ---- King of the hill -------------------------------------------------------------------
+    public static final float HILL_RADIUS = 150, HILL_TIME = 45; public static final int HILL_LIMIT = 100;
+    /** Where the hill is, and who holds it: -1 nobody, a team, or 2 while both are inside. */
+    public final V3 hillPos = new V3(); public int hillOwner = -1;
+    private int hillIndex = -1; private final float[] hillAcc = new float[2];
+
+    /** The hill moves on a timer. Its places come from the match seed, so clients work them out for themselves. */
+    private void stepHill() {
+        int i = Math.max(0, (int) ((cfg.timeLimit - timeLeft) / HILL_TIME));
+        if (i != hillIndex) {
+            if (authoritative && hillIndex >= 0) emit(EV_HILL, 0, 0, 0, 0, 0, 0, 0, 0);
+            hillIndex = i;
+            Random r = new Random(cfg.seed * 131 + i);
+            r.nextInt();
+            double t = r.nextFloat() * 6.2832; float d = env.arena * (i == 0 ? .1f : .2f + .28f * r.nextFloat());
+            if (env.station) d = 560;
+            float x = (float) Math.cos(t) * d, z = (float) Math.sin(t) * d;
+            hillPos.set(x, env.ground ? height(x, z) + 230 : (r.nextFloat() - .5f) * 260, z);
+        }
+        boolean a = false, b = false;
+        for (Ship s : ships) if (s.alive && s.active && s.pos.dist2(hillPos) < HILL_RADIUS * HILL_RADIUS) { if (s.team == 0) a = true; else b = true; }
+        hillOwner = a && b ? 2 : a ? 0 : b ? 1 : -1;
+    }
+    private void rulesHill() {
+        timeLeft -= DT;
+        if (hillOwner == 0 || hillOwner == 1) { hillAcc[hillOwner] += DT; if (hillAcc[hillOwner] >= 1) { hillAcc[hillOwner] -= 1; score[hillOwner]++; } }
+        if (score[0] >= HILL_LIMIT) state = TEAM0_WON;
+        else if (score[1] >= HILL_LIMIT) state = TEAM1_WON;
+        else if (timeLeft <= 0) state = score[0] >= score[1] ? TEAM0_WON : TEAM1_WON;
+    }
+
+    // ---- Duel -------------------------------------------------------------------------------
+    public static final float ROUND_TIME = 90; public static final int ROUNDS_TO_WIN = 3;
+    private float roundBreak = -1;
+
+    /** One life each a round. The last side flying takes it; when time runs out, the healthier side does. */
+    private void rulesDuel() {
+        if (roundBreak >= 0) {
+            roundBreak -= DT;
+            if (roundBreak >= 0) return;
+            bolts.clear(); missiles.clear();
+            timeLeft = ROUND_TIME;
+            for (Ship s : ships) if (s.active) spawn(s, true);
+            emit(EV_ROUND, 2, 0, 0, 0, 0, 0, 0, 0);
+            return;
+        }
+        timeLeft -= DT;
+        float[] left = new float[2]; int[] n = new int[2];
+        for (Ship s : ships) if (s.active) { n[s.team]++; if (s.alive) left[s.team] += (s.hull + s.shield) / (s.st.hull + s.st.shield); }
+        if (n[0] == 0 || n[1] == 0) return;
+        if (left[0] > 0 && left[1] > 0 && timeLeft > 0) return;
+        int won = left[0] == left[1] ? -1 : left[0] / n[0] > left[1] / n[1] ? 0 : 1;
+        if (won >= 0) score[won]++;
+        emit(EV_ROUND, won < 0 ? 3 : won, 0, 0, 0, 0, 0, 0, 0);
+        if (won >= 0 && score[won] >= ROUNDS_TO_WIN) state = won == 0 ? TEAM0_WON : TEAM1_WON;
+        else roundBreak = 3.5f;
     }
 
     private void rulesCampaign() {
@@ -762,12 +1105,13 @@ public final class World {
             waveDelay -= DT;
             if (waveDelay <= 0) {
                 int[] w = m.waves[wave]; wave++; waveDelay = 5;
-                for (int i = 0; i < w[0]; i++) spawnEnemy(Data.DRONE);
                 Ship best = null;
+                for (int i = 0; i < w[0]; i++) best = spawnEnemy(Data.DRONE);
                 for (int i = 0; i < w[1]; i++) best = spawnEnemy(Data.RAIDER);
                 for (int i = 0; i < w[2]; i++) best = spawnEnemy(Data.HUNTER);
                 // From the fifth mission on, the last wave is led by an ace.
-                if (wave == m.waves.length && cfg.mission >= Data.FIRST_MISSION + 4) makeAce(best);
+                if (cfg.twist == Daily.ACES) makeAce(best);
+                else if (wave == m.waves.length && (cfg.custom != null || cfg.mission >= Data.FIRST_MISSION + 4)) makeAce(best);
                 if (wave > 1) comm("VARGA: More contacts inbound.");
             }
         }
@@ -794,6 +1138,9 @@ public final class World {
                 if (!any) state = TEAM0_WON;
                 break;
             }
+            case Data.OBJ_CAPITAL:
+                if (!capitalAlive()) state = TEAM0_WON;
+                break;
             case Data.OBJ_CORE_RUN: {
                 if (escapeT >= 0) {
                     escapeT -= DT;

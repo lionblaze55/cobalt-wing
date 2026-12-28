@@ -5,7 +5,8 @@ cd "$(dirname "$0")/.."
 OUT=$(mktemp -d)
 javac -nowarn -Xlint:-options --release 8 -d "$OUT" tools/gl/GLES30.java \
   app/src/main/java/io/github/lionblaze55/cobaltwing/core/*.java app/src/main/java/io/github/lionblaze55/cobaltwing/render/*.java \
-  app/src/main/java/io/github/lionblaze55/cobaltwing/game/*.java tools/SimTest.java tools/NetTest.java tools/ShotRec.java tools/SmoothTest.java tools/MusicDemo.java tools/SoundDemo.java
+  app/src/main/java/io/github/lionblaze55/cobaltwing/game/*.java tools/SimTest.java tools/NetTest.java tools/ShotRec.java tools/SmoothTest.java tools/MusicDemo.java tools/SoundDemo.java tools/ControlTest.java
 java -cp "$OUT" SimTest
 java -cp "$OUT" NetTest
 java -cp "$OUT" SmoothTest
+java -cp "$OUT" ControlTest

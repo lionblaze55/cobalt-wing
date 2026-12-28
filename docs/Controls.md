@@ -3,7 +3,8 @@
 ## Steering
 
 **Tilt** is the default. Turn the phone like a steering wheel to turn, and tip the top edge toward you to climb.
-Press **CENTER** at any time to make the way you're holding the phone the new neutral. About 18 degrees of tilt
+Press **CENTER** at any time to make the way you're holding the phone the new neutral. The game also does this when
+you start a mission and when you leave the pause menu. About 18 degrees of tilt
 is full steering at 100% sensitivity.
 
 **The edge of the combat zone:** each arena is a box, and a blue grid appears on whichever side of it you are
@@ -24,15 +25,18 @@ remember their own choice, so the rows show whichever one you are using.
 |---|---|
 | Gun button (bottom right) | Hold to fire. |
 | Missile button | Fires a missile. It lights up white when you have a lock. The number is what's left. |
-| ROLL | A barrel roll toward the side you are steering. It slides the ship about 20 meters, shakes off missiles and breaks any lock on you. Rolls recharge. With tilt controls, shaking the phone does the same. |
-| BOOST | Hold for a burst of speed. The tank refills when you let go. |
+| ROLL | A barrel roll toward the side you are steering. It slides the ship about 20 meters, shakes off missiles and breaks any lock on you. Rolls recharge. With tilt controls, shaking the phone back and forth does the same. |
+| BOOST | A burst of speed. Hold it, or tap it once and it runs until the tank is empty or you tap again. The tank refills afterwards. It is above the missile button with tilt, and on the right with the stick. |
 | Speed gauge (right edge) | Slide to change speed. Slower ships turn tighter. The top segment is also boost. |
 | CLOAK, CELL | Only there if you fitted a cloaking device or a shield battery. |
 | 1ST / COCKPIT / CHASE | Changes the view. |
 | CENTER | Resets the neutral position for tilt. |
+| WING | Orders for your wingmen. Each tap moves to the next: free, attack your target, cover you, form up. Only there when you have wingmen. |
 
 The arcs around the reticle are your ship's status: shield (outer) and hull on the left, boost (outer) and rolls on
 the right. The square at the top right is radar.
+
+A button stays pressed until your thumb is well clear of it, and you can slide from one to another.
 
 When a shot of yours lands, four ticks flash around the crosshair. They turn red on a kill.
 

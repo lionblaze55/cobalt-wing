@@ -43,6 +43,7 @@ import javax.microedition.khronos.opengles.GL10;
 import io.github.lionblaze55.cobaltwing.core.Synth;
 import io.github.lionblaze55.cobaltwing.game.App;
 import io.github.lionblaze55.cobaltwing.game.Platform;
+import io.github.lionblaze55.cobaltwing.game.Tilt;
 import io.github.lionblaze55.cobaltwing.game.Update;
 
 /** The whole Android layer: window, GL thread, touch, motion sensors, audio and saves. */
@@ -56,8 +57,6 @@ public final class MainActivity extends Activity implements Platform, SensorEven
     private Sensor motionSensor;
     private boolean rotationVector;
     private Sensor shakeSensor;
-    private volatile boolean shaken;
-    private long lastShake;
     private Vibrator vibrator;
     private volatile boolean audioRun;
     private Thread audioThread;
@@ -65,10 +64,7 @@ public final class MainActivity extends Activity implements Platform, SensorEven
 
     // Tilt state
     private final float[] matrix = new float[9];
-    private volatile float rawPitch, rawRoll;
-    private volatile float neutralPitch;
-    private volatile boolean needCenter = true, haveSample;
-    private final float[] tiltOut = new float[2];
+    private final Tilt tilt = new Tilt();
 
     @Override protected void onCreate(Bundle saved) {
         super.onCreate(saved);
@@ -111,7 +107,7 @@ public final class MainActivity extends Activity implements Platform, SensorEven
         super.onResume();
         view.onResume();
         hideSystemBars();
-        if (motionSensor != null) sensors.registerListener(this, motionSensor, SensorManager.SENSOR_DELAY_GAME);
+        if (motionSensor != null) sensors.registerListener(this, motionSensor, 10000); // 100 times a second
         if (shakeSensor != null && shakeSensor != motionSensor) sensors.registerListener(this, shakeSensor, SensorManager.SENSOR_DELAY_GAME);
         wifi.resume();
         startAudio();
@@ -199,8 +195,10 @@ public final class MainActivity extends Activity implements Platform, SensorEven
                 break;
             case MotionEvent.ACTION_UP:
             case MotionEvent.ACTION_POINTER_UP:
-            case MotionEvent.ACTION_CANCEL:
                 app.touchEvent(2, e.getPointerId(index), e.getX(index), e.getY(index));
+                break;
+            case MotionEvent.ACTION_CANCEL: // A system gesture took every finger at once, not just one.
+                app.touchEvent(3, 0, 0, 0);
                 break;
             default:
         }
@@ -210,10 +208,7 @@ public final class MainActivity extends Activity implements Platform, SensorEven
     // ---- Motion ----------------------------------------------------------------------------
     @Override public void onSensorChanged(SensorEvent e) {
         if (e.sensor == shakeSensor && shakeSensor != motionSensor) {
-            float x = e.values[0], y = e.values[1], z = e.values[2];
-            long now = System.nanoTime();
-            // A sharp jolt of about 1.5 g, at most once per second.
-            if (x * x + y * y + z * z > 15f * 15f && now - lastShake > 1000000000L) { lastShake = now; shaken = true; }
+            tilt.jolt(e.values[0], e.values[1], e.values[2], System.nanoTime());
             return;
         }
         float ux, uy, uz; // World up, in device coordinates.
@@ -226,29 +221,13 @@ public final class MainActivity extends Activity implements Platform, SensorEven
             ux = e.values[0] / l; uy = e.values[1] / l; uz = e.values[2] / l;
         }
         // The game is locked to landscape, but either long edge may be down.
-        int rot = getWindowManager().getDefaultDisplay().getRotation();
-        float sx, sy;
-        if (rot == Surface.ROTATION_270) { sx = uy; sy = -ux; }
-        else { sx = -uy; sy = ux; }
-        float roll = (float) Math.atan2(-sx, Math.sqrt(sy * sy + uz * uz)); // Turn the phone like a wheel. Right edge down is positive.
-        float pitch = (float) Math.atan2(uz, sy); // 0 is upright facing you. Larger is lying flatter.
-        if (needCenter) { neutralPitch = pitch; needCenter = false; }
-        // Light smoothing removes hand tremor. The gyro keeps it responsive.
-        rawRoll += (roll - rawRoll) * .5f;
-        rawPitch += (pitch - rawPitch) * .5f;
-        haveSample = true;
+        tilt.feed(ux, uy, uz, getWindowManager().getDefaultDisplay().getRotation() == Surface.ROTATION_270, e.timestamp);
     }
     @Override public void onAccuracyChanged(Sensor s, int a) {}
 
-    @Override public float[] tilt() {
-        if (motionSensor == null) return null;
-        if (!haveSample) { tiltOut[0] = 0; tiltOut[1] = 0; return tiltOut; }
-        tiltOut[0] = neutralPitch - rawPitch; // Top edge toward you climbs.
-        tiltOut[1] = rawRoll;
-        return tiltOut;
-    }
-    @Override public void recenterTilt() { needCenter = true; }
-    @Override public boolean consumeShake() { if (!shaken) return false; shaken = false; return true; }
+    @Override public float[] tilt() { return motionSensor == null ? null : tilt.read(); }
+    @Override public void recenterTilt() { tilt.center(); }
+    @Override public boolean consumeShake() { return tilt.takeShake(System.nanoTime()); }
 
     // ---- Audio -----------------------------------------------------------------------------
     private void startAudio() {
@@ -338,6 +317,20 @@ public final class MainActivity extends Activity implements Platform, SensorEven
     @Override public void checkForUpdate() { installer.check(); }
     @Override public void installUpdate() { installer.downloadAndInstall(); }
     @Override public String version() { return installer.installedVersion(); }
+
+    /** While flying, a thumb sliding in from the side of the screen steers. Android would take it for its back swipe. */
+    @Override public void flying(final boolean on) {
+        if (Build.VERSION.SDK_INT < 29) return;
+        runOnUiThread(new Runnable() { @Override public void run() {
+            view.setSystemGestureExclusionRects(on ? java.util.Collections.singletonList(new android.graphics.Rect(0, 0, view.getWidth(), view.getHeight())) : java.util.Collections.<android.graphics.Rect>emptyList());
+        } });
+    }
+
+    @Override public void share(final String text) {
+        runOnUiThread(new Runnable() { @Override public void run() {
+            try { startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), null)); } catch (ActivityNotFoundException e) { /* Nothing to share with. */ }
+        } });
+    }
 
     @Override public void openUrl(final String url) {
         runOnUiThread(new Runnable() { @Override public void run() {

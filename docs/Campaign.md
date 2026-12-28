@@ -27,6 +27,26 @@ can skip one you're stuck on.
 | 12 | Frigate Hunt | Destroy the frigates. Bring torpedoes. |
 | 13 | The Citadel | Drop the shield generators. |
 | 14 | Heart of the Citadel | Destroy the core and get out. |
+| 15 | Flagship | Sink the dreadnought. |
+| 16 | Shadow over Titan | Sink the last one, close to the ground. |
+
+## Dreadnoughts
+
+A dreadnought is almost 500 meters long and carries ten flak turrets. To sink one:
+
+1. Destroy its three engines, at the stern. It slows down as you do. Torpedoes help.
+2. That drops the shield around the reactor. It sits at the end of the trench along the ship's back. Come in from the
+   bow, between the two jaws, and fly down the trench: most of the turrets can't reach you there. Stay above the
+   spine on the floor and below the ribs that arch over the top.
+3. When the reactor goes, get clear. The ship takes six seconds to blow up.
+
+## Daily patrol
+
+A new mission each day, with a twist such as no shields, twice the drones or a borrowed ship. Everyone gets the same
+one on the same date, and it always plays at Pilot difficulty. You have one ship, but you can try as often as you like
+and your best score counts. Points come from what you destroy, plus a bonus for winning, more if you were quick and
+kept your hull. On Sundays it is always a dreadnought. **Share** sends your score to another app; the game itself never
+uploads it.
 
 ## Kills pay
 

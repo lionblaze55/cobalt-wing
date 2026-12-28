@@ -40,7 +40,7 @@ public final class Net {
 
     public static final int GAME_PORT = 47011, BEACON_PORT = 47012, MAX_HUMANS = 8, MAX_SHIPS = 16;
     private static final short MAGIC = (short) 0xC0B1;
-    private static final byte VERSION = 4;
+    private static final byte VERSION = 5;
     private static final byte T_HELLO = 1, T_LOBBY = 2, T_INPUT = 3, T_SNAP = 4, T_BEACON = 5, T_BYE = 6;
     private static final int MTU = 1300;
     private static final float TIMEOUT = 6f;
@@ -188,6 +188,7 @@ public final class Net {
             }
             int[] counts = new int[2];
             for (Slot s : lobby.roster) counts[s.team]++;
+            if (lobby.mode == World.MODE_DUEL && lobby.bots == 0 && counts[1] == 0) lobby.bots = 1; // Nobody to fight.
             Random r = new Random(lobby.seed);
             String[] names = {"ARGUS", "BANE", "CINDER", "DUSK", "EMBER", "FLINT", "GALE", "HAVOC"};
             for (int i = 0; i < lobby.bots && lobby.roster.size() < MAX_SHIPS; i++) {
@@ -263,10 +264,10 @@ public final class Net {
                 int seq = p.data.getInt();
                 if (seq <= q.lastSeq) return;
                 q.lastSeq = seq;
-                float pitch = p.data.getFloat(), roll = p.data.getFloat(), th = p.data.getFloat(); int btn = p.data.get();
+                float pitch = p.data.getFloat(), roll = p.data.getFloat(), th = p.data.getFloat(); int btn = p.data.get(), pick = p.data.get(), pickWave = p.data.getShort();
                 if (world != null && q.ship >= 0) {
                     World.Input in = world.ships.get(q.ship).in;
-                    in.pitch = V3.clamp(pitch, -1, 1); in.roll = V3.clamp(roll, -1, 1); in.throttle = V3.clamp(th, 0, 1); in.buttons = btn;
+                    in.pitch = V3.clamp(pitch, -1, 1); in.roll = V3.clamp(roll, -1, 1); in.throttle = V3.clamp(th, 0, 1); in.buttons = btn; in.pick = pick; in.pickWave = pickWave;
                 }
             } else if (type == T_BYE) {
                 drop(p.from);
@@ -309,7 +310,16 @@ public final class Net {
                 b.putShort((short) m.vel.x).putShort((short) m.vel.y).putShort((short) m.vel.z);
             }
             b.put((byte) w.bodies.size());
-            for (Body o : w.bodies) b.putShort((short) (o.alive ? Math.ceil(o.hp) : -1));
+            for (Body o : w.bodies) {
+                b.putShort((short) (o.alive ? Math.ceil(o.hp) : -1));
+                if (o.kind == World.B_CAPITAL) b.putFloat(o.pos.x).putFloat(o.pos.y).putFloat(o.pos.z).putFloat(o.yaw);
+            }
+            for (int t = 0; t < 2; t++) b.put((byte) w.order[t]).put((byte) w.orderBy[t]).putShort((short) w.orderTarget[t]);
+            if (w.cfg.mode == World.MODE_SURVIVAL) {
+                b.putFloat(w.waveDelay);
+                for (Ship s : w.ships) if (s.human) b.put((byte) s.id).putInt(packPerks(s)).putShort((short) s.perkWave);
+                b.put((byte) -1);
+            }
             int nPos = b.position();
             b.put((byte) 0);
             int count = 0;
@@ -324,6 +334,9 @@ public final class Net {
             b.put(nPos, (byte) count);
             for (Peer p : peers.values()) link.send(b, p.addr);
         }
+
+        /** Three bits for each upgrade. */
+        private static int packPerks(Ship s) { int v = 0; for (int k = 0; k < s.perks.length; k++) v |= (s.perks[k] & 7) << (k * 3); return v; }
 
         private static void writeShip(ByteBuffer b, Ship s) {
             int flags = (s.alive ? 1 : 0) | (s.cloaked() ? 2 : 0) | (s.boosting ? 4 : 0) | (s.ace ? 8 : 0);
@@ -384,7 +397,7 @@ public final class Net {
             if (inputT <= 0) {
                 inputT = 1 / 30f;
                 ByteBuffer b = begin(T_INPUT);
-                b.putInt(++seq).putFloat(in.pitch).putFloat(in.roll).putFloat(in.throttle).put((byte) in.buttons);
+                b.putInt(++seq).putFloat(in.pitch).putFloat(in.roll).putFloat(in.throttle).put((byte) in.buttons).put((byte) in.pick).putShort((short) in.pickWave);
                 link.send(b, host);
             }
         }
@@ -437,6 +450,23 @@ public final class Net {
                 int hp = b.getShort();
                 Body o = w.bodies.get(i);
                 o.alive = hp >= 0; o.hp = Math.max(0, hp);
+                if (o.kind == World.B_CAPITAL) {
+                    V3 at = new V3(b.getFloat(), b.getFloat(), b.getFloat()); o.yaw = b.getFloat();
+                    if (at.dist(o.pos) > 40) o.pos.set(at); else o.pos.lerpTo(at, .2f);
+                }
+            }
+            for (int t = 0; t < 2; t++) { w.order[t] = b.get(); w.orderBy[t] = b.get(); w.orderTarget[t] = b.getShort(); }
+            if (w.cfg.mode == World.MODE_SURVIVAL) {
+                w.waveDelay = b.getFloat();
+                for (int id = b.get(); id >= 0; id = b.get()) {
+                    int v = b.getInt(), pw = b.getShort();
+                    if (id >= w.ships.size()) continue;
+                    Ship s = w.ships.get(id);
+                    boolean changed = false;
+                    for (int k = 0; k < s.perks.length; k++) { int x = v >> (k * 3) & 7; if (s.perks[k] != x) { s.perks[k] = x; changed = true; } }
+                    s.perkWave = pw;
+                    if (changed) s.refit();
+                }
             }
             int ne = b.get() & 255;
             pending.clear();

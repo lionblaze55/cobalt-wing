@@ -58,4 +58,4 @@ friend from enemy.
 | Sandstorm | 29 |
 | Gold | 38 |
 
-There are 48 points in all.
+There are 54 points in all.

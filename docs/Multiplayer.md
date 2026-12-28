@@ -13,15 +13,20 @@ router, a server or the internet.
 
 Phones on the same Wi-Fi network or hotspot find each other too, and show up as "same network" in the list.
 
-Everyone needs the same version of the game: 0.10.0 changed the rules, so it can't join older versions.
+Everyone needs the same version of the game: 0.11.0 changed the rules, so it can't join older versions.
 
 ## Modes
 
 - **Team deathmatch:** blue against red. The first team to 15 kills wins, or the team ahead after eight minutes.
 - **Capture the flag:** the first team to bring the enemy flag home three times wins.
-- **Co-op survival:** everyone against waves of Hollow that keep growing, with a shared number of lives.
+- **King of the hill:** hold the marked sphere without an enemy in it to score. It moves every 45 seconds, and the first
+  team to 100 wins.
+- **Duel:** one life each per round. The first side to win three rounds wins.
+- **Co-op survival:** everyone against waves of Hollow that keep growing, with a shared number of lives. After each
+  wave everyone picks one of three upgrades, which last until the end of the run. If you don't pick within 12 seconds
+  you get the first one. A dreadnought joins every fifth wave.
 
-All three can also be played alone from **Bot Battle**.
+All of them can also be played alone from **Bot Battle**.
 
 ## Arenas
 

@@ -10,6 +10,7 @@
 | Sound, Music | Volume. |
 | Music test | Plays each piece in turn. Battle pieces build from quiet to full over about 20 seconds. |
 | Difficulty | Cadet, Pilot or Ace: how hard enemies hit and how well they aim. |
+| Kill cam | Slow motion when you bring down an ace or finish a match, and a replay when you're shot down. Network games have the replay but never slow down. |
 | Frame rate | Display maximum, or 60 to save battery. |
 | Vertical field of view | 40 to 90 degrees. |
 

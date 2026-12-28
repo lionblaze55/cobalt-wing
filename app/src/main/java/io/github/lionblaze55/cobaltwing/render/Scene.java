@@ -23,7 +23,7 @@ public final class Scene {
     private final Gfx.Batch glow;
     private final Gfx.Mesh[][] shipMesh = new Gfx.Mesh[11][2 * Data.PAINTS.length];
     private final Gfx.Mesh[] rockMesh = new Gfx.Mesh[4], girderMesh = new Gfx.Mesh[3];
-    private final Gfx.Mesh[] bodyMesh = new Gfx.Mesh[6];
+    private final Gfx.Mesh[] bodyMesh = new Gfx.Mesh[9], capitalMesh = new Gfx.Mesh[2];
     private Gfx.Mesh skyMesh, starMesh, planetMesh, ringMesh, terrainMesh;
     private World loaded; private int loadedEnv = -1;
 
@@ -62,6 +62,7 @@ public final class Scene {
         for (int i = 0; i < 4; i++) rockMesh[i] = Meshes.rock(100 + i, 1, 1, 1);
         for (int i = 0; i < 3; i++) girderMesh[i] = Meshes.girder(i);
         for (int i = 0; i < 6; i++) bodyMesh[i] = Meshes.body(i);
+        bodyMesh[World.B_ENGINE] = Capital.engine(); bodyMesh[World.B_REACTOR] = Capital.reactor();
     }
 
     public Gfx.Mesh shipMesh(int shape, int team, int paint) {
@@ -477,6 +478,7 @@ public final class Scene {
         }
         for (int i = 0; i < w.bodies.size(); i++) {
             Body b = w.bodies.get(i);
+            if (b.kind == World.B_CAPITAL) { drawCapital(b); continue; }
             if (!b.alive || !visible(b.pos, b.radius * 2)) continue;
             float hurt = b.destructible() && b.maxHp > 0 ? 1 - b.hp / b.maxHp : 0;
             glUniform3f(uFlash, hurt * .08f, 0, 0);
@@ -494,6 +496,59 @@ public final class Scene {
             if (s.hitFlash > 0) glUniform3f(uFlash, 0, 0, 0);
         }
         glDisable(GL_CULL_FACE);
+    }
+
+    private static final float WRECK_TIME = 16;
+
+    /** A whole dreadnought, or its two halves drifting apart for a while after the reactor goes. */
+    private void drawCapital(Body b) {
+        if (!b.alive && b.deadT > WRECK_TIME || !visible(b.pos, 280)) return;
+        for (int i = 0; i < 2; i++) {
+            if (capitalMesh[i] == null) capitalMesh[i] = Capital.half(i);
+            if (b.alive) {
+                if (b.dyingT >= 0) { float f = .05f + .05f * (float) Math.sin(fxClock * 23 + i * 2); glUniform3f(uFlash, f * 2, f * .7f, f * .2f); }
+                drawMesh(capitalMesh[i], b.rot, b.pos, 1);
+                continue;
+            }
+            float t = b.deadT, s = i == 0 ? -1 : 1, burn = Math.max(0, 1 - t / 5) * .25f, dark = Math.max(.12f, 1 - t / WRECK_TIME);
+            glUniform3f(uTint, dark, dark, dark); glUniform3f(uFlash, burn, burn * .4f, burn * .1f);
+            Quat q = b.rot.mul(Quat.axis(1, 0, 0, s * .022f * t)).mul(Quat.axis(0, 0, 1, s * .03f * t));
+            drawMesh(capitalMesh[i], q, wreckAt(b, i), 1);
+        }
+        glUniform3f(uTint, 1, 1, 1); glUniform3f(uFlash, 0, 0, 0);
+    }
+    private static V3 wreckAt(Body b, int half) { float t = Math.min(b.deadT, 40); return b.pos.plus(b.rot.rot(0, -t * 2.2f, (half == 0 ? -1 : 1) * t * 6)); }
+
+    private void capitalGlow(World w, Body b) {
+        if (!b.alive) {
+            if (b.deadT > WRECK_TIME) return;
+            float a = 1 - b.deadT / WRECK_TIME;
+            for (int i = 0; i < 2; i++) { V3 p = wreckAt(b, i); for (int k = -1; k <= 1; k++) { V3 q = p.plus(b.rot.rot(k * 22, -12, 0)); sprite(q.x, q.y, q.z, 26 + 7 * (float) Math.sin(fxClock * 7 + k * 2 + i), 1.3f * a, .5f * a, .12f * a, .8f); } }
+            return;
+        }
+        for (Body p : w.bodies) if (p.parent == b.id && p.alive) {
+            if (p.kind == World.B_ENGINE) { // Three slow drives, each a long hot plume.
+                V3 back = b.rot.forward().times(-1);
+                for (int k = 0; k < 18; k++) { float o = 8 + k * 5.5f, f = 1 - k / 18f; sprite(p.pos.x + back.x * o, p.pos.y + back.y * o, p.pos.z + back.z * o, 24 * (.35f + .65f * f), 1.3f, .30f + .4f * f * f, .10f + .3f * f * f, .34f * f); }
+            } else if (p.kind == World.B_REACTOR) {
+                if (p.guarded) { sprite(p.pos.x, p.pos.y, p.pos.z, 20, .25f, .6f, 1.3f, -1f); sprite(p.pos.x, p.pos.y, p.pos.z, 20, .08f, .2f, .5f, .5f); }
+                else sprite(p.pos.x, p.pos.y, p.pos.z, 30 + 6 * (float) Math.sin(fxClock * 6), 1.4f, .55f, .15f, .8f);
+            }
+        }
+        if (b.dyingT >= 0) { V3 p = b.pos.plus(b.rot.rot(0, 17, 148)); sprite(p.x, p.y, p.z, 40 + (6 - b.dyingT) * 26, 1.5f, .8f, .35f, .9f); }
+    }
+
+    /** The hill: a cage of hoops in the color of whoever holds it. */
+    private void drawHill(World w) {
+        float r = .75f, g = .8f, b = .9f;
+        if (w.hillOwner == 0) { r = .2f; g = .55f; b = 1.4f; } else if (w.hillOwner == 1) { r = 1.4f; g = .25f; b = .18f; } else if (w.hillOwner == 2) { r = 1.4f; g = .85f; b = .2f; }
+        V3 c = w.hillPos, x = new V3(1, 0, 0), y = new V3(0, 1, 0), z = new V3(0, 0, 1);
+        float t = fxClock * .15f, R = World.HILL_RADIUS, cs = (float) Math.cos(t), sn = (float) Math.sin(t);
+        V3 u = new V3(cs, 0, sn), v = new V3(-sn, 0, cs);
+        ring(c.x, c.y, c.z, x, z, R, 1.6f, r, g, b, .9f, 40);
+        ring(c.x, c.y, c.z, u, y, R, 1.1f, r, g, b, .55f, 40); ring(c.x, c.y, c.z, v, y, R, 1.1f, r, g, b, .55f, 40);
+        for (int s = -1; s <= 1; s += 2) ring(c.x, c.y + s * R * .7f, c.z, x, z, R * .714f, 1f, r, g, b, .45f, 32);
+        sprite(c.x, c.y, c.z, 9, r, g, b, .9f);
     }
 
     private void m4Identity() { java.util.Arrays.fill(m4, 0); m4[0] = m4[5] = m4[10] = m4[15] = 1; }
@@ -545,10 +600,12 @@ public final class Scene {
         }
         for (int i = 0; i < w.bodies.size(); i++) {
             Body b = w.bodies.get(i);
+            if (b.kind == World.B_CAPITAL) capitalGlow(w, b);
             if (!b.alive) continue;
             if (b.kind == World.B_GENERATOR) sprite(b.pos.x, b.pos.y, b.pos.z, b.radius * 1.9f, .85f, .22f, .68f, .55f + .25f * (float) Math.sin(w.time * 3 + i));
             if (b.kind == World.B_CORE) sprite(b.pos.x, b.pos.y, b.pos.z, b.radius * 3f, 1.2f, .5f, .15f, .8f);
         }
+        if (w.cfg.mode == World.MODE_KOTH) drawHill(w);
         if (w.cfg.mode == World.MODE_CTF) {
             for (int f = 0; f < 2; f++) {
                 float r = f == 0 ? .3f : 1.4f, g = f == 0 ? .6f : .3f, b = f == 0 ? 1.5f : .25f;

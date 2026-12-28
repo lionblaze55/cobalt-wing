@@ -13,6 +13,10 @@ public interface Platform {
     /** Current tilt as {pitch, roll}, in radians from the calibrated neutral. Null without a motion sensor. */
     float[] tilt();
     void recenterTilt();
+    /** Called when flying starts and stops. In flight, Android's back swipe is kept off the edges of the screen. */
+    default void flying(boolean on) {}
+    /** Offers a line of text to other apps. */
+    default void share(String text) {}
     /** True once after the player shakes the phone. Shaking breaks missile locks, as in the original. */
     boolean consumeShake();
     /** True asks for the display's fastest refresh rate; false asks for the mode nearest 60 Hz. */

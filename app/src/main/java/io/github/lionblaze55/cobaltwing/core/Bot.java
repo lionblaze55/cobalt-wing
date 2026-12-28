@@ -49,7 +49,9 @@ public final class Bot {
         V3 aimAt;
         boolean isCombat = false;
         if (w.cfg.mode == World.MODE_CTF && ctfWaypoint(w, s) != null) aimAt = ctfWaypoint(w, s);
+        else if (w.cfg.mode == World.MODE_KOTH && s.pos.dist(w.hillPos) > World.HILL_RADIUS * .7f && !(w.targetAlive(s.goal) && w.targetPos(s.goal).dist(s.pos) < 260)) aimAt = new V3(w.hillPos);
         else if (w.targetAlive(s.goal)) { aimAt = lead(w, s, s.goal); isCombat = true; }
+        else if (escort(w, s) != null) aimAt = station(w, s, escort(w, s));
         else aimAt = new V3(0, w.env.ground ? w.height(0, 0) + 220 : 0, 0);
 
         // Fight in passes: after a close approach, extend away, then turn back in for a new gun run.
@@ -61,6 +63,8 @@ public final class Bot {
             s.extendT = 2.4f + (s.id % 4) * .35f;
             s.extendDir.set(s.rot.forward().plus(s.rot.right().times(s.id % 2 == 0 ? .5f : -.5f)).plus(s.rot.up().times(.25f)).norm());
         }
+        Ship boss = isCombat ? null : escort(w, s);
+        if (boss != null) in.throttle = dist > 160 ? 1 : V3.clamp((boss.speed + (dist - 40) * .6f) / s.st.speed, .1f, 1); // Keep station instead of overshooting.
         boolean extending = isCombat && s.extendT > 0;
         if (extending) aimAt = s.pos.plus(s.extendDir.times(600));
 
@@ -118,6 +122,7 @@ public final class Bot {
         if (s.loadout.secondary == Data.SEC_TORPEDO && isCombat && s.goal >= World.BODY_ID && nose > .99f && dist < 700) btn |= World.BTN_MISSILE;
         if (s.evades > 0 && s.evadeCd <= 0 && (rollNow || missileInbound(w, s) && (w.tick / 120 + s.id * 7) % 100 < skill * 28)) btn |= World.BTN_EVADE; // Bots only see some missiles coming.
         if ((extending || breaking || s.jinkT > 0 || (dist > 500 && nose > .9f)) && (s.boosting ? s.fuel > .03f : s.fuel > .5f)) btn |= World.BTN_BOOST;
+        if (boss != null && dist > 420 && nose > .9f && (s.boosting ? s.fuel > .03f : s.fuel > .5f)) btn |= World.BTN_BOOST;
         if (s.batteries > 0 && s.shield < s.st.shield * .2f) btn |= World.BTN_BATTERY;
         if (s.st.cloak && s.hull < s.st.hull * .5f) btn |= World.BTN_CLOAK;
 
@@ -145,6 +150,21 @@ public final class Bot {
         return false;
     }
 
+    /** The pilot a bot has been told to stay with, or null. */
+    private static Ship escort(World w, Ship s) {
+        if (w.order[s.team] < World.ORD_COVER) return null;
+        int by = w.orderBy[s.team];
+        Ship o = by >= 0 && by < w.ships.size() ? w.ships.get(by) : null;
+        return o != null && o.alive && o != s ? o : null;
+    }
+    /** A bot's place in formation: behind its leader, on alternate sides. */
+    private static V3 station(World w, Ship s, Ship boss) {
+        int rank = 1;
+        for (Ship o : w.ships) { if (o == s) break; if (o.team == s.team && o.bot && o.active && o.alive) rank++; }
+        float side = (rank & 1) == 1 ? 1 : -1;
+        return boss.pos.plus(boss.rot.rot(side * (26 + rank * 9), 4 * rank, 18 + rank * 8)).plus(boss.vel.times(1.1f));
+    }
+
     /** Bots fly in pairs. Every second one on a team follows the one before it. */
     private static Ship leader(World w, Ship s) {
         int rank = 0; Ship prev = null;
@@ -157,18 +177,23 @@ public final class Bot {
 
     private static int chooseGoal(World w, Ship s) {
         int best = -1; float bd = Float.MAX_VALUE;
-        Ship lead = leader(w, s);
+        Ship lead = leader(w, s), boss = escort(w, s);
+        if (w.order[s.team] == World.ORD_ATTACK && w.targetAlive(w.orderTarget[s.team])) return w.orderTarget[s.team];
+        // Covering or in formation, only what is close to the leader counts.
+        float leash = boss == null ? Float.MAX_VALUE : w.order[s.team] == World.ORD_REGROUP ? 240 : 700;
         for (Ship o : w.ships) {
             if (!o.alive || o.team == s.team || o.cloaked()) continue;
             float d = o.pos.dist(s.pos);
+            if (boss != null) { d = o.pos.dist(boss.pos); if (d > leash) continue; if (o.target == boss.id) d *= .4f; }
+            if (w.cfg.mode == World.MODE_KOTH) d = (d + o.pos.dist(w.hillPos)) / 2;
             if (o.id == s.goal) d *= .7f; // Sticky targets look less twitchy.
             if (lead != null && lead.goal == o.id) d *= .55f; // Wingmen go after their leader's target.
             if (d < bd) { bd = d; best = o.id; }
         }
         for (Body b : w.bodies) {
-            if (!b.alive || b.team == s.team || !b.destructible()) continue;
+            if (b.team == s.team || !b.targetable() || boss != null && b.pos.dist(boss.pos) > leash) continue;
             // Enemies go for transports; wingmen help with generators and frigates.
-            float bias = b.kind == World.B_TRANSPORT ? .8f : b.kind == World.B_TURRET ? 1.6f : .8f;
+            float bias = b.kind == World.B_TRANSPORT ? .8f : b.kind == World.B_TURRET ? 1.6f : b.kind == World.B_REACTOR ? .4f : b.kind == World.B_ENGINE ? .65f : .8f;
             float d = b.pos.dist(s.pos) * bias;
             if (d < bd) { bd = d; best = World.BODY_ID + b.id; }
         }
@@ -196,9 +221,17 @@ public final class Bot {
         }
         if (hazard == null) {
             for (Body b : w.bodies) {
-                if (!b.alive) continue;
+                if (!b.alive || b.kind == World.B_CAPITAL) continue;
                 float rad = b.radius + 26;
                 if (V3.segDist2(s.pos, ahead, b.pos) < rad * rad) { hazard = b.pos; hazardR = rad; break; }
+            }
+        }
+        if (hazard == null) for (Body b : w.bodies) {
+            if (b.kind != World.B_CAPITAL || !b.alive) continue;
+            for (float k = .35f; k < 1.05f && hazard == null; k += .325f) if (w.hullTouch(b, s.pos.plus(f.times(look * k)), 24) != null) {
+                // Steer away from the nearest point on the hull's long axis.
+                V3 q = b.rot.conj().rot(s.pos.minus(b.pos));
+                hazard = b.pos.plus(b.rot.rot(0, 0, V3.clamp(q.z, -190, 190))); hazardR = 60;
             }
         }
         if (w.env.ground) {

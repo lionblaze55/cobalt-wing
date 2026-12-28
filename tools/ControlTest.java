@@ -1,0 +1,115 @@
+import android.opengl.GLES30;
+import java.io.PrintWriter;
+import java.io.StringWriter;
+import io.github.lionblaze55.cobaltwing.core.*;
+import io.github.lionblaze55.cobaltwing.game.*;
+
+/** Drives the real App with fake fingers, and the tilt maths with fake phones: does every control do what it should? */
+public class ControlTest {
+    static int fails = 0;
+    static void check(boolean ok, String m) { System.out.println((ok ? "ok   " : "FAIL ") + m); if (!ok) fails++; }
+    static App app; static ShotRec.Fake plat; static float W, k = 2;
+    static void ev(int kind, int id, float x, float y) { app.touchEvent(kind, id, x * k, y * k); }
+    static void frames(int n) { for (int i = 0; i < n; i++) app.frame(1 / 60f); }
+    static World.Input in() { return app.debugMe().in; }
+    static boolean on(int bit) { return (in().buttons & bit) != 0; }
+    static void calm() { ev(3, 0, 0, 0); frames(20); World.Ship me = app.debugMe(); me.alive = true; me.hull = me.st.hull; me.fuel = 1; me.pos.set(0, 0, 0); me.vel.set(0, 0, 0); }
+
+    static void begin(int control) {
+        app.control = control; app.debugSettings(); frames(1);
+        app.debugShip(1); app.debugMission(0); frames(1);
+        ev(0, 5, W - 80, 320); frames(1); ev(2, 5, W - 80, 320); frames(2);
+        app.debugSkipIntro(); frames(2);
+    }
+
+    public static void main(String[] a) {
+        GLES30.out = new PrintWriter(new StringWriter()); GLES30.resourcesOnly = true;
+        plat = new ShotRec.Fake(); app = new App(plat); app.killCam = false;
+        app.surfaceCreated(); app.surfaceChanged(1560, 720); W = 780;
+        frames(5);
+        begin(App.CTRL_TOUCH);
+        check(app.debugScreen().equals("PLAY"), "In flight");
+
+        // ---- Stick
+        ev(0, 1, 24, 200); frames(1);
+        check(in().roll == 0 && in().pitch == 0, "Touching down beside the screen edge doesn't jerk the ship");
+        ev(1, 1, 2, 200); frames(1);
+        check(in().roll < -.95f, "Full left is in reach there (" + in().roll + ")");
+        calm(); ev(0, 1, 150, 200); frames(1); ev(1, 1, 210, 200); frames(1);
+        check(in().roll > .99f && in().pitch == 0, "Full right at the rim (" + in().roll + ")");
+        ev(1, 1, 330, 200); frames(1); check(in().roll > .99f, "Still full right far past the rim");
+        ev(1, 1, 300, 200); frames(1); check(in().roll < .5f, "Reversing answers at once after sliding past it (" + in().roll + ")");
+        ev(1, 1, 226, 200); frames(1); check(in().roll < -.4f, "And swings through to the other side (" + in().roll + ")");
+        calm(); ev(0, 1, 150, 200); frames(1); ev(1, 1, 200, 205); frames(1);
+        check(in().roll > .85f && in().pitch == 0, "A nearly straight push is straight (" + in().roll + ", " + in().pitch + ")");
+        ev(1, 1, 210, 260); frames(1); check(in().roll > .95f && in().pitch > .95f, "A diagonal reaches full on both axes");
+        boolean steady = true; for (int i = 0; i < 120; i++) { frames(1); steady &= in().roll > .95f && in().pitch > .95f; }
+        check(steady, "Held full, it stays full for two seconds");
+        float prev = -1; boolean smooth = true;
+        calm(); ev(0, 1, 150, 200); frames(1); for (int i = 0; i <= 52; i++) { ev(1, 1, 150 + i, 200); frames(1); smooth &= in().roll >= prev - 1e-4 && in().roll - prev < (prev < 0 ? 2 : .06f); prev = in().roll; }
+        check(smooth && prev > .99f, "The stick rises evenly from center to rim");
+        for (float s : new float[]{.5f, 1, 1.75f}) { app.sensitivity = s; calm(); ev(0, 1, 170, 200); frames(1); ev(1, 1, 290, 200); frames(1); check(in().roll > .99f, "Full turn at sensitivity " + s); }
+        app.sensitivity = 1; calm();
+        ev(0, 1, 150, 200); frames(1); ev(1, 1, 200, 200); frames(1); app.back(); frames(2); app.back(); frames(1);
+        check(in().roll > .8f, "A thumb held through the pause menu still steers after it"); calm();
+
+        // ---- Buttons
+        float gx = W - 74, gy = 290;
+        ev(0, 2, gx, gy); frames(1); check(on(World.BTN_FIRE), "Gun fires");
+        ev(1, 2, gx - 60, gy + 20); frames(1); check(on(World.BTN_FIRE), "It keeps firing when the thumb drifts off the edge of the button");
+        ev(1, 2, gx - 200, gy - 150); frames(1); check(!on(World.BTN_FIRE), "It stops when the thumb is well away");
+        ev(1, 2, W - 158, 360 - 134); frames(1); check(on(World.BTN_EVADE), "A sliding thumb can press the next button"); calm();
+        ev(0, 3, W - 30, 160); frames(1); ev(1, 3, W - 40, 300); frames(1); check(!on(World.BTN_FIRE), "Pulling the throttle all the way down doesn't fire the gun");
+        check(in().throttle < .01f, "And it does cut the throttle"); ev(1, 3, W - 30, 100); frames(1); check(in().throttle > .99f && !on(World.BTN_BOOST), "Full throttle doesn't start the boost"); calm();
+        ev(0, 1, 340, 300); frames(1); ev(1, 1, W - 74, 290); frames(1); check(!on(World.BTN_FIRE), "The steering thumb can't set off a button"); calm();
+        ev(0, 4, W - 158, 360 - 134); ev(2, 4, W - 158, 360 - 134); frames(1); check(on(World.BTN_EVADE), "A tap shorter than a frame still counts"); calm();
+        ev(0, 1, 150, 200); ev(0, 2, gx, gy); frames(1); ev(1, 1, 210, 200); frames(1); boolean both = on(World.BTN_FIRE) && in().roll > .9f; ev(3, 0, 0, 0); frames(12);
+        check(both && in().buttons == 0 && in().roll == 0, "When Android cancels the touches, nothing stays stuck on");
+
+        // ---- Boost
+        float bx = W - 98, by = 210; calm();
+        ev(0, 2, bx, by); frames(40); boolean held = app.debugMe().boosting; ev(2, 2, bx, by); frames(3); check(held && !app.debugMe().boosting, "Boost runs while held and stops on release"); calm();
+        ev(0, 2, bx, by); frames(4); ev(2, 2, bx, by); frames(20); check(app.debugMe().boosting, "A quick tap keeps boost running");
+        ev(0, 2, gx, gy); frames(2); check(on(World.BTN_FIRE) && app.debugMe().boosting, "So one thumb can boost and fire"); ev(2, 2, gx, gy);
+        ev(0, 2, bx, by); frames(3); ev(2, 2, bx, by); frames(5); check(!app.debugMe().boosting, "A second tap stops it"); calm();
+        ev(0, 2, bx, by); frames(4); ev(2, 2, bx, by); frames(60 * 9); check(!app.debugMe().boosting, "It stops by itself when the tank is empty"); calm();
+
+        // ---- Tilt mode
+        begin(App.CTRL_TILT); app.debugMe().fuel = 1;
+        ev(0, 1, 54, 214); ev(0, 2, gx, gy); frames(3); check(on(World.BTN_FIRE) && on(World.BTN_BOOST), "With tilt, left thumb boosts while the right one fires"); calm();
+        plat.tiltV = new float[]{0, (float) Math.toRadians(17.8)}; frames(1); check(in().roll > .99f, "18 degrees of tilt is a full turn, as in StarPagga");
+        plat.tiltV = new float[]{0, (float) Math.toRadians(9)}; frames(1); float half = in().roll; check(half > .28f && half < .42f, "9 degrees is about a third (" + half + ")"); plat.tiltV = new float[]{0, 0};
+        tiltMaths();
+        System.out.println(fails == 0 ? "ALL PASS" : fails + " FAILED"); System.exit(fails == 0 ? 0 : 1);
+    }
+
+    /** Holds a make-believe phone: lean back from upright, then turned like a wheel. Degrees. */
+    static void hold(Tilt t, double lean, double wheel, boolean flipped, long ms) {
+        double l = Math.toRadians(lean), w = Math.toRadians(wheel);
+        // Screen axes: right, up, out of the screen. World up seen from them.
+        double sx = -Math.sin(w), sy = Math.cos(w) * Math.cos(l), sz = Math.cos(w) * Math.sin(l);
+        t.feed((float) (flipped ? -sy : sy), (float) (flipped ? sx : -sx), (float) sz, flipped, ms * 1000000L);
+    }
+    static float deg(float r) { return (float) Math.toDegrees(r); }
+    static void tiltMaths() {
+        for (double lean : new double[]{0, 40, 85, 120, 170, 179, -175}) for (int f = 0; f < 2; f++) { // Upright, in the lap, flat, and lying back with the phone overhead.
+            Tilt t = new Tilt(); boolean ok = true;
+            for (int i = 0; i < 10; i++) hold(t, lean, 0, f == 1, i * 10);
+            for (int i = 10; i < 60; i++) hold(t, lean - 12, 0, f == 1, i * 10);
+            float up = deg(t.read()[0]), r0 = deg(t.read()[1]);
+            for (int i = 60; i < 110; i++) hold(t, lean, 14, f == 1, i * 10);
+            float p1 = deg(t.read()[0]), right = deg(t.read()[1]);
+            ok = Math.abs(up - 12) < .5f && Math.abs(r0) < .5f && Math.abs(p1) < .5f && Math.abs(right - 14) < .5f;
+            if (!ok || f == 0) check(ok, "Tilt held at " + (int) lean + " degrees: 12 up reads " + Math.round(up) + ", 14 right reads " + Math.round(right));
+        }
+        Tilt t = new Tilt(); for (int i = 0; i < 10; i++) hold(t, 40, 6, false, i * 10);
+        check(Math.abs(deg(t.read()[1])) < .1f, "Held slightly crooked, CENTER still means straight ahead");
+        float[] at = new float[2]; int n = 0;
+        for (int step : new int[]{5, 20}) { t = new Tilt(); hold(t, 40, 0, false, 0); for (int ms = step; ms <= 40; ms += step) hold(t, 40, 18, false, ms); at[n++] = deg(t.read()[1]); }
+        check(Math.abs(at[0] - at[1]) < .5f && at[0] > 14, String.format("Tilt feels the same at 50 and 200 readings a second (%.1f and %.1f of 18 degrees after 40 ms)", at[1], at[0]));
+        long ms = 1000000L; t = new Tilt();
+        t.jolt(18, 0, 0, 1000 * ms); t.jolt(16, 2, 0, 1020 * ms); check(!t.takeShake(1030 * ms), "One hard jolt is not a shake");
+        t.jolt(18, 0, 0, 3000 * ms); t.jolt(-17, 0, 0, 3120 * ms); check(t.takeShake(3130 * ms) && !t.takeShake(3131 * ms), "Back and forth is, once");
+        t.jolt(18, 0, 0, 5000 * ms); t.jolt(-17, 0, 0, 5120 * ms); check(!t.takeShake(9000 * ms), "A shake in a menu doesn't roll the ship later");
+    }
+}

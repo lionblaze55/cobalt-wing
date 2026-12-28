@@ -14,7 +14,7 @@ public class ShotRec {
         public void promptText(String a, String c, java.util.function.Consumer<String> d) {} public void vibrate(int ms) {}
         public float[] tilt() { return sensor ? tiltV : null; } public void recenterTilt() {} public boolean consumeShake() { return false; } public void setMaxRefresh(boolean h) {}
         public final Update up = new Update(); public Update update() { return up; } public void checkForUpdate() {} public void installUpdate() {}
-        public String version() { return "0.10.0"; } public void openUrl(String u) {}
+        public String version() { return "0.11.0"; } public void openUrl(String u) {}
         public void p2pStartHost() {} public void p2pStartScan() {} public void p2pConnect(String a) {} public void p2pStop() {} public void requestP2pPermission() {}
         public List<Peer> p2pPeers() { return Arrays.asList(new Peer("GALAXY S24", "aa:bb", true), new Peer("PIXEL 8", "cc:dd", false)); }
         public InetAddress p2pOwnerAddress() { return null; } public String p2pStatus() { return "WI-FI DIRECT READY"; }
@@ -79,13 +79,22 @@ public class ShotRec {
             app.view = 1; me.boundaryT = 0; me.pos.set(new V3(0, 100, -(lim[2] - 330))); me.yaw = 0; me.pitch = 0; for (int f = 0; f < 50; f++) app.frame(1 / 60f); shot("z5_cockpit_wall");
             leave(); setup.close(); System.exit(0);
         }
+        if (a.length > 1 && a[1].equals("chase")) { // Each ship as you see it in flight, firing.
+            for (int sh = 0; sh < 4; sh++) for (int v = 2; v >= 1; v--) {
+                start(3, sh, v, 58); fly(60 * 4);
+                app.touchEvent(0, 9, (vw() - 74) * k, 290 * k); fly(50); shot("c" + sh + "_" + v); app.touchEvent(2, 9, 0, 0); app.frame(1 / 60f); leave();
+            }
+            app.debugSettings(); app.frame(.016f); app.back(); app.frame(.016f); app.frame(.016f); shot("c9_title");
+            setup.close(); System.exit(0);
+        }
+        if (a.length > 1 && a[1].equals("new")) { fresh(); setup.close(); System.exit(0); }
         if (a.length > 1 && a[1].equals("exhaust")) { exhaust(); setup.close(); System.exit(0); }
         if (a.length > 1 && a[1].equals("site")) { site(); setup.close(); System.exit(0); }
         if (a.length > 1 && a[1].equals("update")) {
             app.debugSettings(); shot("u1_settings");
             start(3, 1, 2, 55); app.back(); app.frame(.016f); shot("u0_pause"); app.back(); app.frame(.016f); leave();
             app.debugSettings(); app.frame(.016f);
-            plat.up.version = "0.11.0"; plat.up.notes = Update.cleanNotes("- **New arena.** Fly through the wreck of a colony ship, with\n  tight corridors and a reactor core.\n- **Steadier multiplayer.** Ships no longer jump when the signal drops.\n- Missiles are easier to see against the nebula.");
+            plat.up.version = "0.12.0"; plat.up.notes = Update.cleanNotes("- **New arena.** Fly through the wreck of a colony ship, with\n  tight corridors and a reactor core.\n- **Steadier multiplayer.** Ships no longer jump when the signal drops.\n- Missiles are easier to see against the nebula.");
             plat.up.state = Update.State.AVAILABLE; app.back(); app.frame(.016f); plat.up.state = Update.State.AVAILABLE; shot("u2_popup");
             plat.up.state = Update.State.DOWNLOADING; plat.up.progress = .42f; shot("u3_download");
             setup.close(); System.exit(0);
@@ -132,6 +141,60 @@ public class ShotRec {
         app.debugSkipIntro(); app.frame(1 / 60f);
     }
     static void leave() { app.debugSettings(); app.frame(.016f); }
+
+    static void run(int n) { for (int i = 0; i < n; i++) app.frame(1 / 60f); }
+    /** Puts the player at a place on the dreadnought, looking at another, and holds it there for a moment. */
+    static void at(World.Body h, float x, float y, float z, float tx, float ty, float tz, int frames) {
+        World.Ship me = app.debugMe();
+        for (int i = 0; i < frames; i++) {
+            V3 p = h.pos.plus(h.rot.rot(x, y, z)), d = h.pos.plus(h.rot.rot(tx, ty, tz)).minus(p).norm();
+            me.pos.set(p); me.yaw = (float) Math.atan2(-d.x, -d.z); me.pitch = (float) Math.asin(d.y); me.rot.set(Quat.yawPitchBank(me.yaw, me.pitch, 0));
+            me.hull = me.st.hull; me.shield = me.st.shield; me.alive = true; me.vel.set(me.rot.forward().times(60)); me.speed = 60; app.frame(1 / 60f);
+        }
+    }
+    /** Dreadnoughts, survival upgrades, the daily patrol, the new modes, the kill cam and the replay. */
+    static void fresh() throws Exception {
+        app.debugDaily(20813); run(2); shot("n01_daily"); app.debugDaily(20816); run(2); shot("n02_daily_b");
+        app.debugMission(17); run(2); shot("n03_briefing");
+        app.debugSettings(); run(2); shot("n04_settings");
+        app.debugNoHud = true;
+        start(17, 1, 2, 58); World w = app.debugWorld(); World.Body h = w.capital();
+        for (World.Ship s : w.ships) if (s != app.debugMe()) { s.active = false; s.alive = false; }
+        at(h, 260, 110, -330, 0, 0, 0, 40); shot("n05_cap_bow");
+        at(h, -210, 130, 330, 0, 0, 60, 40); shot("n06_cap_stern");
+        at(h, 0, 16, -120, 0, 15, 148, 30); shot("n07_cap_trench");
+        at(h, 0, 22, 70, 0, 17, 148, 30); shot("n08_reactor_guarded");
+        app.debugNoHud = false; at(h, 170, 40, 380, 0, -10, 190, 30); shot("n09_cap_hud");
+        for (World.Body b : w.bodies) if (b.kind == World.B_ENGINE) b.alive = false;
+        at(h, 0, 26, 30, 0, 17, 148, 40); shot("n10_reactor_open");
+        World.Body core = null; for (World.Body b : w.bodies) if (b.kind == World.B_REACTOR) core = b;
+        core.alive = false; h.dyingT = 1.2f;
+        at(h, 420, 120, 60, 0, 0, 0, 60); shot("n11_dying"); at(h, 420, 120, 60, 0, 0, 0, 40); shot("n12_break_killcam"); run(100); shot("n13_break_killcam2");
+        leave();
+        start(18, 2, 2, 58); w = app.debugWorld(); h = w.capital(); app.debugNoHud = true; at(h, 300, 40, -300, 0, 0, 0, 40); shot("n14_titan_cap"); app.debugNoHud = false; leave();
+        // Survival
+        app.debugShip(1); app.debugSkirmish(World.MODE_SURVIVAL, 0, 2); app.debugSkipIntro(); run(150); w = app.debugWorld();
+        for (int g = 0; g < 200 && !w.perkOpen(app.debugMe()); g++) { for (World.Ship s : w.ships) if (s.team == 1 && s.alive) w.hurt(s, 1e6f, 0, false); app.debugMe().hull = 90; run(1); }
+        run(100); shot("n15_upgrades"); tap(vw() / 2, 130); run(4); shot("n16_upgrade_picked");
+        for (int g = 0; g < 400 && app.debugScreen().equals("PLAY"); g++) { app.debugMe().deaths = 20; run(1); } run(60); shot("n17_survival_result"); leave();
+        // King of the hill and duel
+        app.debugSkirmish(World.MODE_KOTH, 1, 5); app.debugSkipIntro(); run(60 * 4); shot("n18_koth");
+        w = app.debugWorld(); World.Ship me = app.debugMe(); for (World.Ship s : w.ships) if (s != me) { s.alive = false; s.active = false; }
+        for (int i = 0; i < 30; i++) { me.alive = true; me.hull = me.st.hull; me.pos.set(w.hillPos.plus(new V3(0, 20, 330))); me.yaw = 0; me.pitch = 0; app.frame(1 / 60f); } shot("n19_hill");
+        for (int i = 0; i < 90; i++) { me.alive = true; me.pos.set(w.hillPos.plus(new V3(0, 0, 60))); app.frame(1 / 60f); } shot("n20_hill_inside"); leave();
+        app.debugSkirmish(World.MODE_DUEL, 0, 1); app.debugSkipIntro(); run(120); shot("n21_duel"); leave();
+        // Kill cam and replay
+        start(3, 1, 2, 58); w = app.debugWorld(); me = app.debugMe(); fly(60 * 6);
+        World.Ship foe = null; for (World.Ship s : w.ships) if (s.team == 1 && s.alive) foe = s;
+        foe.ace = true; foe.pos.set(me.pos.plus(me.rot.forward().times(90))); w.hurt(foe, 1e6f, me.id, false); run(14); shot("n22_killcam"); run(120);
+        fly(60 * 3); foe = null; for (World.Ship s : w.ships) if (s.team == 1 && s.alive) foe = s;
+        if (foe != null) { me.hull = 1; me.alive = true; w.hurt(me, 1e6f, foe.id, false); run(6); shot("n23_dead"); run(90); shot("n24_replay"); run(80); shot("n25_replay_end"); }
+        leave();
+        // Daily, flown to its end
+        app.debugDaily(20813); run(2); tap(vw() - 80, 360 - 40); app.debugSkipIntro(); run(2); fly(60 * 5); shot("n26_daily_flight");
+        me = app.debugMe(); app.debugWorld().state = World.TEAM0_WON; run(300); shot("n27_daily_result"); leave();
+        app.debugDaily(20813); run(2); shot("n28_daily_played");
+    }
 
     /** Close chase shots at several throttle settings, to judge the exhaust. */
     static void exhaust() throws Exception {

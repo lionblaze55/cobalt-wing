@@ -20,6 +20,149 @@ public class SimTest {
         return new World(c, true);
     }
 
+    static World solo(int mission) {
+        Config c = new Config(); c.mode = World.MODE_CAMPAIGN; c.mission = mission; c.seed = 5;
+        c.roster.add(new Slot("P", 0, new Loadout(1, 0, 0), false));
+        World w = new World(c, true); w.ships.get(0).lives = 3; return w;
+    }
+    static Body find(World w, int kind) { for (Body b : w.bodies) if (b.kind == kind && b.alive) return b; return null; }
+
+    /** The dreadnought: solid, with a trench you can fly, a reactor that opens when the engines go, and a breakup. */
+    static void capital() {
+        World w = solo(17); Ship p = w.ships.get(0); Body h = w.capital(), core = find(w, World.B_REACTOR);
+        for (Ship s : w.ships) if (s != p) { s.active = false; s.alive = false; }
+        w.wave = 9; // No fighters: this is about the ship.
+        for (Body b : w.bodies) if (b.kind == World.B_TURRET) b.alive = false;
+        // Down the trench, bow to stern, on a level course.
+        float floor = 99, wall = 0; boolean clean = true; float hull = p.hull + p.shield;
+        p.pos.set(h.pos.plus(h.rot.rot(0, 14, -190))); p.yaw = h.yaw + 3.14159f; p.pitch = 0; p.rot.set(Quat.yawPitchBank(p.yaw, 0, 0)); p.vel.set(p.rot.forward().times(90)); p.speed = 90;
+        for (int t = 0; t < 150; t++) {
+            float[] st = Bot.steer(p, h.pos.plus(h.rot.rot(0, 14, 130))); p.in.pitch = st[0]; p.in.roll = st[1]; p.in.throttle = .5f; p.in.buttons = 0; w.step();
+            V3 q = h.rot.conj().rot(p.pos.minus(h.pos)); floor = Math.min(floor, q.y); wall = Math.max(wall, Math.abs(q.x));
+        }
+        check(p.hull + p.shield >= hull - 1 && floor > 2 && wall < 16, String.format("Dreadnought trench can be flown (lowest %.0f, widest %.0f)", floor, wall));
+        // Flying straight at the side: stopped, not swallowed.
+        float inside = 0;
+        p.pos.set(h.pos.plus(h.rot.rot(160, -5, 0))); V3 aim = h.pos.minus(p.pos); p.yaw = (float) Math.atan2(-aim.x, -aim.z); p.rot.set(Quat.yawPitchBank(p.yaw, 0, 0)); p.vel.set(p.rot.forward().times(140)); p.speed = 140;
+        for (int t = 0; t < 180; t++) { p.in.pitch = p.in.roll = 0; p.in.throttle = 1; w.step(); V3 q = h.rot.conj().rot(p.pos.minus(h.pos)); if (Math.abs(q.y + 5) < 7 && Math.abs(q.z) < 195) inside = Math.max(inside, 40 - Math.abs(q.x)); }
+        check(inside < 1, "Dreadnought hull is solid (at most " + inside + "m inside)");
+        // Bolts stop at the hull, and the reactor shrugs them off until the engines are gone.
+        V3 above = core.pos.plus(h.rot.rot(0, 60, 0));
+        float hp = core.hp; w.shoot(above, new V3(0, -460, 0), 50, 1, 0, 0, 0); for (int t = 0; t < 20; t++) w.step();
+        check(core.guarded && core.hp == hp, "Reactor is shielded while the engines run");
+        V3 side = h.pos.plus(h.rot.rot(120, -5, 0)), in = h.rot.rot(-460, 0, 0); int last = w.eventSeq; w.shoot(side, in, 50, 1, 0, 0, 0); for (int t = 0; t < 30; t++) w.step();
+        boolean struck = false; for (Event e : w.events) if (e.seq > last && e.type == World.EV_HIT && e.a == 0) struck = true;
+        check(struck, "Shots stop at the hull");
+        for (Body b : w.bodies) if (b.kind == World.B_ENGINE) for (int i = 0; i < 20 && b.alive; i++) { w.shoot(b.pos.plus(h.rot.rot(0, 0, 60)), h.rot.rot(0, 0, -460), 50, 1, 0, 0, 0); for (int t = 0; t < 12; t++) w.step(); }
+        check(find(w, World.B_ENGINE) == null && !core.guarded, "Engines can be shot out, and that opens the reactor");
+        for (int t = 0; t < 60 * 15; t++) w.step();
+        check(h.speed < 1, "Without engines it drifts to a stop (" + h.speed + " m/s)");
+        for (int i = 0; i < 40 && core.alive; i++) { w.shoot(core.pos.plus(h.rot.rot(0, 60, 0)), new V3(0, -460, 0), 50, 1, 0, 0, 0); for (int t = 0; t < 12; t++) w.step(); }
+        check(!core.alive && h.alive && w.state == World.RUNNING, "Killing the reactor starts the breakup");
+        p.pos.set(h.pos.plus(new V3(0, 400, 0)));
+        int t = 0; while (w.state == World.RUNNING && t++ < 600) w.step();
+        check(!h.alive && w.state == World.TEAM0_WON && t > 300 && t < 420, "It burns for six seconds, breaks up, and the mission is won");
+    }
+
+    static void upgrades() {
+        Config c = new Config(); c.mode = World.MODE_SURVIVAL; c.env = 0; c.seed = 9; c.roster.add(new Slot("P", 0, new Loadout(1, 0, 0), false)); c.roster.add(new Slot("B", 0, new Loadout(2, 0, 0), true));
+        World w = new World(c, true), twin = new World(c, false); Ship p = w.ships.get(0);
+        while (w.wave == 0) w.step();
+        int waves = 0, distinct = 0, right = 0;
+        boolean boss = false;
+        for (int k = 0; k < 11; k++) {
+            for (int g = 0; g < 400 && !w.waveClear(); g++) {
+                for (Ship s : w.ships) if (s.team == 1 && s.alive) w.hurt(s, 1e6f, 0, false);
+                if (w.capital().alive) { boss = true; for (Body b : w.bodies) if (b.parent >= 0 && b.alive && !b.guarded) { b.hp = 1; w.shoot(b.pos.plus(new V3(0, .5f, 0)), new V3(0, -60, 0), 50, 1, 0, 0, 0); } }
+                p.alive = true; p.hull = p.st.hull; p.pos.set(900, 900, 900); w.step(); if (g > 40) for (int z = 0; z < 5; z++) w.step();
+            }
+            w.step();
+            if (!w.perkOpen(p)) break;
+            int[] o = w.offers(p); twin.wave = w.wave; System.arraycopy(p.perks, 0, twin.ships.get(0).perks, 0, Data.PERKS);
+            if (java.util.Arrays.equals(o, twin.offers(twin.ships.get(0)))) right++;
+            if (o[0] != o[1] && o[1] != o[2] && o[0] != o[2]) distinct++;
+            int had = p.perks[o[1]]; p.in.pick = 2; p.in.pickWave = w.wave; w.step(); waves++;
+            if (p.perks[o[1]] != had + 1) { check(false, "Pick " + k + " was not applied"); break; }
+            int now = w.wave; for (int t = 0; t < 60 * 14 && w.wave == now; t++) w.step();
+        }
+        int total = 0; for (int v : p.perks) total += v; int bot = 0; for (int v : w.ships.get(1).perks) bot += v;
+        check(waves >= 10 && distinct == waves && right == waves, "Survival offers three different upgrades a wave, the same on host and client (" + waves + " waves)");
+        check(total == waves && bot >= waves - 1, "Pilots collect their upgrades (" + total + ", bot " + bot + ")");
+        check(boss, "A dreadnought joins every fifth wave");
+        Data.Stats st = p.st; Data.Stats base = new Data.Stats(p.loadout);
+        check(st.hull >= base.hull && st.shield >= base.shield && st.gunRate * st.gunDamage * st.speed * st.boostTime * st.ammo * st.hull * st.shield > base.speed * base.boostTime * base.ammo * base.hull * base.shield, "Upgrades make the ship better");
+        // Nobody picks: the first is given, and the game goes on.
+        int before = 0; for (int v : p.perks) before += v;
+        for (int g = 0; g < 400 && !w.perkOpen(p); g++) { for (Ship s : w.ships) if (s.team == 1 && s.alive) w.hurt(s, 1e6f, 0, false); if (w.capital().alive) for (Body b : w.bodies) b.alive = false; p.alive = true; p.hull = 50; w.step(); }
+        p.in.pick = 0; int now = w.wave; for (int t = 0; t < 60 * 16 && w.wave == now; t++) w.step();
+        int after = 0; for (int v : p.perks) after += v;
+        check(w.wave == now + 1 && after == before + 1, "An ignored offer picks itself and the next wave starts");
+    }
+
+    static void orders() {
+        Config c = new Config(); c.mode = World.MODE_TDM; c.env = 0; c.seed = 4; c.scoreLimit = 99;
+        c.roster.add(new Slot("P", 0, new Loadout(1, 0, 0), false));
+        for (int i = 0; i < 3; i++) c.roster.add(new Slot("W" + i, 0, new Loadout(1, 0, 0), true));
+        for (int i = 0; i < 4; i++) c.roster.add(new Slot("E" + i, 1, new Loadout(1, 0, 0), true));
+        World w = new World(c, true); Ship p = w.ships.get(0);
+        for (int i = 0; i < 4; i++) { Ship e = w.ships.get(4 + i); e.bot = false; e.pos.set(-300 + i * 200, 0, -300); e.in.throttle = 0; }
+        p.target = 7; p.in.buttons = World.BTN_ORDER; p.rot.set(Quat.yawPitchBank(0, 0, 0)); p.pos.set(300, 0, 300); w.step(); p.in.buttons = 0;
+        for (int t = 0; t < 70; t++) w.step();
+        int on = 0; for (int i = 1; i <= 3; i++) if (w.ships.get(i).goal == w.orderTarget[0]) on++;
+        check(w.order[0] == World.ORD_ATTACK && on == 3, "ATTACK sends every wingman at your target (" + on + " of 3)");
+        // Regroup, with the enemy far off: they come and stay close.
+        for (int i = 0; i < 4; i++) w.ships.get(4 + i).active = false;
+        for (int i = 0; i < 4; i++) w.ships.get(4 + i).alive = false;
+        w.step(); while (w.order[0] != World.ORD_REGROUP) { p.in.buttons = World.BTN_ORDER; w.step(); p.in.buttons = 0; w.step(); }
+        p.in.throttle = .6f; for (int t = 0; t < 60 * 20; t++) { p.in.roll = t % 600 < 150 ? .5f : 0; w.step(); }
+        float worst = 0; for (int t = 0; t < 60 * 10; t++) { w.step(); if (t % 60 == 0) for (int i = 1; i <= 3; i++) worst = Math.max(worst, w.ships.get(i).pos.dist(p.pos)); }
+        check(worst < 260, "REGROUP keeps wingmen in formation (at most " + (int) worst + "m away)");
+        check(!w.comm.isEmpty() && w.comm.get(w.comm.size() - 1).startsWith("W"), "A wingman answers: " + w.comm.get(w.comm.size() - 1));
+    }
+
+    static void modes() {
+        for (int e : new int[]{0, 1, 6, 7}) {
+            World w = pvp(World.MODE_KOTH, e, 40 + e); int t = 0; float far = -9999;
+            while (w.state == World.RUNNING && t < 60 * 300) { w.step(); t++; far = Math.max(far, Math.max(Math.abs(w.hillPos.x), Math.abs(w.hillPos.z)) + World.HILL_RADIUS - w.zone()[0]); }
+            nanCheck(w, "KOTH");
+            check(w.score[0] + w.score[1] > 40 && far < 0, String.format("King of the hill in %s: %d-%d after %ds", Data.ENVS[e].name, w.score[0], w.score[1], t / 60));
+        }
+        World w = pvp(World.MODE_DUEL, 0, 8); for (int i = 2; i < 8; i++) { w.ships.get(i).active = false; w.ships.get(i).alive = false; }
+        int t = 0; while (w.state == World.RUNNING && t < 60 * 900) { w.step(); t++; }
+        nanCheck(w, "DUEL");
+        check(w.state != World.RUNNING && Math.max(w.score[0], w.score[1]) == 3, String.format("A duel goes to three rounds: %d-%d in %ds", w.score[0], w.score[1], t / 60));
+    }
+
+    static void daily() {
+        boolean same = true, repeat = false; java.util.HashSet<Integer> twists = new java.util.HashSet<>(), envs = new java.util.HashSet<>(); int pt = -1, pe = -1;
+        for (long d = 20000; d < 20800; d++) {
+            Daily a = new Daily(d), b = new Daily(d);
+            same &= a.twist == b.twist && a.env == b.env && a.mission.name.equals(b.mission.name) && (a.loaner == null || a.loaner.encode().equals(b.loaner.encode()));
+            repeat |= a.twist == pt || a.env == pe; pt = a.twist; pe = a.env; twists.add(a.twist); envs.add(a.env);
+        }
+        check(same && !repeat && twists.size() == 7 && envs.size() == Data.ENVS.length, "Daily patrol is the same everywhere, and never repeats a twist or arena two days running");
+        int won = 0, played = 0, least = 1 << 30;
+        for (long d = 20450; d < 20464; d++) {
+            Daily day = new Daily(d); World w = new World(day.config("BOT", new Loadout(1, 0, 0, Data.MOD_SHIELD, Data.MOD_BURNER)), true); Ship p = w.ships.get(0); p.lives = 1; p.bot = true; p.human = true;
+            int t = 0; while (w.state == World.RUNNING && t < 60 * 400) { w.step(); t++; }
+            nanCheck(w, "Daily"); played++; if (w.state == World.TEAM0_WON) won++; least = Math.min(least, Daily.score(w, p, w.state == World.TEAM0_WON));
+            System.out.printf("     daily %-18s %-15s %-14s %-4s %3ds score %d%n", day.mission.name, Data.ENVS[day.env].name, Daily.TWIST_NAMES[day.twist], w.state == World.TEAM0_WON ? "win" : "lost", t / 60, Daily.score(w, p, w.state == World.TEAM0_WON));
+        }
+        check(won >= 2 && won < played, "Daily patrols can be won and lost (bot pilot " + won + "/" + played + ")");
+    }
+
+    /** A missile press just before the lock closes still fires; one long before it doesn't. */
+    static void asks() {
+        for (int early = 0; early < 2; early++) {
+            World w = solo(3); Ship p = w.ships.get(0);
+            for (Ship s : w.ships) if (s != p) { s.active = false; s.alive = false; }
+            Ship e = w.addShip("E", 1, new Loadout(1, 0, 0), false); e.human = false; w.spawn(e, true); e.in.throttle = 0; e.pos.set(p.pos.plus(p.rot.forward().times(500)));
+            int ammo = p.ammo, press = early == 0 ? 38 : 10; // The lock takes 48 steps.
+            for (int t = 0; t < 70; t++) { e.pos.set(p.pos.plus(p.rot.forward().times(500))); p.in.buttons = t >= press && t < press + 4 ? World.BTN_MISSILE : 0; w.step(); }
+            check(early == 0 ? p.ammo == ammo - 1 : p.ammo == ammo, early == 0 ? "A missile press a moment early still fires" : "A press long before the lock does nothing");
+        }
+    }
+
     public static void main(String[] a) {
         // Team deathmatch in every environment, all 8 ships, all gun and missile types.
         for (int e = 0; e < Data.ENVS.length; e++) {
@@ -45,7 +188,7 @@ public class SimTest {
         int wins = 0;
         for (int m = 1; m < Data.MISSIONS.length; m++) {
             Config c = new Config(); c.mode = World.MODE_CAMPAIGN; c.mission = m; c.seed = 21 + m; c.difficulty = 0;
-            c.roster.add(new Slot("YOU", 0, new Loadout(1, 0, m >= 14 ? Data.SEC_TORPEDO : 0, Data.MOD_SHIELD, Data.MOD_BURNER), true));
+            c.roster.add(new Slot("YOU", 0, new Loadout(1, 0, m >= 14 && m < 17 ? Data.SEC_TORPEDO : 0, Data.MOD_SHIELD, Data.MOD_BURNER), true));
             World w = new World(c, true);
             Ship p = w.ships.get(0); p.lives = 3; p.human = true; p.aim = 1;
             int t = 0;
@@ -88,6 +231,7 @@ public class SimTest {
             }
             check(worst < 300 && home > 0 && home < 60 * 12 && differ > 1, Data.ENVS[env].name + " edge " + (fighter == 1 ? "fighter" : "interceptor") + " face " + face + ": at most " + (int) worst + "m out, home in " + home / 60 + "s");
         }
+        capital(); upgrades(); orders(); modes(); daily(); asks();
         // Loadouts change stats and network garbage is rejected.
         { Loadout l = new Loadout(3, 1, 2, Data.MOD_SHIELD, Data.MOD_ARMOR); l.fighter = true;
           Data.Stats st = new Data.Stats(l), base = new Data.Stats(new Loadout(3, 0, 0));

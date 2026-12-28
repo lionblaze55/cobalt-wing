@@ -1,0 +1,64 @@
+package io.github.lionblaze55.cobaltwing.game;
+
+/**
+ * Turns motion sensor readings into steering. Fed by the Android layer; kept apart from it so it can be tested on
+ * any computer. Times are in nanoseconds.
+ */
+public final class Tilt {
+    private volatile float rawPitch, rawRoll, neutralPitch, neutralRoll;
+    private volatile boolean needCenter = true, have;
+    private long last;
+    private final float[] out = new float[2];
+
+    /** Keeps an angle between minus and plus half a turn. Without this, playing on your back flips the controls. */
+    private static float wrap(float a) {
+        while (a > Math.PI) a -= 2 * (float) Math.PI;
+        while (a < -Math.PI) a += 2 * (float) Math.PI;
+        return a;
+    }
+
+    /** ux, uy, uz: which way is up, seen from the phone. flipped: the screen is turned the other way round (rotation 270). */
+    public void feed(float ux, float uy, float uz, boolean flipped, long time) {
+        float sx = flipped ? uy : -uy, sy = flipped ? -ux : ux;
+        float roll = (float) Math.atan2(-sx, Math.sqrt(sy * sy + uz * uz)); // Turn the phone like a wheel. Right edge down is positive.
+        float pitch = (float) Math.atan2(uz, sy); // 0 is upright facing you. Larger is lying flatter.
+        // Light smoothing removes hand tremor. It works by time, so it feels the same whatever rate the sensor runs at.
+        float k = have ? 1 - (float) Math.exp(-Math.max(0, Math.min(.2f, (time - last) / 1e9f)) / .022f) : 1;
+        last = time;
+        rawRoll += (roll - rawRoll) * k;
+        rawPitch = wrap(rawPitch + wrap(pitch - rawPitch) * k);
+        have = true;
+        if (needCenter) { // However the phone is held now is level flight. A roll beyond 23 degrees is more likely a turn.
+            neutralPitch = pitch; neutralRoll = Math.abs(roll) < .4f ? roll : 0; rawPitch = pitch; rawRoll = roll; needCenter = false;
+        }
+    }
+    public void center() { needCenter = true; }
+
+    /** {pitch, roll} away from neutral, in radians. The top edge toward you climbs. */
+    public float[] read() {
+        out[0] = have ? wrap(neutralPitch - rawPitch) : 0;
+        out[1] = have ? rawRoll - neutralRoll : 0;
+        return out;
+    }
+
+    // ---- Shaking ---------------------------------------------------------------------------
+    private float jx, jy, jz; private long joltAt = Long.MIN_VALUE / 2, shakenAt = Long.MIN_VALUE / 2;
+    private volatile boolean shaken;
+
+    /**
+     * Acceleration without gravity. A shake is two sharp jolts in opposite directions within a third of a second:
+     * one jolt alone is just someone steering hard.
+     */
+    public void jolt(float x, float y, float z, long time) {
+        if (x * x + y * y + z * z < 13f * 13f) return;
+        boolean back = time - joltAt < 330000000L && x * jx + y * jy + z * jz < 0;
+        jx = x; jy = y; jz = z; joltAt = time;
+        if (back && time - shakenAt > 900000000L) { shakenAt = time; shaken = true; }
+    }
+    /** True once after a shake. An old one, from a menu, doesn't count. */
+    public boolean takeShake(long now) {
+        if (!shaken) return false;
+        shaken = false;
+        return now - shakenAt < 400000000L;
+    }
+}

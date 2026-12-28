@@ -30,6 +30,22 @@ public final class Data {
         new ShipClass("HUNTER", "", true, 90, 70, 145, 1.4f, 3f, 2, 1, 0, 10),
     };
     /** Index 0-3 are selectable. 4+ are the Hollow, flown only by the enemy. */
+    /**
+     * Where each ship's shots start, by shape: x, y, z. They leave its guns in turn. Each is in line with a barrel on
+     * the model in Ships, a little way ahead of it, so that a shot isn't born in the pilot's face.
+     */
+    public static final float[][][] MUZZLES = {
+        {{-2.2f, -1.1f, -8}, {2.2f, -1.1f, -8}},
+        {},
+        {{-.95f, -.52f, -8}, {.95f, -.52f, -8}},
+        {{-1.3f, -.5f, -8}, {1.3f, -.5f, -8}},
+        {},
+        {{-3.5f, 1.64f, -8}, {3.5f, 1.64f, -8}, {-3.5f, .96f, -8}, {3.5f, .96f, -8}},
+        {}, {},
+        {{0, 0, -3}},
+        {{0, -.1f, -6}},
+        {{-1.55f, -.1f, -8}, {1.55f, -.1f, -8}}
+    };
     public static final int PLAYABLE_SHIPS = 4, DART = 0, TALON = 1, BROADSIDE = 2, BULWARK = 3, DRONE = 4, RAIDER = 5, HUNTER = 6;
 
     // ---- Equipment ------------------------------------------------------------------------
@@ -54,6 +70,14 @@ public final class Data {
         "+2 barrel rolls that recharge faster, 25% less blast damage.", "Twice the boost, and it recharges faster.", "+18% turn and roll rate.",
         "Locks 40% faster. Better lead marker.", "6 seconds hidden from radar and locks.", "+40% hull."};
 
+    // ---- Survival upgrades ----------------------------------------------------------------
+    public static final int PERK_RATE = 0, PERK_DAMAGE = 1, PERK_SHIELD = 2, PERK_PLATING = 3, PERK_MAGAZINE = 4, PERK_TWIN = 5, PERK_ENGINES = 6, PERK_BOOST = 7, PERK_REGEN = 8, PERKS = 9;
+    public static final String[] PERK_NAMES = {"RAPID FIRE", "HEAVY ROUNDS", "BIGGER SHIELD", "PLATING", "MAGAZINE", "TWIN RACK", "ENGINES", "BOOST TANK", "FAST RECHARGE"};
+    public static final String[] PERK_INFO = {"Guns fire 18% faster.", "Guns hit 20% harder.", "25% more shield.", "25% more hull, and a full repair now.", "50% more missiles, and a refill now.",
+        "Missiles launch in pairs.", "7% faster and tighter turns.", "40% more boost.", "Shield comes back 40% faster."};
+    /** Each upgrade can be taken this many times. */
+    public static final int[] PERK_MAX = {3, 3, 3, 3, 2, 1, 3, 2, 3};
+
     // ---- Paint ----------------------------------------------------------------------------
     /** A paint job, earned with medal points. Lamps, engine glow and edge light always keep the team's color. */
     public static final class PaintJob {
@@ -73,7 +97,7 @@ public final class Data {
     };
     /** Bronze is worth 1, silver 2 and gold 3. Free flight has no medal. */
     public static int medalPoints(int[] medals) { int n = 0; for (int i = 1; i < medals.length; i++) n += medals[i]; return n; }
-    public static final int MOST_POINTS = 48; // Gold in every tutorial and mission.
+    public static final int MOST_POINTS = 54; // Gold in every tutorial and mission.
 
     /** One saved ship: hull choice plus fitted equipment. */
     public static final class Loadout {
@@ -136,9 +160,24 @@ public final class Data {
 
     /** Flight stats computed from a loadout. */
     public static final class Stats {
-        public final float hull, shield, regen, speed, turn, roll, lockScale, blastScale, boostTime, boostRegen, evadeRegen;
-        public final int ammo, evades, batteries;
-        public final boolean burner, cloak;
+        public float hull, shield, regen, speed, turn, roll, lockScale, blastScale, boostTime, boostRegen, evadeRegen;
+        public float gunRate = 1, gunDamage = 1, regenDelay = 4.5f;
+        public int ammo, evades, batteries;
+        public boolean burner, cloak, twin;
+        public Stats(Loadout l, int[] perks, int twist) {
+            this(l);
+            if (perks != null) {
+                gunRate = 1 + .18f * perks[PERK_RATE]; gunDamage = 1 + .2f * perks[PERK_DAMAGE];
+                shield *= 1 + .25f * perks[PERK_SHIELD]; hull *= 1 + .25f * perks[PERK_PLATING];
+                ammo = Math.round(ammo * (1 + .5f * perks[PERK_MAGAZINE])); twin = perks[PERK_TWIN] > 0;
+                speed *= 1 + .07f * perks[PERK_ENGINES]; turn *= 1 + .07f * perks[PERK_ENGINES];
+                boostTime *= 1 + .4f * perks[PERK_BOOST]; boostRegen /= 1 + .3f * perks[PERK_BOOST];
+                regen *= (1 + .25f * perks[PERK_SHIELD]) * (1 + .4f * perks[PERK_REGEN]); regenDelay = 4.5f / (1 + .4f * perks[PERK_REGEN]);
+            }
+            if (twist == Daily.NO_SHIELDS) { shield = 0; regen = 0; hull *= 1.3f; }
+            if (twist == Daily.FULL_THROTTLE) { speed *= 1.3f; turn *= 1.15f; }
+            if (twist == Daily.MISSILES) gunDamage *= .5f;
+        }
         public Stats(Loadout l) {
             ShipClass c = SHIPS[l.ship];
             hull = c.hull * (l.has(MOD_ARMOR) ? 1.4f : 1);
@@ -197,7 +236,7 @@ public final class Data {
     };
 
     // ---- Campaign -------------------------------------------------------------------------
-    public static final int OBJ_ELIMINATE = 0, OBJ_DEFEND = 1, OBJ_DESTROY = 2, OBJ_CORE_RUN = 3, OBJ_TRAINING = 4, OBJ_FREE = 5;
+    public static final int OBJ_ELIMINATE = 0, OBJ_DEFEND = 1, OBJ_DESTROY = 2, OBJ_CORE_RUN = 3, OBJ_TRAINING = 4, OBJ_FREE = 5, OBJ_CAPITAL = 6;
     /** Missions before this index are free flight and the tutorials. */
     public static final int FIRST_MISSION = 3;
 
@@ -209,6 +248,9 @@ public final class Data {
         /** Radio hints spoken a few seconds apart. Used by the tutorials. */
         public String[] tips;
         Mission tips(String... t) { tips = t; return this; }
+        /** How many dreadnoughts are on the field. */
+        public int capitals;
+        Mission capitals(int n) { capitals = n; return this; }
         Mission(String n, String brief, String goal, int env, int obj, int wing, int[][] waves, int transports, int gens, int turrets, int frigates) {
             name = n; this.brief = brief; this.goal = goal; this.env = env; objective = obj; wingmen = wing; this.waves = waves;
             this.transports = transports; generators = gens; this.turrets = turrets; this.frigates = frigates;
@@ -229,7 +271,8 @@ public final class Data {
                 "Press ROLL while you steer to one side. You slide that way, out of the line of fire.", "The arrows at the edge of the ring point at drones you cannot see.", "Slide the speed gauge down to turn tighter."),
         new Mission("DOGFIGHTING", "These drones shoot back. Use missiles, and break their locks when they fire at you.", "Destroy the live drones", E_ORBIT, OBJ_ELIMINATE, 0, w(1, 0, 0, 2, 0, 0), 0, 0, 0, 0)
             .tips("Keep a drone inside the ring. White brackets will close on it.", "When the brackets stop flashing, press the missile button.", "If MISSILE flashes, shake the phone or press ROLL. That breaks the lock.", "Shields recharge when you stay out of fire for a few seconds."),
-        new Mission("FIRST CONTACT", "Unknown craft crossed the lunar line. We call them the Hollow. Intercept them.", "Destroy all raiders", E_ORBIT, OBJ_ELIMINATE, 1, w(3, 0, 0), 0, 0, 0, 0),
+        new Mission("FIRST CONTACT", "Unknown craft crossed the lunar line. We call them the Hollow. Intercept them.", "Destroy all raiders", E_ORBIT, OBJ_ELIMINATE, 1, w(3, 0, 0), 0, 0, 0, 0)
+            .tips("Tap WING, top left, to give your wingman orders: attack your target, cover you, or form up."),
         new Mission("OUTER PATROL", "A second group followed the first. Expect a wave behind them.", "Clear both waves", E_ORBIT, OBJ_ELIMINATE, 1, w(3, 0, 0, 2, 2, 0), 0, 0, 0, 0),
         new Mission("ROCK HOPPING", "They are hiding in the Kuiper Belt. Fly tight and watch your nose.", "Clear the asteroid field", E_BELT, OBJ_ELIMINATE, 1, w(2, 2, 0, 3, 2, 0), 0, 0, 0, 0),
         new Mission("SALVAGE RUN", "Our transports are hauling parts out of Luna Shipyard. Keep them alive.", "Protect the transports", E_YARD, OBJ_DEFEND, 2, w(3, 1, 0, 2, 3, 0, 0, 4, 1), 3, 0, 0, 0),
@@ -243,6 +286,8 @@ public final class Data {
         new Mission("FRIGATE HUNT", "A Hollow frigate is anchoring in the rings. Bring torpedoes.", "Destroy the frigates", E_RINGS, OBJ_DESTROY, 3, w(0, 3, 2, 0, 2, 3), 0, 0, 2, 2),
         new Mission("THE CITADEL", "We found their fortress. Drop the shield generators so the fleet can move in.", "Destroy the shield generators", E_CITADEL, OBJ_DESTROY, 3, w(0, 4, 2, 0, 3, 3), 0, 4, 8, 0),
         new Mission("HEART OF THE CITADEL", "Shields are down. Hit the core, then get clear before it blows.", "Destroy the core and escape", E_CITADEL, OBJ_CORE_RUN, 3, w(0, 3, 3), 0, 0, 6, 0),
+        new Mission("FLAGSHIP", "Their flagship got away from the Citadel. Its reactor is shielded while the engines run. Knock out all three, then fly the trench.", "Sink the dreadnought", E_ORBIT, OBJ_CAPITAL, 3, w(2, 2, 0, 0, 3, 1), 0, 0, 0, 0).capitals(1),
+        new Mission("SHADOW OVER TITAN", "One last dreadnought is holding over Titan with everything they have left. End this.", "Sink the last dreadnought", E_SURFACE, OBJ_CAPITAL, 3, w(0, 3, 1, 0, 3, 2), 0, 0, 0, 0).capitals(1),
     };
 
     public static final String[] DIFFICULTY = {"CADET", "PILOT", "ACE"};

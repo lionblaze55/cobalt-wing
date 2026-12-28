@@ -1,5 +1,44 @@
 # Changelog
 
+## 0.11.0
+
+- **Dreadnoughts.** A Hollow warship almost five hundred meters long, with ten flak turrets. Two jaws reach out ahead
+  of its bow, a crowned tower stands over the stern, and a trench runs down its back under a row of ribs, along the
+  ship's spine, to the reactor. Shoot off its three engines and the shield around the reactor drops. Two new
+  missions, Flagship and Shadow over Titan, are built around one.
+- **Every ship is redesigned.** None of them is shaped like an airplane any more.
+  - The Dart is a needle of a cockpit in front of one great engine, with three fins.
+  - The Talon is a cockpit pod set back between two booms, each with a missile launcher at the front and an engine
+    at the back. Its wings sweep forward.
+  - The Broadside is an armored wedge under bent wings, with two heavy cannons at each bend.
+  - The Bulwark is three overlapping shells of armor with a shield emitter ring held out on each side.
+  - The Hollow drone is an eye gripped by three claws, the raider has jaws that reach past its nose, and the hunter
+    has more blades.
+  - Hulls have sharp edges, panel lines, painted bands, intakes, vents and guns you can see.
+- Shots now leave the gun barrels on each ship, one barrel after the other.
+- **Survival upgrades.** After each wave you get a quarter of your hull back and choose one of three upgrades: faster
+  or harder guns, more hull, missiles in pairs and so on. A dreadnought joins every fifth wave. The game remembers
+  the furthest wave you've reached.
+- **Daily patrol.** A new mission every day with a twist, such as no shields or a borrowed ship. It is the same on
+  every phone, so you can compare scores. One ship, one life, as many tries as you like.
+- **Wing orders.** Tap WING to have your wingmen attack your target, cover you or form up.
+- **King of the Hill and Duel,** alone or with friends.
+- **Kill cam.** The game slows down when you bring down an ace or a dreadnought, and when the match is decided. If
+  you're shot down you see how it happened while you wait. Tap to skip it, or turn it off in Settings.
+- **Controls:**
+  - BOOST is on the left with tilt controls, so you can boost and fire together. Tap it and it keeps running, or hold
+    it as before.
+  - A button stays pressed when your thumb drifts off its edge, and a thumb on the stick or the speed gauge no
+    longer sets off a button it slides over.
+  - ROLL or a missile pressed a moment too early goes off as soon as it can, instead of doing nothing.
+  - The stick no longer jerks the ship when you touch down near the edge of the screen.
+  - Tilt works lying on your back, feels the same on every phone, and starts from however you hold the phone when
+    you leave the pause menu. CENTER now also resets left and right.
+  - Shaking to roll takes a real back-and-forth shake. One hard turn doesn't set it off.
+  - Android's back swipe no longer interrupts a flight, and buttons can't get stuck when Android takes over the screen.
+- Missile lock time and tilt sensitivity haven't changed.
+- Multiplayer needs 0.11.0 on every phone.
+
 ## 0.10.0
 
 - **New music.** Nine pieces in place of the single loop: a title theme, hangar, briefing, four battle pieces for
