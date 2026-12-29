@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.13.0
+
+- **A calmer pace, closer to StarPagga.** Measured against footage of the original, our ships turned almost twice as
+  fast as its hardest steady turns. Everything now flies 30% slower and turns 35% slower, so your aim, the width of
+  your turns and how far you tilt or push the stick stay as they were. Shots and missiles slowed down by the same share.
+- **Boost adds 45%** to your speed and no longer 65%.
+- Missions start with the two sides a little closer together, so the first shots come about as soon as before.
+- The breaks between missile locks grew to match: 25 seconds on Cadet, 16 on Pilot, 9 on Ace.
+- Multiplayer needs 0.13.0 on every phone.
+
 ## 0.12.1
 
 - **Enemies take turns.** Every Hollow pilot in range used to lock on to you at once, in under a second, and start over

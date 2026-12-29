@@ -620,7 +620,7 @@ public final class App {
         ui.text(l.fighter ? "ROLL AND PULL" : "BANK TO TURN", sx + 156, sy - 1, 6.5f, Ui.DIM, 1, 2);
         statBar("HULL", st.hull / 240, sx + 8, sy + 12);
         statBar("SHIELD", st.shield / 250, sx + 8, sy + 26);
-        statBar("SPEED", st.speed / 170, sx + 8, sy + 40);
+        statBar("SPEED", st.speed / (170 * Data.PACE), sx + 8, sy + 40);
         statBar("TURN", st.turn / 2.1f, sx + 8, sy + 54);
         ui.text("GUNS " + c.guns + "  PYLONS " + c.pylons + "  BAYS " + c.modules, sx + 8, sy + 70, 6.5f, Ui.DIM, 1, 0);
         ui.text("AMMO " + st.ammo + "  ROLLS " + st.evades, sx + 8, sy + 84, 6.5f, Ui.DIM, 1, 0);
@@ -1309,7 +1309,7 @@ public final class App {
         if (boosting && !wasBoosting) synth.play(Synth.S_BOOST, .55f);
         if (!boosting && wasBoosting && me.alive) synth.play(Synth.S_BOOST_END, .4f);
         wasBoosting = boosting;
-        synth.enginePitch = me.alive ? me.speed / 220f : 0;
+        synth.enginePitch = me.alive ? me.speed / (220 * Data.PACE) : 0;
         float danger = 0;
         for (Ship s : world.ships) if (s.alive && s.team != me.team && s.pos.dist(me.pos) < 600) danger += .3f;
         for (World.Missile m : world.missiles) if (m.target == me.id && me.alive) danger += .4f;

@@ -4,6 +4,14 @@ package io.github.lionblaze55.cobaltwing.core;
 public final class Data {
     private Data() {}
 
+    // ---- Pace -----------------------------------------------------------------------------
+    /**
+     * How fast everything flies and turns, against the numbers in the tables below. Set from StarPagga footage: its
+     * hardest steady turns move the stars by about .6 of the screen's height a second (single moments reach .9), and
+     * this makes a Talon's full turn .73. Speed and turning go together, so turns are as wide as the tables say.
+     */
+    public static final float PACE = .7f, PACE_TURN = .65f, BOOST = 1.45f;
+
     // ---- Ships ----------------------------------------------------------------------------
     public static final class ShipClass {
         public final String name, blurb;
@@ -53,7 +61,7 @@ public final class Data {
     public static final String[] GUN_NAMES = {"PULSE CANNON", "BEAM LASER", "SCATTER GUN"};
     public static final String[] GUN_INFO = {
         "Fast all-rounder. Easy to land hits.", "Slow, heavy, near-instant bolts.", "Three bolts per shot. Short range."};
-    public static final float[] GUN_DMG = {9, 26, 6}, GUN_ROF = {8, 3, 5}, GUN_SPEED = {460, 950, 400}, GUN_LIFE = {1.7f, 1.0f, 1.1f};
+    public static final float[] GUN_DMG = {9, 26, 6}, GUN_ROF = {8, 3, 5}, GUN_SPEED = {330, 680, 285}, GUN_LIFE = {2.35f, 1.4f, 1.55f};
 
     public static final int SEC_MISSILE = 0, SEC_ANTIMATTER = 1, SEC_TORPEDO = 2;
     public static final String[] SEC_NAMES = {"HOMING MISSILE", "ANTI-MATTER MISSILE", "FUSION TORPEDO"};
@@ -183,9 +191,9 @@ public final class Data {
             hull = c.hull * (l.has(MOD_ARMOR) ? 1.4f : 1);
             shield = c.shield * (l.has(MOD_SHIELD) ? 1.45f : 1);
             regen = shield * (l.has(MOD_SHIELD) ? 0.10f : 0.06f);
-            speed = c.speed;
+            speed = c.speed * PACE;
             float t = l.has(MOD_THRUST) ? 1.18f : 1;
-            turn = c.turn * t * (l.fighter && l.ship < PLAYABLE_SHIPS ? 1.2f : 1); roll = c.roll * t;
+            turn = c.turn * PACE_TURN * t * (l.fighter && l.ship < PLAYABLE_SHIPS ? 1.2f : 1); roll = c.roll * t;
             lockScale = (l.has(MOD_COMPUTER) ? 0.6f : 1) * (l.ship == TALON ? 0.6f : 1);
             blastScale = l.has(MOD_MATRIX) ? 0.75f : 1;
             ammo = c.pylons * SEC_PER_PYLON[l.secondary];
@@ -300,7 +308,7 @@ public final class Data {
      * times as long as yours, their missiles turn DIFF_CHASE times as well (at .2 any hard turn shakes them, at .5 none
      * does), and DIFF_GUNS of them may shoot at once.
      */
-    public static final float[] DIFF_CALM = {18, 11, 6}, DIFF_LOCK = {2.6f, 2, 1.4f}, DIFF_CHASE = {.24f, .29f, .37f};
+    public static final float[] DIFF_CALM = {25, 16, 9}, DIFF_LOCK = {2.6f, 2, 1.4f}, DIFF_CHASE = {.29f, .32f, .37f};
     public static final int[] DIFF_GUNS = {1, 2, 3};
     public static final float[] DIFF_ENEMY_AIM = {0.55f, 0.8f, 1f};
 }

@@ -57,7 +57,7 @@ Once a missile is in the air a harsher alarm sounds and MISSILE flashes. A roll 
 until it is close, turn as hard as you can and hold BOOST. One that flies past you doesn't come back.
 
 Computer pilots take turns. Only one at a time goes for a lock on you, and after a missile, a roll or a broken lock the
-others hold off for a while: 18 seconds on Cadet, 11 on Pilot and 6 on Ace.
+others hold off for a while: 25 seconds on Cadet, 16 on Pilot and 9 on Ace.
 
 ## Interceptors and fighters
 

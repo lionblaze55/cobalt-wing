@@ -74,8 +74,8 @@ public class SimTest {
             for (int run = 0; run < 24; run++) {
                 p.alive = true; p.hull = p.st.hull; p.kickYaw = p.kickPitch = 0; p.in.buttons = 0;
                 p.pos.set(h.pos.plus(h.rot.rot((run % 5 - 2) * 4 * S, 12 * S, (-180 + run * 8) * S)));
-                p.yaw = h.yaw + 3.14159f + (run - 11.5f) * .09f; p.pitch = (run % 4 - 1.5f) * .2f; p.bank = 0; p.speed = 130;
-                p.rot.set(Quat.yawPitchBank(p.yaw, p.pitch, 0)); p.vel.set(p.rot.forward().times(130));
+                p.yaw = h.yaw + 3.14159f + (run - 11.5f) * .09f; p.pitch = (run % 4 - 1.5f) * .2f; p.bank = 0; p.speed = p.st.speed;
+                p.rot.set(Quat.yawPitchBank(p.yaw, p.pitch, 0)); p.vel.set(p.rot.forward().times(p.speed));
                 for (int t = 0; t < 240; t++) {
                     V3 was = p.rot.forward(); p.hull = p.st.hull; float sp = p.vel.len();
                     p.in.pitch = p.in.roll = 0; p.in.throttle = .8f; w.step();
@@ -100,7 +100,7 @@ public class SimTest {
                 for (Ship s : w.ships) if (s != p) { s.active = false; s.alive = false; }
                 for (Body o : w.bodies) if (o.kind == what[k][1] && (b == null || o.kind == World.B_HULL && skip-- > 0)) b = o;
                 V3 d = new V3(r.nextFloat() - .5f, (r.nextFloat() - .5f) * .8f, r.nextFloat() - .5f).norm(); p.pos.set(b.pos.plus(d.times(k == 3 ? 700 : b.radius + 220)));
-                V3 f = b.pos.minus(p.pos).norm(); p.yaw = (float) Math.atan2(-f.x, -f.z); p.pitch = (float) Math.asin(f.y); p.bank = 0; p.rot.set(Quat.yawPitchBank(p.yaw, p.pitch, 0)); p.speed = 110; p.vel.set(f.times(110));
+                V3 f = b.pos.minus(p.pos).norm(); p.yaw = (float) Math.atan2(-f.x, -f.z); p.pitch = (float) Math.asin(f.y); p.bank = 0; p.rot.set(Quat.yawPitchBank(p.yaw, p.pitch, 0)); p.speed = p.st.speed; p.vel.set(f.times(p.speed));
                 for (int t = 0; t < 600 && p.alive; t++) {
                     for (Body o : w.bodies) o.cd = 9; // Hold fire
                     float had = p.shield + p.hull; p.in.pitch = p.in.roll = 0; p.in.throttle = 1; p.fuel = 1; p.in.buttons = boost == 1 ? World.BTN_BOOST : 0; w.step();

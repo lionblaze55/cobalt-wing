@@ -428,7 +428,7 @@ public final class World {
 
     // ---- Spawning -------------------------------------------------------------------------
     public void spawn(Ship s, boolean first) {
-        float a = env.arena * (cfg.mode == MODE_DUEL ? .3f : .55f); // Duels start closer.
+        float a = env.arena * (cfg.mode == MODE_DUEL ? .26f : .48f); // Duels start closer.
         float side = s.team == 0 ? 1 : -1;
         float z = side * a + (rng.nextFloat() - .5f) * 100;
         float x = (s.id % 6 - 2.5f) * 45 + (rng.nextFloat() - .5f) * 16;
@@ -552,7 +552,7 @@ public final class World {
         // Every ship can boost. It needs a little in the tank to start, then runs until empty.
         s.boosting = in.held(BTN_BOOST) && (s.boosting ? s.fuel > 0 : s.fuel > .15f);
         if (s.boosting) s.fuel = Math.max(0, s.fuel - dt / s.st.boostTime); else s.fuel = Math.min(1, s.fuel + dt / s.st.boostRegen);
-        float target = s.st.speed * (.3f + .7f * s.throttle) * (s.boosting ? 1.65f : 1);
+        float target = s.st.speed * (.3f + .7f * s.throttle) * (s.boosting ? Data.BOOST : 1);
         s.speed += (target - s.speed) * Math.min(1, dt * (s.boosting ? 3.2f : 1.8f));
         if (s.rollT > 0) { // A barrel roll slides the ship about 20 meters along its wing.
             s.rollT -= dt;
@@ -592,7 +592,7 @@ public final class World {
                 s.pos.y = h + 2;
                 s.vel.y = Math.abs(s.vel.y) + 40;
                 deflect(s, new V3(0, 1, 0), .5f);
-                if (authoritative) hurt(s, 30 * Math.max(.4f, s.speed / 140f), -1, false);
+                if (authoritative) hurt(s, 30 * Math.max(.4f, s.speed / (140 * Data.PACE)), -1, false);
             }
         }
     }
@@ -629,7 +629,7 @@ public final class World {
         s.crashT = .6f;
         if (!authoritative) return;
         emit(EV_HIT, 4, s.id, s.pos.x - n.x * SHIP_RADIUS, s.pos.y - n.y * SHIP_RADIUS, s.pos.z - n.z * SHIP_RADIUS, -1, 0, 0);
-        hurt(s, 10 + into * into / 170, -1, false);
+        hurt(s, 10 + into * into / 78, -1, false);
     }
 
     private void bounce(Ship s, V3 c, float d) {
@@ -966,7 +966,7 @@ public final class World {
             Missile m = missiles.get(i);
             m.life -= DT;
             boolean torp = m.kind == Data.SEC_TORPEDO;
-            float maxSp = torp ? 230 : 300;
+            float maxSp = (torp ? 230 : 300) * Data.PACE;
             if (!authoritative) {
                 m.netPos.addScaled(m.vel, DT);
                 m.pos.lerpTo(m.netPos, .25f);
@@ -977,14 +977,14 @@ public final class World {
                 V3 tp = targetPos(m.target), tv = targetVel(m.target);
                 float tti = tp.dist(m.pos) / maxSp;
                 V3 want = tp.plus(tv.times(Math.min(tti, 2))).minus(m.pos).norm();
-                float turn = (m.kind == Data.SEC_ANTIMATTER ? 1.15f : 1.7f) * DT;
+                float turn = (m.kind == Data.SEC_ANTIMATTER ? 1.15f : 1.7f) * Data.PACE * DT;
                 if (m.target < BODY_ID && ships.get(m.target).human && m.owner >= 0 && ships.get(m.owner).bot) {
                     turn *= Data.DIFF_CHASE[cfg.difficulty];
                     if (dir.dot(tp.minus(m.pos).norm()) < 0) { m.target = -1; m.life = Math.min(m.life, 1.2f); } // Flown past: a person who out-turns one is rid of it.
                 }
                 dir = dir.plus(want.minus(dir).times(Math.min(1, turn * 3))).norm();
             } else if (m.target >= 0) m.target = -1;
-            float sp = Math.min(maxSp, m.vel.len() + 170 * DT);
+            float sp = Math.min(maxSp, m.vel.len() + 170 * Data.PACE * DT);
             m.vel.set(dir.times(sp));
             V3 from = new V3(m.pos);
             m.pos.addScaled(m.vel, DT); m.netPos.set(m.pos);
@@ -1042,11 +1042,11 @@ public final class World {
             }
             if (best == null) { b.cd = .6f; continue; }
             b.cd = (b.kind == B_FRIGATE ? .45f : onHull ? 1.5f + rng.nextFloat() * .5f : 1.05f) * (cfg.mode == MODE_CAMPAIGN ? 1.3f - cfg.difficulty * .15f : 1);
-            float sp = 430;
+            float sp = (430) * Data.PACE;
             V3 to = best.pos.plus(best.vel.times((float) Math.sqrt(bd) / sp));
             V3 dir = to.minus(b.pos).norm();
             dir = dir.plus(new V3(rng.nextFloat() - .5f, rng.nextFloat() - .5f, rng.nextFloat() - .5f).times(.05f)).norm();
-            shoot(b.pos.plus(dir.times(b.radius + 3)), dir.times(sp), 5, 2.6f, b.team, -1, 0);
+            shoot(b.pos.plus(dir.times(b.radius + 3)), dir.times(sp), 5, 3.7f, b.team, -1, 0);
         }
     }
 

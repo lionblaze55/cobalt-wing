@@ -60,7 +60,7 @@ public final class Bot {
         float noseNow = aimAt.minus(s.pos).norm().dot(s.rot.forward());
         s.extendT -= dt;
         if (isCombat && s.extendT < -1.5f && (dist < 130 || (dist < 280 && noseNow < .55f))) {
-            s.extendT = 2.4f + (s.id % 4) * .35f;
+            s.extendT = 3.2f + (s.id % 4) * .35f;
             s.extendDir.set(s.rot.forward().plus(s.rot.right().times(s.id % 2 == 0 ? .5f : -.5f)).plus(s.rot.up().times(.25f)).norm());
         }
         Ship boss = isCombat ? null : escort(w, s);
@@ -123,7 +123,7 @@ public final class Bot {
         if (person) { btn &= ~World.BTN_MISSILE; if (s.lockHeld > .4f && s.missileCd <= 0 && skill > 0 && s.pos.dist(w.ships.get(s.target).pos) < 1000) btn |= World.BTN_MISSILE; } // World paces these.
         if (s.loadout.secondary == Data.SEC_TORPEDO && isCombat && s.goal >= World.BODY_ID && nose > .99f && dist < 700) btn |= World.BTN_MISSILE;
         if (s.evades > 0 && s.evadeCd <= 0 && (rollNow || missileInbound(w, s) && (w.tick / 120 + s.id * 7) % 100 < skill * 28)) btn |= World.BTN_EVADE; // Bots only see some missiles coming.
-        if ((extending || breaking || s.jinkT > 0 || (dist > 500 && nose > .9f)) && (s.boosting ? s.fuel > .03f : s.fuel > .5f)) btn |= World.BTN_BOOST;
+        if ((breaking || extending || dist > 600 && nose > .9f) && (s.boosting ? s.fuel > .03f : s.fuel > .5f)) btn |= World.BTN_BOOST;
         if (boss != null && dist > 420 && nose > .9f && (s.boosting ? s.fuel > .03f : s.fuel > .5f)) btn |= World.BTN_BOOST;
         if (s.batteries > 0 && s.shield < s.st.shield * .2f) btn |= World.BTN_BATTERY;
         if (s.st.cloak && s.hull < s.st.hull * .5f) btn |= World.BTN_CLOAK;
