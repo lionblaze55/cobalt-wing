@@ -53,7 +53,11 @@ hear low blips that speed up, ENEMY LOCKING shows under the reticle with a bar t
 screen its arrow turns amber and grows. When the lock is complete the blips double, the words turn red and say LOCKED ON
 YOU, and a missile can come at any moment. Turn hard out of its sights or roll, and it has to start over.
 
-Once a missile is in the air a harsher alarm sounds and MISSILE flashes. A roll still shakes it off.
+Once a missile is in the air a harsher alarm sounds and MISSILE flashes. A roll always shakes it off. So can flying: wait
+until it is close, turn as hard as you can and hold BOOST. One that flies past you doesn't come back.
+
+Computer pilots take turns. Only one at a time goes for a lock on you, and after a missile, a roll or a broken lock the
+others hold off for a while: 18 seconds on Cadet, 11 on Pilot and 6 on Ace.
 
 ## Interceptors and fighters
 

@@ -55,6 +55,9 @@ public final class World {
         public float lockT; public boolean alive, active, boosting, ace;
         public float kickYaw, kickPitch; // What is left of the last knock
         public float crashT; // Seconds until another crash counts
+        /** For a person: the one computer pilot allowed to lock on to them now, or -1, and how long until another may try. */
+        public int hunter = -1; public float calmT; float huntT, huntPeak;
+        public float lockHeld; // How long its lock has been complete
         public float rollT, rollDir = 1, evadeRegen, streakT; public int streak;
         public final Input in = new Input();
         /** Survival upgrades taken, by kind, and the last wave one was taken after. */
@@ -443,6 +446,7 @@ public final class World {
         s.hull = s.st.hull; s.shield = s.st.shield; s.ammo = s.st.ammo; s.evades = s.st.evades; s.batteries = s.st.batteries;
         s.alive = true; s.fuel = 1; s.cloakT = 0; s.cloakCd = 0; s.lockT = 0; s.target = -1; s.boundaryT = 0; s.throttle = .7f;
         s.in.missileAsk = s.in.evadeAsk = 9; s.reload = 0;
+        s.hunter = -1; s.calmT = Data.DIFF_CALM[cfg.difficulty] * .6f; s.lockHeld = 0;
         s.rollT = 0; s.evadeRegen = 0; s.streak = 0; s.streakT = 0; s.ace = false; s.jinkT = 0; s.breakT = 0; s.chasedT = 0;
         s.in.throttle = .7f;
     }
@@ -642,6 +646,7 @@ public final class World {
     private void combat(Ship s, float dt) {
         s.gunCd -= dt; s.missileCd -= dt; s.evadeCd -= dt; s.regenDelay -= dt; s.cloakT -= dt; s.cloakCd -= dt;
         if (s.regenDelay <= 0 && s.shield < s.st.shield) s.shield = Math.min(s.st.shield, s.shield + s.st.regen * dt);
+        if (s.human) watchHunter(s, dt);
         updateLock(s, dt);
         Input in = s.in;
         if (in.held(BTN_FIRE) && s.gunCd <= 0) fireGun(s);
@@ -658,6 +663,7 @@ public final class World {
             emit(EV_FLARE, s.id, s.rollDir > 0 ? 1 : 0, s.pos.x, s.pos.y, s.pos.z, 0, 0, 0);
             for (Missile m : missiles) if (m.target == s.id) m.target = -1;
             for (Ship o : ships) if (o.target == s.id) o.lockT = 0;
+            calm(s, 1);
         }
         if (s.evades < s.st.evades) { s.evadeRegen += dt; if (s.evadeRegen >= s.st.evadeRegen) { s.evades++; s.evadeRegen = 0; } } else s.evadeRegen = 0;
         if (s.streakT > 0) { s.streakT -= dt; if (s.streakT <= 0) s.streak = 0; }
@@ -716,10 +722,41 @@ public final class World {
         if (best >= 0 && need > 0 && s.ammo > 0) {
             V3 tp = targetPos(best);
             float dot = tp.minus(s.pos).norm().dot(f);
+            Ship prey = s.bot && best < BODY_ID && ships.get(best).human ? ships.get(best) : null;
+            if (prey != null) need *= Data.DIFF_LOCK[cfg.difficulty];
             // Timed from StarPagga footage: brackets close on a target inside the ring in roughly 0.5 to 1 second.
-            if (dot > LOCK_CONE && tp.dist(s.pos) < 1300) s.lockT = Math.min(1, s.lockT + dt / need);
+            if (dot > LOCK_CONE && tp.dist(s.pos) < 1300 && (prey == null || mayHunt(s, prey))) s.lockT = Math.min(1, s.lockT + dt / need);
             else s.lockT = Math.max(0, s.lockT - dt * 3); // Brackets fall away quickly, as in the original footage.
         } else s.lockT = 0;
+        s.lockHeld = s.lockT >= 1 ? s.lockHeld + dt : 0;
+    }
+
+    // ---- Taking turns -----------------------------------------------------------------------
+    // Left to themselves, every computer pilot in range would lock on to the same person at once, and again the moment
+    // they shook one off. These make them take turns.
+    /** Whether a computer pilot may go for a lock on a person. The first to ask when things are calm gets to. */
+    private boolean mayHunt(Ship s, Ship prey) {
+        if (prey.hunter == s.id) return true;
+        if (prey.hunter >= 0 || prey.calmT > 0 || s.pos.dist(prey.pos) > 950) return false;
+        for (Missile m : missiles) if (m.target == prey.id) return false;
+        prey.hunter = s.id; prey.huntT = 0; prey.huntPeak = 0;
+        return true;
+    }
+    /** Nobody goes for a lock on this person for a while: part of the full time for the difficulty. */
+    private void calm(Ship prey, float part) { prey.hunter = -1; prey.calmT = Math.max(prey.calmT, part * Data.DIFF_CALM[cfg.difficulty]); }
+    private void watchHunter(Ship prey, float dt) {
+        if (prey.calmT > 0) prey.calmT -= dt;
+        if (prey.hunter < 0) return;
+        Ship h = ships.get(prey.hunter);
+        prey.huntT += dt; prey.huntPeak = Math.max(prey.huntPeak, h.lockT);
+        boolean lost = !h.alive || !h.active || h.team == prey.team || h.target != prey.id || h.lockT <= 0 && prey.huntT > .3f || h.lockHeld > 3;
+        if (lost) { h.lockT = 0; calm(prey, prey.huntPeak > .3f ? .6f : .12f); } // Shaking one off early earns less of a break than a missile does.
+    }
+    /** Whether a computer pilot may shoot at a person now: only the closest few do. */
+    boolean mayShoot(Ship s, Ship prey) {
+        float d = s.pos.dist2(prey.pos); int closer = 0;
+        for (Ship o : ships) if (o != s && o.bot && o.alive && o.active && o.team == s.team && o.goal == prey.id && o.pos.dist2(prey.pos) < d) closer++;
+        return closer < Data.DIFF_GUNS[cfg.difficulty];
     }
 
     /** The enemy closest to a missile lock on s, or null. Its lockT says how close: 1 means it can fire. */
@@ -782,7 +819,8 @@ public final class World {
         if (s.ammo <= 0 || s.missileCd > 0) return false;
         int k = s.loadout.secondary;
         if (k != Data.SEC_TORPEDO && (s.lockT < 1 || s.target < 0)) return false;
-        s.ammo--; s.missileCd = k == Data.SEC_MISSILE ? .55f : 1.4f; s.lockT = 0;
+        s.ammo--; s.missileCd = k == Data.SEC_MISSILE ? .55f : 1.4f; s.lockT = 0; s.lockHeld = 0;
+        if (s.bot && s.target >= 0 && s.target < BODY_ID && ships.get(s.target).human) calm(ships.get(s.target), 1);
         launch(s, k, 0);
         if (s.st.twin) launch(s, k, 3); // The second one of a pair is free.
         return true;
@@ -940,6 +978,10 @@ public final class World {
                 float tti = tp.dist(m.pos) / maxSp;
                 V3 want = tp.plus(tv.times(Math.min(tti, 2))).minus(m.pos).norm();
                 float turn = (m.kind == Data.SEC_ANTIMATTER ? 1.15f : 1.7f) * DT;
+                if (m.target < BODY_ID && ships.get(m.target).human && m.owner >= 0 && ships.get(m.owner).bot) {
+                    turn *= Data.DIFF_CHASE[cfg.difficulty];
+                    if (dir.dot(tp.minus(m.pos).norm()) < 0) { m.target = -1; m.life = Math.min(m.life, 1.2f); } // Flown past: a person who out-turns one is rid of it.
+                }
                 dir = dir.plus(want.minus(dir).times(Math.min(1, turn * 3))).norm();
             } else if (m.target >= 0) m.target = -1;
             float sp = Math.min(maxSp, m.vel.len() + 170 * DT);

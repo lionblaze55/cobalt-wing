@@ -732,7 +732,7 @@ public final class App {
         y += heading("MISSILES", x2, y);
         y += ui.wrapped("Bring a target inside the ring. White brackets close on it in about a second. When they stop flashing and the missile button lights up, fire. Torpedoes need no lock.", x2, y, w, 8, Ui.INK, 1) + 6;
         y += heading("ROLL AND BOOST", x2, y);
-        y += ui.wrapped("ROLL is a barrel roll to the side you are steering. It dodges fire and shakes off missiles and locks. Blips and ENEMY LOCKING mean someone is about to have you in their sights: turn hard or roll. Rolls and BOOST both recharge.", x2, y, w, 8, Ui.INK, 1) + 6;
+        y += ui.wrapped("ROLL is a barrel roll to the side you are steering. It dodges fire and shakes off missiles and locks. Blips and ENEMY LOCKING mean someone is about to have you in their sights: turn away. Turning hard with BOOST can also outrun a missile. Rolls and BOOST both recharge.", x2, y, w, 8, Ui.INK, 1) + 6;
         y += heading("THROTTLE", x2, y);
         ui.wrapped("Slide on the gauge at the right edge. Slower turns tighter. Tap BOOST to keep it running, or hold it.", x2, y, w, 8, Ui.INK, 1);
     }

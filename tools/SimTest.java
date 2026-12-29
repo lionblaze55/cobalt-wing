@@ -126,7 +126,7 @@ public class SimTest {
 
         w = solo(4); p = w.ships.get(0); for (int t = 0; t < 300; t++) w.step();
         Ship e = null; for (Ship s : w.ships) if (s != p) { s.alive = false; if (s.team == 1 && e == null) e = s; }
-        e.setLoadout(new Loadout(Data.RAIDER, 0, Data.SEC_MISSILE)); e.alive = e.active = true; e.ammo = 5; e.lockT = 0; e.missileCd = 0;
+        e.setLoadout(new Loadout(Data.RAIDER, 0, Data.SEC_MISSILE)); e.alive = e.active = true; e.ammo = 5; e.lockT = 0; e.missileCd = 0; p.calmT = 0;
         int heard = -1, can = -1;
         for (int t = 0; t < 180 && can < 0; t++) {
             e.pos.set(p.pos.plus(p.rot.rot(0, 0, 400))); e.rot.set(p.rot); e.yaw = p.yaw; e.pitch = p.pitch; e.bank = p.bank;
@@ -135,6 +135,25 @@ public class SimTest {
         check(heard >= 0 && can - heard > 30, String.format("A lock on you is noticed %.2f seconds before it is complete", (can - heard) / 60f));
         e.rot.set(p.rot.mul(Quat.axis(0, 1, 0, 2))); e.yaw = p.yaw + 2; e.lockT = 1; for (int t = 0; t < 30; t++) { e.pos.set(p.pos.plus(p.rot.rot(0, 0, 400))); w.step(); }
         check(w.lockingOn(p) == null, "And the warning ends when it loses sight of you");
+    }
+
+    /** A crowd of missile carriers takes turns at a person: one lock at a time, a break after each missile, a roll always ready. */
+    static void pressure() {
+        for (int diff = 0; diff < 3; diff++) {
+            int shots = 0, bare = 0, two = 0; float closest = 999, minutes = 0;
+            for (int seed = 0; seed < 5; seed++) {
+                Config c = new Config(); c.mode = World.MODE_CAMPAIGN; c.mission = 13; c.seed = seed; c.difficulty = diff; c.roster.add(new Slot("P", 0, new Loadout(1, 0, 0, Data.MOD_SHIELD), true));
+                World w = new World(c, true); Ship p = w.ships.get(0); p.human = true; p.lives = 9; java.util.HashSet<Missile> seen = new java.util.HashSet<>(); float last = -99;
+                for (int t = 0; t < 60 * 120 && w.state == World.RUNNING; t++) {
+                    w.step(); if (!p.alive) { last = -99; continue; }
+                    minutes += 1 / 3600f; int on = 0;
+                    for (Ship s : w.ships) if (s.alive && s.active && s.team == 1 && s.target == p.id && s.lockT > .1f) on++;
+                    if (on > 1) two++;
+                    for (Missile m : w.missiles) if (m.target == p.id && seen.add(m)) { shots++; if (p.evades < 1) bare++; if (last > 0) closest = Math.min(closest, w.time - last); last = w.time; }
+                }
+            }
+            check(two == 0 && shots > 3 && bare <= shots / 10 && closest >= Data.DIFF_CALM[diff] * .99f, String.format("%s: %.1f missiles a minute at you in Canyon Sweep, never closer than %.0f s, with a roll ready for %d of %d", Data.DIFFICULTY[diff], shots / minutes, closest, shots - bare, shots));
+        }
     }
 
     static void upgrades() {
@@ -317,7 +336,7 @@ public class SimTest {
             }
             check(worst < 300 && home > 0 && home < 60 * 12 && differ > 1, Data.ENVS[env].name + " edge " + (fighter == 1 ? "fighter" : "interceptor") + " face " + face + ": at most " + (int) worst + "m out, home in " + home / 60 + "s");
         }
-        capital(); ramming(); coreAndLocks(); upgrades(); orders(); modes(); endings(); daily(); asks();
+        capital(); ramming(); coreAndLocks(); pressure(); upgrades(); orders(); modes(); endings(); daily(); asks();
         // Loadouts change stats and network garbage is rejected.
         { Loadout l = new Loadout(3, 1, 2, Data.MOD_SHIELD, Data.MOD_ARMOR); l.fighter = true;
           Data.Stats st = new Data.Stats(l), base = new Data.Stats(new Loadout(3, 0, 0));

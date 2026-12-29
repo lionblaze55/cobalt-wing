@@ -189,8 +189,8 @@ public final class Data {
             lockScale = (l.has(MOD_COMPUTER) ? 0.6f : 1) * (l.ship == TALON ? 0.6f : 1);
             blastScale = l.has(MOD_MATRIX) ? 0.75f : 1;
             ammo = c.pylons * SEC_PER_PYLON[l.secondary];
-            evades = 2 + (l.has(MOD_MATRIX) ? 2 : 0); // Barrel rolls. One comes back every evadeRegen seconds.
-            evadeRegen = l.has(MOD_MATRIX) ? 6 : 9;
+            evades = 3 + (l.has(MOD_MATRIX) ? 2 : 0); // Barrel rolls. One comes back every evadeRegen seconds.
+            evadeRegen = l.has(MOD_MATRIX) ? 5 : 7;
             batteries = l.has(MOD_BATTERY) ? 2 : 0;
             burner = l.has(MOD_BURNER);
             boostTime = burner ? 5.5f : 2.6f; // Seconds of boost in a full tank, and seconds to refill it.
@@ -272,7 +272,7 @@ public final class Data {
                 "Hold BOOST to catch a drone that is getting away. It refills when you let go.",
                 "Press ROLL while you steer to one side. You slide that way, out of the line of fire.", "The arrows at the edge of the ring point at drones you cannot see.", "Slide the speed gauge down to turn tighter."),
         new Mission("DOGFIGHTING", "These drones shoot back. Use missiles, and break their locks when they fire at you.", "Destroy the live drones", E_ORBIT, OBJ_ELIMINATE, 0, w(1, 0, 0, 2, 0, 0), 0, 0, 0, 0)
-            .tips("Keep a drone inside the ring. White brackets will close on it.", "When the brackets stop flashing, press the missile button.", "Slow beeps mean someone is locking on to you. Turn away or press ROLL before they finish. If MISSILE flashes, roll now.", "Shields recharge when you stay out of fire for a few seconds."),
+            .tips("Keep a drone inside the ring. White brackets will close on it.", "When the brackets stop flashing, press the missile button.", "Slow beeps mean someone is locking on to you. Turn away before they finish. If MISSILE flashes, press ROLL, or turn hard and boost.", "Shields recharge when you stay out of fire for a few seconds."),
         new Mission("FIRST CONTACT", "Unknown craft crossed the lunar line. We call them the Hollow. Intercept them.", "Destroy all raiders", E_ORBIT, OBJ_ELIMINATE, 1, w(3, 0, 0), 0, 0, 0, 0)
             .tips("Tap WING, top left, to give your wingman orders: attack your target, cover you, or form up."),
         new Mission("OUTER PATROL", "A second group followed the first. Expect a wave behind them.", "Clear both waves", E_ORBIT, OBJ_ELIMINATE, 1, w(3, 0, 0, 2, 2, 0), 0, 0, 0, 0),
@@ -294,5 +294,13 @@ public final class Data {
 
     public static final String[] DIFFICULTY = {"CADET", "PILOT", "ACE"};
     public static final float[] DIFF_ENEMY_DMG = {0.55f, 0.85f, 1.2f};
+    /**
+     * How hard computer pilots press a person, by difficulty. Only one of them at a time may go for a missile lock.
+     * After a missile, a roll or a broken lock nobody tries again for DIFF_CALM seconds. Their locks take DIFF_LOCK
+     * times as long as yours, their missiles turn DIFF_CHASE times as well (at .2 any hard turn shakes them, at .5 none
+     * does), and DIFF_GUNS of them may shoot at once.
+     */
+    public static final float[] DIFF_CALM = {18, 11, 6}, DIFF_LOCK = {2.6f, 2, 1.4f}, DIFF_CHASE = {.24f, .29f, .37f};
+    public static final int[] DIFF_GUNS = {1, 2, 3};
     public static final float[] DIFF_ENEMY_AIM = {0.55f, 0.8f, 1f};
 }

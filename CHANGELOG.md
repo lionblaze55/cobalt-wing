@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.12.1
+
+- **Enemies take turns.** Every Hollow pilot in range used to lock on to you at once, in under a second, and start over
+  the moment you shook one off. Now only one at a time may go for a lock, it takes them longer, and after a missile, a
+  roll or a broken lock nobody tries again for a while: 18 seconds on Cadet, 11 on Pilot, 6 on Ace.
+- **You can outfly a missile.** Turning hard as it closes in gets you clear some of the time, turning hard with BOOST
+  most of the time, and one that flies past you is gone for good. Before, only a roll helped.
+- **Three rolls** in place of two, and they come back in 7 seconds instead of 9.
+- **Fewer guns on you at once:** one enemy on Cadet, two on Pilot, three on Ace. The rest look for someone else.
+- All of this is about computer pilots against people. Your own lock and missiles are unchanged, and so are matches
+  between people.
+
 ## 0.12.0
 
 - **The ship no longer flips by itself.** Two bugs caused it. With tilt controls, the phone buzzing when you were hit

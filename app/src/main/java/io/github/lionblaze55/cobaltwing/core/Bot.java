@@ -114,11 +114,13 @@ public final class Bot {
         if (s.jinkT > 0 && s.dodgeT <= 0) { pitch = s.jinkX; roll = s.jinkY; in.throttle = 1; }
         float miss = dist * (float) Math.sqrt(Math.max(0, 1 - nose * nose)); // How far the shot would pass from the aim point.
         float slop = s.goal >= World.BODY_ID ? 40 : 16 + (1 - skill) * 18;
-        if (isCombat && !extending && !breaking && s.jinkT <= 0 && s.dodgeT <= 0 && nose > .85f && miss < slop && dist < rangeOf(s) && skill > 0) {
+        if (isCombat && !extending && !breaking && s.jinkT <= 0 && s.dodgeT <= 0 && nose > .85f && miss < slop && dist < rangeOf(s) && skill > 0 && (s.goal < 0 || s.goal >= World.BODY_ID || !w.ships.get(s.goal).human || w.mayShoot(s, w.ships.get(s.goal)))) {
             // Skill trims trigger discipline: weak bots fire in rhythmic bursts with gaps.
             if ((w.tick + s.id * 37) % 90 < 40 + skill * 50) btn |= World.BTN_FIRE;
         }
         if (s.lockT >= 1 && s.ammo > 0 && dist < 1000 && s.missileCd <= 0 && (w.tick + s.id * 37) % 300 < 2 && skill > 0) btn |= World.BTN_MISSILE; // Locks are quick, so bots pace their shots.
+        boolean person = s.target >= 0 && s.target < World.BODY_ID && w.ships.get(s.target).human;
+        if (person) { btn &= ~World.BTN_MISSILE; if (s.lockHeld > .4f && s.missileCd <= 0 && skill > 0 && s.pos.dist(w.ships.get(s.target).pos) < 1000) btn |= World.BTN_MISSILE; } // World paces these.
         if (s.loadout.secondary == Data.SEC_TORPEDO && isCombat && s.goal >= World.BODY_ID && nose > .99f && dist < 700) btn |= World.BTN_MISSILE;
         if (s.evades > 0 && s.evadeCd <= 0 && (rollNow || missileInbound(w, s) && (w.tick / 120 + s.id * 7) % 100 < skill * 28)) btn |= World.BTN_EVADE; // Bots only see some missiles coming.
         if ((extending || breaking || s.jinkT > 0 || (dist > 500 && nose > .9f)) && (s.boosting ? s.fuel > .03f : s.fuel > .5f)) btn |= World.BTN_BOOST;
@@ -188,6 +190,11 @@ public final class Bot {
             if (w.cfg.mode == World.MODE_KOTH) d = (d + o.pos.dist(w.hillPos)) / 2;
             if (o.id == s.goal) d *= .7f; // Sticky targets look less twitchy.
             if (lead != null && lead.goal == o.id) d *= .55f; // Wingmen go after their leader's target.
+            if (o.human && s.goal != o.id) { // Enough of them on one person: look for someone else first.
+                int on = 0;
+                for (Ship q : w.ships) if (q != s && q.bot && q.alive && q.active && q.team == s.team && q.goal == o.id) on++;
+                if (on >= Data.DIFF_GUNS[w.cfg.difficulty]) d *= 3;
+            }
             if (d < bd) { bd = d; best = o.id; }
         }
         for (Body b : w.bodies) {
