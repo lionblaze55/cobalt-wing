@@ -17,8 +17,9 @@ sh tools/verify.sh             # the game, on any computer with a JDK
 ./gradlew testDebugUnitTest    # the updater
 ```
 
-`verify.sh` runs four programs:
+`verify.sh` runs five programs:
 
+- `HullTest` compares every big model with the solids you collide with (`core/Hulls`). Run it after changing a model.
 - `SimTest` plays bot matches in every arena and mode, and the campaign with a bot pilot.
 - `NetTest` runs a host and two clients over real UDP, with and without lost packets. It depends on timing and
   fails now and then on a busy computer. Run it again before you worry.
@@ -54,7 +55,7 @@ javac -d /tmp/show tools/gl/GLES30.java $J/core/*.java $J/render/*.java tools/re
 java -cp /tmp/show io.github.lionblaze55.cobaltwing.render.Showroom /tmp/models 0 3 5 2 8 9 10 cap
 ```
 
-The numbers are ship shapes (see `Ships.build`), and `cap` is the dreadnought with its engines, reactor and guns.
+The numbers are ship shapes (see `Ships.build`), `cap` is the dreadnought with its engines, reactor and guns, and `works` is everything in `Structures`.
 
 ## Music and sound without a phone
 

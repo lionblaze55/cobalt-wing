@@ -216,7 +216,7 @@ public final class Bot {
         V3 hazard = null; float hazardR = 0;
         for (int i = 0; i < w.rocks.size(); i++) {
             Rock r = w.rocks.get(i);
-            float rad = r.radius + 22;
+            float rad = r.kind == 1 ? r.radius * 1.5f + 14 : r.radius + 22;
             if (V3.segDist2(s.pos, ahead, r.pos) < rad * rad) { hazard = r.pos; hazardR = rad; break; }
         }
         if (hazard == null) {
@@ -228,10 +228,10 @@ public final class Bot {
         }
         if (hazard == null) for (Body b : w.bodies) {
             if (b.kind != World.B_CAPITAL || !b.alive) continue;
-            for (float k = .35f; k < 1.05f && hazard == null; k += .325f) if (w.hullTouch(b, s.pos.plus(f.times(look * k)), 24) != null) {
+            for (float k = .35f; k < 1.05f && hazard == null; k += .325f) if (w.hullTouch(b, s.pos.plus(f.times(look * k)), 26) != null) {
                 // Steer away from the nearest point on the hull's long axis.
                 V3 q = b.rot.conj().rot(s.pos.minus(b.pos));
-                hazard = b.pos.plus(b.rot.rot(0, 0, V3.clamp(q.z, -190, 190))); hazardR = 60;
+                hazard = b.pos.plus(b.rot.rot(0, 0, V3.clamp(q.z, -190 * World.CAP_SCALE, 190 * World.CAP_SCALE))); hazardR = 60 * World.CAP_SCALE;
             }
         }
         if (w.env.ground) {

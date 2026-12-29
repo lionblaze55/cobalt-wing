@@ -25,7 +25,7 @@ remember their own choice, so the rows show whichever one you are using.
 |---|---|
 | Gun button (bottom right) | Hold to fire. |
 | Missile button | Fires a missile. It lights up white when you have a lock. The number is what's left. |
-| ROLL | A barrel roll toward the side you are steering. It slides the ship about 20 meters, shakes off missiles and breaks any lock on you. Rolls recharge. With tilt controls, shaking the phone back and forth does the same. |
+| ROLL | A barrel roll toward the side you are steering. It slides the ship about 20 meters, shakes off missiles and breaks any lock on you. Rolls recharge. With tilt controls, shaking the phone back and forth does the same, unless you turn SHAKE TO ROLL off in Settings. |
 | BOOST | A burst of speed. Hold it, or tap it once and it runs until the tank is empty or you tap again. The tank refills afterwards. It is above the missile button with tilt, and on the right with the stick. |
 | Speed gauge (right edge) | Slide to change speed. Slower ships turn tighter. The top segment is also boost. |
 | CLOAK, CELL | Only there if you fitted a cloaking device or a shield battery. |
@@ -45,6 +45,15 @@ When a shot of yours lands, four ticks flash around the crosshair. They turn red
 Bring an enemy inside the ring and white brackets close in on it. They flash while the lock builds, in about a
 second for a homing missile, then hold steady. If the enemy slips out of the ring the lock drains away instead of
 resetting. Torpedoes don't lock: aim them.
+
+## When they lock on to you
+
+Before an enemy can fire a missile at you, it has to hold you in its own ring for about a second. While it does, you
+hear low blips that speed up, ENEMY LOCKING shows under the reticle with a bar that fills, and if the enemy is off
+screen its arrow turns amber and grows. When the lock is complete the blips double, the words turn red and say LOCKED ON
+YOU, and a missile can come at any moment. Turn hard out of its sights or roll, and it has to start over.
+
+Once a missile is in the air a harsher alarm sounds and MISSILE flashes. A roll still shakes it off.
 
 ## Interceptors and fighters
 

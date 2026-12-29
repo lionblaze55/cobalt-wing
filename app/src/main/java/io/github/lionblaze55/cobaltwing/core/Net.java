@@ -40,7 +40,7 @@ public final class Net {
 
     public static final int GAME_PORT = 47011, BEACON_PORT = 47012, MAX_HUMANS = 8, MAX_SHIPS = 16;
     private static final short MAGIC = (short) 0xC0B1;
-    private static final byte VERSION = 5;
+    private static final byte VERSION = 6;
     private static final byte T_HELLO = 1, T_LOBBY = 2, T_INPUT = 3, T_SNAP = 4, T_BEACON = 5, T_BYE = 6;
     private static final int MTU = 1300;
     private static final float TIMEOUT = 6f;
@@ -449,7 +449,7 @@ public final class Net {
             for (int i = 0; i < nb && i < w.bodies.size(); i++) {
                 int hp = b.getShort();
                 Body o = w.bodies.get(i);
-                if (o.kind == World.B_CAPITAL && !o.alive && hp >= 0) { o.dyingT = -1; w.comm("VARGA: Dreadnought! Take out its engines and the reactor shield drops. Then hit the reactor, at the end of the trench."); }
+                if (o.kind == World.B_CAPITAL && !o.alive && hp >= 0) { o.dyingT = -1; o.arriveT = World.ARRIVE; w.comm("VARGA: Dreadnought! Take out its engines and the reactor shield drops. Then hit the reactor, at the end of the trench."); }
                 if (o.kind == World.B_REACTOR && o.alive && hp < 0 && o.parent >= 0 && w.bodies.get(o.parent).alive) { w.bodies.get(o.parent).dyingT = 6; w.comm("VARGA: Reactor breach! She's going up. Get clear!"); }
                 o.alive = hp >= 0; o.hp = Math.max(0, hp);
                 if (o.kind == World.B_CAPITAL) {

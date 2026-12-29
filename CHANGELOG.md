@@ -1,5 +1,42 @@
 # Changelog
 
+## 0.12.0
+
+- **The ship no longer flips by itself.** Two bugs caused it. With tilt controls, the phone buzzing when you were hit
+  could be taken for you shaking it, which set off a barrel roll and spent one. And touching a wall, a rock or a hull
+  threw the nose around by up to 20 degrees at once, again on every bounce. The game now ignores its own vibration, and
+  a knock turns you smoothly along the surface. Barrel rolls when you ask for one, and free rolling in Fighter flight,
+  are as before.
+- **Settings has a SHAKE TO ROLL switch** next to the sensitivity.
+- **Dreadnoughts are two and a half times the size,** almost 1.2 kilometers from the jaws to the engines, with a trench
+  over 100 meters wide.
+- **They are rebuilt in far more detail:** machinery over every deck and wall, lit windows, armor seams, gun decks along
+  the flanks, a hangar under the belly, fighters parked in the side bays, two smaller towers, dishes, and a great gun
+  under the bow. They carry fourteen flak turrets, which turn to follow you.
+- **In survival they jump in,** out of a flash of light, wherever there is the most room.
+- **New planets.** The mission map had flat circles for planets. It now has real ones: Earth, the Moon, Mars, Saturn
+  with its rings and their shadow, Titan and two worlds further out, and none of them sits behind a button any more.
+  The Earth, Moon and Saturn you fly past are redone the same way, sharp at any resolution, and the Moon over the
+  shipyard is lit.
+- **New transports.** The freighters in Convoy Home have a cockpit, a long frame hung with containers and fuel tanks,
+  and four engines, and they fly nose first.
+- **New frigates, generators, turrets and citadel,** in the style of the dreadnought. Cranes, half-built ships and
+  habitats float around the shipyard where there used to be girders and boxes.
+- **What looks solid is solid.** You collided with an invisible ball inside the citadel, its forts, transports, frigates,
+  generators and shipyard pieces, so you could fly through their corners and spires, and shots stopped in empty space
+  beside them. All of them now have shapes that follow the model, and so do the dreadnought's spires and wingtips.
+- **Crashing matters.** Flying straight into something big stops you and costs more the faster you go: under half of a
+  full ship at cruising speed, and up to all of it at full boost. Brushing along a wall still costs next to nothing.
+- **You hear a lock coming.** While an enemy closes a missile lock on you there are low blips that speed up, a bar under
+  the reticle and an arrow toward whoever it is. They stop the moment you break away. Until now the first warning came
+  when the missile was already on its way.
+- **Heart of the Citadel is a mission now** and not a single volley. Six turrets on the forts hold a shield around the
+  core, and all of them have to go before you can touch it.
+- The last two drones in Dogfighting carry missiles, so the lesson about breaking locks has something to break.
+- Turrets at the citadel stand on the roofs of the forts and no longer float beside them.
+- The kill cam no longer cuts from a dreadnought blowing up to somebody caught in the blast.
+- Multiplayer needs 0.12.0 on every phone, because the dreadnought changed shape.
+
 ## 0.11.1
 
 - **King of the Hill:** you come back after being shot down. In 0.11.0 one death took you out for the rest of the match.

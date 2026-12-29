@@ -52,6 +52,8 @@ public final class Ships {
         private float rx, ry, rz; private boolean inward;
         /** Colors for the next skin's end caps. Null uses its paint. Cleared after each skin. */
         float[] frontCap, backCap;
+        /** The colors Capital.field uses. */
+        float[][] pal;
         /** Which facet of the outline a skin is painting: 0 is the top, counting down the side to the bottom. */
         int facet;
         /** Faces that meet at a sharper angle than this stay an edge. It is the cosine: .64 smooths up to 50 degrees. */
@@ -255,6 +257,16 @@ public final class Ships {
             for (int[] g : f) quad(q[g[0]], q[g[1]], q[g[2]], q[g[3]], col);
         }
 
+        /** A block standing on a surface: no underside, and a top drawn in by bevel. */
+        void block(float x0, float x1, float z0, float z1, float y0, float y1, float bevel, float[] col) {
+            float b = Math.min(bevel, Math.min(x1 - x0, z1 - z0) * .4f), keep = crease; crease = .95f;
+            float[][] lo = {{x0, y0, z0}, {x1, y0, z0}, {x1, y0, z1}, {x0, y0, z1}}, hi = {{x0 + b, y1, z0 + b}, {x1 - b, y1, z0 + b}, {x1 - b, y1, z1 - b}, {x0 + b, y1, z1 - b}};
+            ref((x0 + x1) / 2, y0, (z0 + z1) / 2);
+            for (int i = 0; i < 4; i++) { int o = (i + 1) % 4; quad(lo[i], lo[o], hi[o], hi[i], col); }
+            quad(hi[0], hi[1], hi[2], hi[3], col);
+            crease = keep;
+        }
+
         /** A square beam between any two points. */
         void bar(float[] p, float[] q, float r, float[] col) {
             float dx = q[0] - p[0], dy = q[1] - p[1], dz = q[2] - p[2], len = (float) Math.sqrt(dx * dx + dy * dy + dz * dz);
@@ -323,7 +335,9 @@ public final class Ships {
          * Turns the faces into a mesh. A corner is shaded smoothly with the neighbouring faces that meet it at
          * less than the crease angle it was built with; anything sharper stays an edge.
          */
-        Gfx.Mesh build() {
+        Gfx.Mesh build() { float[] out = faces(); return new Gfx.Mesh(out, out.length, GL_TRIANGLES); }
+        /** The same, without handing it to the graphics driver, so it can be done on any thread. */
+        float[] faces() {
             int count = n / 7;
             float[] area = new float[count * 3], unit = new float[count * 3];
             HashMap<Long, ArrayList<Integer>> at = new HashMap<>();
@@ -353,7 +367,7 @@ public final class Ships {
                 out[o + 3] = nx / l; out[o + 4] = ny / l; out[o + 5] = nz / l;
                 out[o + 6] = d[s + 3]; out[o + 7] = d[s + 4]; out[o + 8] = d[s + 5]; out[o + 9] = d[s + 6];
             }
-            return new Gfx.Mesh(out, out.length, GL_TRIANGLES);
+            return out;
         }
     }
 

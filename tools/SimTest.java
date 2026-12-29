@@ -34,23 +34,24 @@ public class SimTest {
         w.wave = 9; // No fighters: this is about the ship.
         for (Body b : w.bodies) if (b.kind == World.B_TURRET) b.alive = false;
         // Down the trench, bow to stern, on a level course.
-        float floor = 99, wall = 0; boolean clean = true; float hull = p.hull + p.shield;
-        p.pos.set(h.pos.plus(h.rot.rot(0, 14, -190))); p.yaw = h.yaw + 3.14159f; p.pitch = 0; p.rot.set(Quat.yawPitchBank(p.yaw, 0, 0)); p.vel.set(p.rot.forward().times(90)); p.speed = 90;
-        for (int t = 0; t < 150; t++) {
-            float[] st = Bot.steer(p, h.pos.plus(h.rot.rot(0, 14, 130))); p.in.pitch = st[0]; p.in.roll = st[1]; p.in.throttle = .5f; p.in.buttons = 0; w.step();
-            V3 q = h.rot.conj().rot(p.pos.minus(h.pos)); floor = Math.min(floor, q.y); wall = Math.max(wall, Math.abs(q.x));
+        final float S = World.CAP_SCALE; float floor = 999, wall = 0; float hull = p.hull + p.shield;
+        p.pos.set(h.pos.plus(h.rot.rot(0, 14 * S, -190 * S))); p.yaw = h.yaw + 3.14159f; p.pitch = 0; p.rot.set(Quat.yawPitchBank(p.yaw, 0, 0)); p.vel.set(p.rot.forward().times(90)); p.speed = 90;
+        for (int t = 0; t < 500; t++) {
+            float[] st = Bot.steer(p, h.pos.plus(h.rot.rot(0, 14 * S, 118 * S))); p.in.pitch = st[0]; p.in.roll = st[1]; p.in.throttle = .5f; p.in.buttons = 0; w.step();
+            V3 q = h.rot.conj().rot(p.pos.minus(h.pos)); if (q.z > 100 * S) break; floor = Math.min(floor, q.y); wall = Math.max(wall, Math.abs(q.x));
         }
-        check(p.hull + p.shield >= hull - 1 && floor > 2 && wall < 16, String.format("Dreadnought trench can be flown (lowest %.0f, widest %.0f)", floor, wall));
+        check(p.hull + p.shield >= hull - 1 && floor > 2 * S && wall < 16 * S, String.format("Dreadnought trench can be flown (lowest %.0f, widest %.0f)", floor, wall));
         // Flying straight at the side: stopped, not swallowed.
         float inside = 0;
-        p.pos.set(h.pos.plus(h.rot.rot(160, -5, 0))); V3 aim = h.pos.minus(p.pos); p.yaw = (float) Math.atan2(-aim.x, -aim.z); p.rot.set(Quat.yawPitchBank(p.yaw, 0, 0)); p.vel.set(p.rot.forward().times(140)); p.speed = 140;
-        for (int t = 0; t < 180; t++) { p.in.pitch = p.in.roll = 0; p.in.throttle = 1; w.step(); V3 q = h.rot.conj().rot(p.pos.minus(h.pos)); if (Math.abs(q.y + 5) < 7 && Math.abs(q.z) < 195) inside = Math.max(inside, 40 - Math.abs(q.x)); }
+        p.pos.set(h.pos.plus(h.rot.rot(100 * S, -5 * S, 30 * S))); V3 aim = h.rot.rot(-1, 0, 0); p.yaw = (float) Math.atan2(-aim.x, -aim.z); p.rot.set(Quat.yawPitchBank(p.yaw, 0, 0)); p.vel.set(p.rot.forward().times(140)); p.speed = 140;
+        for (int t = 0; t < 180; t++) { p.in.pitch = p.in.roll = 0; p.in.throttle = 1; w.step(); V3 q = h.rot.conj().rot(p.pos.minus(h.pos)); if (Math.abs(q.y + 5 * S) < 6 * S && Math.abs(q.z) < 195 * S) inside = Math.max(inside, 40 * S - Math.abs(q.x)); }
         check(inside < 1, "Dreadnought hull is solid (at most " + inside + "m inside)");
+        scrapes(w, p, h);
         // Bolts stop at the hull, and the reactor shrugs them off until the engines are gone.
         V3 above = core.pos.plus(h.rot.rot(0, 60, 0));
         float hp = core.hp; w.shoot(above, new V3(0, -460, 0), 50, 1, 0, 0, 0); for (int t = 0; t < 20; t++) w.step();
         check(core.guarded && core.hp == hp, "Reactor is shielded while the engines run");
-        V3 side = h.pos.plus(h.rot.rot(120, -5, 0)), in = h.rot.rot(-460, 0, 0); int last = w.eventSeq; w.shoot(side, in, 50, 1, 0, 0, 0); for (int t = 0; t < 30; t++) w.step();
+        V3 side = h.pos.plus(h.rot.rot(75 * S, -5 * S, 0)), in = h.rot.rot(-460, 0, 0); int last = w.eventSeq; w.shoot(side, in, 50, 1, 0, 0, 0); for (int t = 0; t < 30; t++) w.step();
         boolean struck = false; for (Event e : w.events) if (e.seq > last && e.type == World.EV_HIT && e.a == 0) struck = true;
         check(struck, "Shots stop at the hull");
         for (Body b : w.bodies) if (b.kind == World.B_ENGINE) for (int i = 0; i < 20 && b.alive; i++) { w.shoot(b.pos.plus(h.rot.rot(0, 0, 60)), h.rot.rot(0, 0, -460), 50, 1, 0, 0, 0); for (int t = 0; t < 12; t++) w.step(); }
@@ -62,6 +63,78 @@ public class SimTest {
         p.pos.set(h.pos.plus(new V3(0, 400, 0)));
         int t = 0; while (w.state == World.RUNNING && t++ < 600) w.step();
         check(!h.alive && w.state == World.TEAM0_WON && t > 300 && t < 420, "It burns for six seconds, breaks up, and the mission is won");
+    }
+
+    /** Banging along the trench walls must not throw the nose around: that reads as the ship flipping by itself. */
+    static void scrapes(World w, Ship p, Body h) {
+        final float S = World.CAP_SCALE;
+        for (int f = 0; f < 2; f++) {
+            p.loadout.fighter = f == 1; p.setLoadout(p.loadout);
+            float jump = 0, over = 1; int touches = 0;
+            for (int run = 0; run < 24; run++) {
+                p.alive = true; p.hull = p.st.hull; p.kickYaw = p.kickPitch = 0; p.in.buttons = 0;
+                p.pos.set(h.pos.plus(h.rot.rot((run % 5 - 2) * 4 * S, 12 * S, (-180 + run * 8) * S)));
+                p.yaw = h.yaw + 3.14159f + (run - 11.5f) * .09f; p.pitch = (run % 4 - 1.5f) * .2f; p.bank = 0; p.speed = 130;
+                p.rot.set(Quat.yawPitchBank(p.yaw, p.pitch, 0)); p.vel.set(p.rot.forward().times(130));
+                for (int t = 0; t < 240; t++) {
+                    V3 was = p.rot.forward(); p.hull = p.st.hull; float sp = p.vel.len();
+                    p.in.pitch = p.in.roll = 0; p.in.throttle = .8f; w.step();
+                    jump = Math.max(jump, (float) Math.toDegrees(Math.acos(Math.min(1, was.dot(p.rot.forward())))));
+                    if (f == 0) over = Math.min(over, p.rot.up().y);
+                    if (p.vel.len() < sp * .8f) touches++;
+                }
+            }
+            check(jump < 4.5f && touches > 5 && over > 0, String.format("%s: %d hard knocks in the trench turn the nose at most %.1f degrees a frame", f == 1 ? "Fighter" : "Interceptor", touches, jump));
+        }
+        p.loadout.fighter = false; p.setLoadout(p.loadout); p.alive = true; p.hull = p.st.hull; p.shield = p.st.shield;
+    }
+
+    /** Flying straight into the big things: nothing gets inside, it hurts, and at full boost it can be the end. */
+    static void ramming() {
+        int[][] what = {{15, World.B_HULL}, {10, World.B_TRANSPORT}, {14, World.B_FRIGATE}, {17, World.B_CAPITAL}};
+        String[] names = {"the citadel and its forts", "freighters", "frigates", "the dreadnought"};
+        for (int k = 0; k < what.length; k++) for (int boost = 0; boost < 2; boost++) {
+            java.util.Random r = new java.util.Random(3); float deep = 0, cost = 0; int crashes = 0, runs = 30;
+            for (int run = 0; run < runs; run++) {
+                World w = solo(what[k][0]); Ship p = w.ships.get(0); Body b = null; int skip = run % 9;
+                for (Ship s : w.ships) if (s != p) { s.active = false; s.alive = false; }
+                for (Body o : w.bodies) if (o.kind == what[k][1] && (b == null || o.kind == World.B_HULL && skip-- > 0)) b = o;
+                V3 d = new V3(r.nextFloat() - .5f, (r.nextFloat() - .5f) * .8f, r.nextFloat() - .5f).norm(); p.pos.set(b.pos.plus(d.times(k == 3 ? 700 : b.radius + 220)));
+                V3 f = b.pos.minus(p.pos).norm(); p.yaw = (float) Math.atan2(-f.x, -f.z); p.pitch = (float) Math.asin(f.y); p.bank = 0; p.rot.set(Quat.yawPitchBank(p.yaw, p.pitch, 0)); p.speed = 110; p.vel.set(f.times(110));
+                for (int t = 0; t < 600 && p.alive; t++) {
+                    for (Body o : w.bodies) o.cd = 9; // Hold fire
+                    float had = p.shield + p.hull; p.in.pitch = p.in.roll = 0; p.in.throttle = 1; p.fuel = 1; p.in.buttons = boost == 1 ? World.BTN_BOOST : 0; w.step();
+                    float[] h = w.hullTouch(b, p.pos, 0); if (h != null) deep = Math.max(deep, h[3]);
+                    float lost = p.alive ? had - p.shield - p.hull : had; if (lost > 12) { crashes++; cost += lost; break; }
+                }
+            }
+            check(deep < 1 && crashes > runs * .8f && cost / crashes > (boost == 1 ? 110 : 50), String.format("Ramming %s at %s: %d of %d crash, for %.0f of 190 on average", names[k], boost == 1 ? "full boost" : "cruising speed", crashes, runs, cost / crashes));
+        }
+    }
+
+    /** The citadel's core can't be touched until its turrets are gone, and you hear of a lock before a missile can come. */
+    static void coreAndLocks() {
+        World w = solo(16); Ship p = w.ships.get(0); Body core = find(w, World.B_CORE); w.wave = 9;
+        for (Ship s : w.ships) if (s != p) { s.active = false; s.alive = false; }
+        boolean early = false; int guns = w.coreTurrets();
+        for (Body b : w.bodies) if (b.kind == World.B_TURRET) {
+            p.pos.set(0, 900, 0); p.hull = p.st.hull; w.shoot(core.pos.plus(new V3(0, 50, 0)), new V3(0, -460, 0), 50, 2, 0, 0, 0);
+            for (int t = 0; t < 30; t++) w.step(); early |= core.hp < core.maxHp || !core.guarded; b.alive = false;
+        }
+        w.step(); w.shoot(core.pos.plus(new V3(0, 50, 0)), new V3(0, -460, 0), 50, 2, 0, 0, 0); for (int t = 0; t < 30; t++) w.step();
+        check(guns == 6 && !early && core.hp < core.maxHp, "The core is shielded until its " + guns + " turrets are gone");
+
+        w = solo(4); p = w.ships.get(0); for (int t = 0; t < 300; t++) w.step();
+        Ship e = null; for (Ship s : w.ships) if (s != p) { s.alive = false; if (s.team == 1 && e == null) e = s; }
+        e.setLoadout(new Loadout(Data.RAIDER, 0, Data.SEC_MISSILE)); e.alive = e.active = true; e.ammo = 5; e.lockT = 0; e.missileCd = 0;
+        int heard = -1, can = -1;
+        for (int t = 0; t < 180 && can < 0; t++) {
+            e.pos.set(p.pos.plus(p.rot.rot(0, 0, 400))); e.rot.set(p.rot); e.yaw = p.yaw; e.pitch = p.pitch; e.bank = p.bank;
+            w.step(); if (heard < 0 && w.lockingOn(p) == e) heard = t; if (e.lockT >= 1) can = t;
+        }
+        check(heard >= 0 && can - heard > 30, String.format("A lock on you is noticed %.2f seconds before it is complete", (can - heard) / 60f));
+        e.rot.set(p.rot.mul(Quat.axis(0, 1, 0, 2))); e.yaw = p.yaw + 2; e.lockT = 1; for (int t = 0; t < 30; t++) { e.pos.set(p.pos.plus(p.rot.rot(0, 0, 400))); w.step(); }
+        check(w.lockingOn(p) == null, "And the warning ends when it loses sight of you");
     }
 
     static void upgrades() {
@@ -244,7 +317,7 @@ public class SimTest {
             }
             check(worst < 300 && home > 0 && home < 60 * 12 && differ > 1, Data.ENVS[env].name + " edge " + (fighter == 1 ? "fighter" : "interceptor") + " face " + face + ": at most " + (int) worst + "m out, home in " + home / 60 + "s");
         }
-        capital(); upgrades(); orders(); modes(); endings(); daily(); asks();
+        capital(); ramming(); coreAndLocks(); upgrades(); orders(); modes(); endings(); daily(); asks();
         // Loadouts change stats and network garbage is rejected.
         { Loadout l = new Loadout(3, 1, 2, Data.MOD_SHIELD, Data.MOD_ARMOR); l.fighter = true;
           Data.Stats st = new Data.Stats(l), base = new Data.Stats(new Loadout(3, 0, 0));

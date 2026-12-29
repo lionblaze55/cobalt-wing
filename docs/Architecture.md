@@ -10,7 +10,7 @@ Everything is under `app/src/main/java/io/github/lionblaze55/cobaltwing`.
 | Package | What's in it |
 |---|---|
 | `core` | The rules and content: `World` (simulation), `Bot`, `Data` (ships, weapons, arenas, missions), `Daily` (the mission of the day), `Net`, the sound (`Synth` mixes, `Sfx` holds the recipe for each effect, `Score` holds the music as text and `Music` plays it), and the vector math. No Android imports. |
-| `render` | OpenGL ES 3: `Scene` (camera, world and effects), `Ships` (the ship models), `Capital` (the dreadnought; its solid parts must match `World.CAP_BOXES`), `Meshes` (every other model), `Gfx` (shaders and buffers), `Ui` (menus and the line font). |
+| `render` | OpenGL ES 3: `Scene` (camera, world and effects), `Ships` (the ship models), `Capital` (the dreadnought; its solid parts must match `World.CAP_BOXES`), `Structures` (freighters, frigates, generators, the citadel and the shipyard), `Planets` (paints each planet once into a texture), `Meshes` (rocks, sky, terrain and small things), `Gfx` (shaders and buffers), `Ui` (menus and the line font). |
 | `game` | `App` holds the screens, flight display, input and frame loop. `Tilt` turns sensor readings into steering, and `Replay` remembers the last few seconds. `Platform` is everything it needs from Android. `Update` is what the update popup shows. |
 | `android` | `MainActivity` (window, touch, sensors, audio, saves), `WifiDirect`, and the updater: `Releases` talks to GitHub, `Installer` hands the APK to Android. |
 

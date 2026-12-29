@@ -26,13 +26,13 @@ can skip one you're stuck on.
 | 11 | Canyon Sweep | Clear the ridges. Don't hit the ground. |
 | 12 | Frigate Hunt | Destroy the frigates. Bring torpedoes. |
 | 13 | The Citadel | Drop the shield generators. |
-| 14 | Heart of the Citadel | Destroy the core and get out. |
+| 14 | Heart of the Citadel | Silence the six turrets that shield the core, destroy it and get out. |
 | 15 | Flagship | Sink the dreadnought. |
 | 16 | Shadow over Titan | Sink the last one, close to the ground. |
 
 ## Dreadnoughts
 
-A dreadnought is almost 500 meters long and carries ten flak turrets. To sink one:
+A dreadnought is almost 1.2 kilometers long and carries fourteen flak turrets. To sink one:
 
 1. Destroy its three engines, at the stern. It slows down as you do. Torpedoes help.
 2. That drops the shield around the reactor. It sits at the end of the trench along the ship's back. Come in from the

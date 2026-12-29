@@ -146,5 +146,15 @@ public class ControlTest {
         t.jolt(18, 0, 0, 1000 * ms); t.jolt(16, 2, 0, 1020 * ms); check(!t.takeShake(1030 * ms), "One hard jolt is not a shake");
         t.jolt(18, 0, 0, 3000 * ms); t.jolt(-17, 0, 0, 3120 * ms); check(t.takeShake(3130 * ms) && !t.takeShake(3131 * ms), "Back and forth is, once");
         t.jolt(18, 0, 0, 5000 * ms); t.jolt(-17, 0, 0, 5120 * ms); check(!t.takeShake(9000 * ms), "A shake in a menu doesn't roll the ship later");
+        // Taking a hit vibrates the phone, and the sensor feels that. The motor swings at 100 to 200 times a second, and
+        // is read at whatever moment the sensor happens to look, so it can pass for almost anything.
+        int rolled = 0, fooled = 0;
+        for (int hz = 90; hz <= 230; hz += 7) for (int step : new int[]{5, 10, 20}) for (int told = 0; told < 2; told++) {
+            t = new Tilt(); long t0 = 10000 * ms; if (told == 1) t.deafUntil(t0 + 420 * ms); // What MainActivity does for a 220 ms buzz
+            for (int i = 0; i * step < 220; i++) { long now = t0 + i * step * ms; t.jolt(24 * (float) Math.sin(now / 1e9 * hz * 6.2832), 3, 0, now); }
+            if (t.takeShake(t0 + 230 * ms)) { if (told == 1) rolled++; else fooled++; }
+        }
+        check(rolled == 0, "The phone's own vibration never rolls the ship (untold, it would pass for a shake at " + fooled + " of 63 speeds)");
+        t = new Tilt(); t.deafUntil(1000 * ms); t.jolt(20, 0, 0, 1300 * ms); t.jolt(-20, 0, 0, 1420 * ms); check(t.takeShake(1430 * ms), "And a real shake right after it still does");
     }
 }

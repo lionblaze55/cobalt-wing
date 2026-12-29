@@ -99,6 +99,7 @@ public class Showroom {
         String[] names = {"dart", "", "bulwark", "talon", "", "broadside", "", "", "drone", "raider", "hunter"};
         for (int i = 1; i < a.length; i++) {
             if (a[i].equals("cap")) { capital(dir, bg); continue; }
+            if (a[i].equals("works")) { works(dir, bg); continue; }
             final int shape = Integer.parseInt(a[i]);
             float[] d = mesh(() -> Ships.build(shape, shape >= 8 ? 1 : 0, Data.PAINTS[0]));
             int w = 640, h = 440;
@@ -115,14 +116,27 @@ public class Showroom {
         }
     }
 
+    /** The freighter, frigate, generator, citadel, its ring forts and the shipyard's three pieces. */
+    static void works(File dir, float[] bg) throws Exception {
+        Runnable[] all = {Structures::freighter, Structures::frigate, Structures::generator, () -> Structures.fortress(68, true), () -> Structures.fortress(22, false), () -> Structures.yard(0), () -> Structures.yard(1), () -> Structures.yard(2)};
+        float[] sc = {15, 9, 17, 2.6f, 7, 17, 17, 14}, key = {-.45f, .65f, .6f};
+        int w = 640, h = 440;
+        BufferedImage img = new BufferedImage(w * 4, h * 4, BufferedImage.TYPE_INT_RGB);
+        for (int i = 0; i < all.length; i++) {
+            float[] d = mesh(all[i]); System.out.print(d.length / 30 + " ");
+            for (int v = 0; v < 2; v++) { clear(w, h); draw(d, v == 0 ? 2.45 : .7, v == 0 ? .35 : .25, sc[i], w / 2f, h / 2f + (i == 3 ? 40 : 0), key, 0); paste(img, (i % 2 * 2 + v) * w, i / 2 * h, bg); }
+        }
+        System.out.println("triangles");
+        ImageIO.write(img, "png", new File(dir, "works.png"));
+    }
+
     static void capital(File dir, float[] bg) throws Exception {
         ArrayList<float[]> parts = new ArrayList<>();
         parts.add(mesh(() -> Capital.half(0))); parts.add(mesh(() -> Capital.half(1)));
-        float[] eng = mesh(Capital::engine), core = mesh(Capital::reactor), gun = mesh(() -> Meshes.body(World.B_TURRET));
+        float[] eng = mesh(Capital::engine), core = mesh(Capital::reactor), gun = mesh(() -> Capital.gun());
         for (int i = 0; i < 3; i++) parts.add(placed(eng, 13, -26 + 26 * i, -14, 206));
         parts.add(placed(core, 13, 0, 17, 148));
-        float[][] t = {{-30, 30, -140}, {30, 30, -140}, {-30, 30, -50}, {30, 30, -50}, {-30, 30, 50}, {30, 30, 50}, {-30, 30, 130}, {30, 30, 130}, {0, -36, -90}, {0, -36, 70}};
-        for (float[] q : t) parts.add(placed(gun, 9, q[0], q[1], q[2]));
+        for (float[] q : World.CAP_TURRETS) parts.add(placed(gun, World.CAP_GUN / World.CAP_SCALE, q[0], q[1], q[2]));
         float[] d = join(parts), key = {-.45f, .65f, .6f}, low = {.7f, .3f, .5f};
         int w = 960, h = 540;
         BufferedImage img = new BufferedImage(w * 2, h * 3, BufferedImage.TYPE_INT_RGB);
@@ -134,6 +148,7 @@ public class Showroom {
             paste(img, v % 2 * w, v / 2 * h, bg);
         }
         ImageIO.write(img, "png", new File(dir, "capital.png"));
+        for (int i = 0; i < parts.size() && i < 8; i++) System.out.print(parts.get(i).length / 30 + " ");
         System.out.println("capital: " + d.length / 30 + " triangles");
     }
 }

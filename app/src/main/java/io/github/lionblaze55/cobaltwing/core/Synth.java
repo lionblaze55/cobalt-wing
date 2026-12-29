@@ -11,7 +11,7 @@ public final class Synth {
     public static final int S_PULSE = 0, S_BEAM = 1, S_SCATTER = 2, S_BOOM = 3, S_BIG_BOOM = 4, S_HIT = 5, S_LAUNCH = 6, S_ROLL = 7, S_LOCK = 8, S_LOCKED = 9,
             S_WARN = 10, S_CLICK = 11, S_THUNDER = 12, S_ENEMY = 13, S_BOOST = 14, S_TICK = 15, S_KILL = 16, S_SHIELD_HIT = 17, S_TICK_HULL = 18, S_POP = 19,
             S_TORP = 20, S_BOOST_END = 21, S_DENY = 22, S_CONFIRM = 23, S_RADIO = 24, S_EDGE = 25, S_AWARD = 26, S_SHIELD_DOWN = 27, S_SHIELD_UP = 28, S_CELL = 29,
-            S_CLOAK = 30, S_SPAWN = 31, S_DEATH = 32, S_ALARM = 33, S_BUMP = 34, S_WHIZ = 35, KINDS = 36;
+            S_CLOAK = 30, S_SPAWN = 31, S_DEATH = 32, S_ALARM = 33, S_BUMP = 34, S_WHIZ = 35, S_PAINT = 36, S_PAINTED = 37, KINDS = 38;
 
     private static final class Voice { float[] data; float pos, speed, left, right, send; }
     private final Voice[] voices = new Voice[24];

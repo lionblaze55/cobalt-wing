@@ -16,14 +16,17 @@ public class GLES30 {
     public static final int GL_VERTEX_SHADER = 35633, GL_FRAGMENT_SHADER = 35632, GL_LINK_STATUS = 35714, GL_COMPILE_STATUS = 35713,
         GL_ARRAY_BUFFER = 34962, GL_STATIC_DRAW = 35044, GL_DYNAMIC_DRAW = 35048, GL_FLOAT = 5126, GL_TRIANGLES = 4, GL_POINTS = 0,
         GL_COLOR_BUFFER_BIT = 16384, GL_DEPTH_BUFFER_BIT = 256, GL_DEPTH_TEST = 2929, GL_CULL_FACE = 2884, GL_BLEND = 3042, GL_BACK = 1029,
+        GL_TEXTURE_2D = 3553, GL_RGBA8 = 32856, GL_RGBA = 6408, GL_UNSIGNED_BYTE = 5121, GL_TEXTURE_MIN_FILTER = 10241, GL_TEXTURE_MAG_FILTER = 10240, GL_LINEAR = 9729,
+        GL_LINEAR_MIPMAP_LINEAR = 9987, GL_TEXTURE_WRAP_S = 10242, GL_TEXTURE_WRAP_T = 10243, GL_CLAMP_TO_EDGE = 33071, GL_FRAMEBUFFER = 36160, GL_COLOR_ATTACHMENT0 = 36064,
         GL_ONE = 1, GL_SRC_ALPHA = 770, GL_ONE_MINUS_SRC_ALPHA = 771;
     public static PrintWriter out;
     private static int next = 1;
     /** When true, keep only calls that create or fill resources, so skipped frames stay small. */
     public static boolean resourcesOnly;
+    private static boolean offscreen; // Drawing into a texture makes a resource too.
     private static final java.util.Set<String> DRAWING = new java.util.HashSet<>(java.util.Arrays.asList("bufferSub", "drawArrays", "uMat4", "u1f", "u2f", "u3f", "clear", "clearColor", "enable", "disable", "depthMask", "cullFace", "blendFunc", "useProgram"));
     static void rec(String f, Object... a) {
-        if (out == null || (resourcesOnly && DRAWING.contains(f))) return;
+        if (out == null || (resourcesOnly && !offscreen && DRAWING.contains(f))) return;
         StringBuilder s = new StringBuilder("[\"").append(f).append('"');
         for (Object o : a) {
             s.append(',');
@@ -67,6 +70,16 @@ public class GLES30 {
         for (int i = 0; i < 16; i++) { if (i > 0) s.append(','); s.append(v[o + i]); }
         rec("uMat4", l, s.append(']').toString().replace("NaN", "0"));
     }
+    public static void glGenTextures(int n, int[] v, int o) { v[o] = next++; rec("genTex", v[o]); }
+    public static void glDeleteTextures(int n, int[] v, int o) { rec("delTex", v[o]); }
+    public static void glBindTexture(int t, int i) { rec("bindTex", t, i); }
+    public static void glTexImage2D(int t, int l, int in, int w, int h, int b, int f, int ty, Buffer d) { rec("texNull", t, l, in, w, h, b, f, ty); }
+    public static void glTexParameteri(int t, int p, int v) { rec("texParam", t, p, v); }
+    public static void glGenerateMipmap(int t) { rec("mipmap", t); }
+    public static void glGenFramebuffers(int n, int[] v, int o) { v[o] = next++; rec("genFbo", v[o]); }
+    public static void glDeleteFramebuffers(int n, int[] v, int o) { rec("delFbo", v[o]); }
+    public static void glBindFramebuffer(int t, int i) { offscreen = i != 0; rec("bindFbo", t, i); }
+    public static void glFramebufferTexture2D(int t, int a, int tt, int i, int l) { rec("fboTex", t, a, tt, i, l); }
     public static void glUniform1f(int l, float x) { rec("u1f", l, x); }
     public static void glUniform2f(int l, float x, float y) { rec("u2f", l, x, y); }
     public static void glUniform3f(int l, float x, float y, float z) { rec("u3f", l, x, y, z); }

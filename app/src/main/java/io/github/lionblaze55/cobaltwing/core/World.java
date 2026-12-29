@@ -53,6 +53,8 @@ public final class World {
         public float gunCd, missileCd, evadeCd, regenDelay, cloakT, cloakCd, fuel = 1, hitFlash, respawnT, boundaryT;
         public int ammo, evades, batteries, target = -1, kills, deaths, lives = -1, side;
         public float lockT; public boolean alive, active, boosting, ace;
+        public float kickYaw, kickPitch; // What is left of the last knock
+        public float crashT; // Seconds until another crash counts
         public float rollT, rollDir = 1, evadeRegen, streakT; public int streak;
         public final Input in = new Input();
         /** Survival upgrades taken, by kind, and the last wave one was taken after. */
@@ -81,10 +83,14 @@ public final class World {
         public float radius, hp, maxHp, cd; public boolean alive = true; public String name;
         /** Parts of a dreadnought hang off it: the id of the hull they belong to, and where on it they sit. */
         public int parent = -1; public final V3 local = new V3();
-        /** A guarded reactor can't be hurt or locked. */
+        /** A guarded reactor or core can't be hurt or locked. */
         public boolean guarded;
         /** Dreadnought hulls: heading, speed, time left once the reactor goes, and time since it broke up. */
         public float yaw, speed, dyingT = -1, deadT = 99; int dyingBy = -1;
+        /** Seconds left of its arrival, when it comes out of a jump. It only changes how it is drawn. */
+        public float arriveT;
+        /** What it is made of, for flying and shooting into it, or null if a ball of its radius will do. See Hulls. */
+        float[][] solids; float reach;
         public boolean destructible() { return kind != B_HULL && kind != B_CAPITAL; }
         public boolean targetable() { return alive && destructible() && !guarded; }
     }
@@ -186,6 +192,7 @@ public final class World {
     public Body addBody(int kind, int team, float x, float y, float z, float radius, float hp, String name) {
         Body b = new Body();
         b.id = bodies.size(); b.kind = kind; b.team = team; b.pos.set(x, y, z); b.radius = radius; b.hp = b.maxHp = hp; b.name = name;
+        b.solids = Hulls.of(kind, radius); if (b.solids != null) b.reach = Hulls.reach(b.solids);
         bodies.add(b);
         return b;
     }
@@ -236,7 +243,7 @@ public final class World {
         float a = env.arena;
         for (int i = 0; i < m.transports; i++) {
             Body b = addBody(B_TRANSPORT, 0, -a * .6f, groundOffset(0, 0) + 40 + i * 60, -120 + i * 90, 32, 700, "TRANSPORT " + (i + 1));
-            b.vel.set(16, 0, 0);
+            b.vel.set(16, 0, 0); b.rot.set(Quat.axis(0, 1, 0, (float) -Math.PI / 2)); // Nose first
         }
         for (int i = 0; i < m.generators; i++) {
             double t = i * 2 * Math.PI / Math.max(1, m.generators);
@@ -247,17 +254,23 @@ public final class World {
         }
         for (int i = 0; i < m.turrets; i++) {
             double t = (i + .5) * 2 * Math.PI / Math.max(1, m.turrets);
-            float rr = env.station ? 295 : a * .42f;
+            float rr = a * .42f;
             float x = (float) Math.cos(t) * rr, z = (float) Math.sin(t) * rr;
-            float y = env.ground ? height(x, z) + 12 : (env.station ? 58 : 20 - i * 12);
-            addBody(B_TURRET, 1, x, y, z, 12, 60, "TURRET " + (i + 1));
+            float y = env.ground ? height(x, z) + 12 : 20 - i * 12;
+            float hp = 60;
+            if (env.station) { // On the roofs of the forts around the citadel, spread as evenly as there are guns for.
+                double f = Math.round(i * 8f / m.turrets) * Math.PI / 4;
+                x = (float) Math.cos(f) * 260; z = (float) Math.sin(f) * 260; y = 61.5f;
+                if (m.objective == Data.OBJ_CORE_RUN) hp = 160; // These carry the core's shield.
+            }
+            addBody(B_TURRET, 1, x, y, z, 12, hp, "TURRET " + (i + 1));
         }
         for (int i = 0; i < m.frigates; i++) {
             Body b = addBody(B_FRIGATE, 1, a * .35f * (i == 0 ? 1 : -1), 40, a * .3f * (i == 0 ? -1 : 1), 60, 900, "FRIGATE " + (i + 1));
-            b.vel.set(i == 0 ? -5 : 5, 0, 3);
+            b.vel.set(i == 0 ? -5 : 5, 0, 3); b.rot.set(Quat.axis(0, 1, 0, (float) Math.atan2(-b.vel.x, -b.vel.z)));
         }
         for (int i = 0; i < m.capitals; i++) addCapital(false, i * 3.1416f + 2.4f);
-        if (m.objective == Data.OBJ_CORE_RUN) addBody(B_CORE, 1, 0, 205, 0, 34, 420, "CORE");
+        if (m.objective == Data.OBJ_CORE_RUN) addBody(B_CORE, 1, 0, 205, 0, 34, 900, "CORE").guarded = coreTurrets() > 0;
         comm("VARGA: " + m.brief);
     }
 
@@ -270,44 +283,62 @@ public final class World {
     }
 
     // ---- Dreadnoughts -----------------------------------------------------------------------
+    /** Meters per unit of the dreadnought's plans: the boxes below, its parts, and its model in render.Capital. */
+    public static final float CAP_SCALE = 2.5f;
     /**
-     * The hull as boxes: middle x, y, z and half sizes. Bow toward -Z. Two ridges along the top leave a trench
-     * down the middle, 42 meters wide, that ends at the tower. The reactor sits in front of it.
+     * The hull as boxes, middle x, y, z and half sizes, in plan units. Bow toward -Z. Two ridges along the top leave a
+     * trench down the middle, 105 meters wide, that ends at the tower. The reactor sits in front of it.
      */
     public static final float[][] CAP_BOXES = {
         {0, -5, 0, 40, 7, 200}, {0, -16.5f, 0, 36, 4.5f, 198}, {0, -25.5f, 0, 31, 4.5f, 198},   // The hull: an armored belt over a belly that slopes in
         {-30, 13, 0, 9, 11, 170}, {30, 13, 0, 9, 11, 170},                                        // The ridges either side of the trench
         {-28, -6, -226, 10, 7, 26}, {28, -6, -226, 10, 7, 26},                                    // The jaws ahead of the bow
         {0, 14, 182, 28, 16, 14}, {0, 45, 184, 17, 15, 11},                                       // The tower
-        {-50, -6, 155, 10, 4, 41}, {50, -6, 155, 10, 4, 41}, {-70, -6, 180, 10, 3, 16}, {70, -6, 180, 10, 3, 16}, // The stern wings
+        {-45, -6, 143, 5.5f, 4, 54}, {45, -6, 143, 5.5f, 4, 54}, {-56, -6, 153, 6, 3.5f, 44}, {56, -6, 153, 6, 3.5f, 44}, {-66, -6, 165, 5, 3, 32}, {66, -6, 165, 5, 3, 32}, {-75, -6, 178, 5, 2.4f, 20}, {75, -6, 178, 5, 2.4f, 20}, // The stern wings
+        {-40, -6, 62, -62, -6, 114, 2.4f}, {40, -6, 62, 62, -6, 114, 2.4f}, {-62, -6, 114, -86, -6, 171, 1.8f}, {62, -6, 114, 86, -6, 171, 1.8f}, // Their leading edges
         {0, -33, 14, 6, 3, 124}, {0, -38, 168, 2.5f, 8, 30}, {0, -54, 184, 2, 8, 15},             // The keel and the fin under the stern
         {0, 3.2f, -31, 3.6f, 1.2f, 160},                                                          // The spine along the trench floor
-        {0, 30.5f, -160, 22, 2.5f, 1.6f}, {0, 30.5f, -95, 22, 2.5f, 1.6f}, {0, 30.5f, -25, 22, 2.5f, 1.6f}, {0, 30.5f, 25, 22, 2.5f, 1.6f}, {0, 30.5f, 92, 22, 2.5f, 1.6f}, // The ribs over it
+        {0, 30.5f, -160, 22, 2.5f, 1.2f}, {0, 30.5f, -118, 22, 2.5f, 1.2f}, {0, 30.5f, -76, 22, 2.5f, 1.2f}, {0, 30.5f, -28, 22, 2.5f, 1.2f}, {0, 30.5f, 28, 22, 2.5f, 1.2f}, {0, 30.5f, 76, 22, 2.5f, 1.2f}, {0, 30.5f, 108, 22, 2.5f, 1.2f}, // The ribs over it
+        {-47, -5, -52, 7, 5, 58}, {47, -5, -52, 7, 5, 58},                                        // The gun decks along the flanks
+        {-31, 33, 154, 6, 9, 9}, {31, 33, 154, 6, 9, 9},                                          // The two lesser towers
+        {0, -38, -10, 15, 6, 42}, {0, -21, -222, 3, 3, 26},                                       // The hangar under the belly, and the gun under the bow
+        {-26, -14, 201, 14, 14, 4}, {0, -14, 201, 14, 14, 4}, {26, -14, 201, 14, 14, 4},          // The cowls around the engines
+        {0, 17, 166, 18, 18, 3}, {0, 3.6f, 142, 6, 2, 14}, {0, 38, 184, 20, 8, 12},               // The ring behind the reactor, the pipes into it, and the tower's middle
+        {-30, 10, -174, 8, 8, 4}, {30, 10, -174, 8, 8, 4}, {-37, -7, -210, 3, 3, 18}, {37, -7, -210, 3, 3, 18}, // The front of the ridges, and the outside of the jaws
+        {-82, 0, 185, 2.5f, 5, 12}, {82, 0, 185, 2.5f, 5, 12}, {-86, 9, 192, 2.5f, 5, 8}, {86, 9, 192, 2.5f, 5, 8}, {-81.5f, -12, 186, 2, 5, 11}, {81.5f, -12, 186, 2, 5, 11}, // The fins on the wingtips
+        // What sticks out of it, as rods (see Hulls).
+        {20f, 38f, 184f, 34f, 52f, 193f, 2f}, {-20f, 38f, 184f, -34f, 52f, 193f, 2f}, {34f, 52f, 193f, 44.6f, 75f, 201f, 1.4f}, {-34f, 52f, 193f, -44.6f, 75f, 201f, 1.4f}, {8f, 57f, 188f, 12f, 81f, 198f, 1.1f}, {-8f, 57f, 188f, -12f, 81f, 198f, 1.1f}, // The tower's horns and crown
+        {83f, -6f, 185f, 4f, 1.6f, 14f}, {-83f, -6f, 185f, 4f, 1.6f, 14f}, {80f, -5f, 184f, 89.6f, 15f, 195.5f, 2.4f}, {-80f, -5f, 184f, -89.6f, 15f, 195.5f, 2.4f}, {80f, -7f, 185f, 85.8f, -21f, 195f, 2f}, {-80f, -7f, 185f, -85.8f, -21f, 195f, 2f}, // The wingtips
+        {28f, -5f, -250f, 28f, -5f, -265f, 1.6f}, {-28f, -5f, -250f, -28f, -5f, -265f, 1.6f}, {37f, -4f, -206f, 51.6f, -2f, -196f, 2.2f}, {-37f, -4f, -206f, -51.6f, -2f, -196f, 2.2f}, {37f, -8f, -200f, 45.6f, -12.6f, -193f, 1.6f}, {-37f, -8f, -200f, -45.6f, -12.6f, -193f, 1.6f}, {20.5f, 2f, -196f, 19.5f, 14.5f, -194.5f, 1.5f}, {-20.5f, 2f, -196f, -19.5f, 14.5f, -194.5f, 1.5f}, // The jaws' tips, barbs and tusks
+        {0, 57, 188, 0, 80, 196, 2.5f}, {0, 80, 196, 0, 99, 202, 1.2f}, {0, 33, -160, 0, 39.6f, -158.1f, .8f}, {0, 33, -118, 0, 39.6f, -116.1f, .8f}, {0, 33, -76, 0, 39.6f, -74.1f, .8f}, {0, 33, -28, 0, 39.6f, -26.1f, .8f}, {0, 33, 28, 0, 39.6f, 29.9f, .8f}, {0, 33, 76, 0, 39.6f, 77.9f, .8f}, {0, 33, 108, 0, 39.6f, 109.9f, .8f}, // The mast over the tower, and the fins on the ribs
     };
     public static final int CAP_ENGINES = 3;
-    private static final float CAP_CIRCLE = 480, CAP_SPEED = 14, CAP_REACH = 285;
-    private static final float[][] CAP_TURRETS = {{-30, 30, -140}, {30, 30, -140}, {-30, 30, -50}, {30, 30, -50}, {-30, 30, 50}, {30, 30, 50}, {-30, 30, 130}, {30, 30, 130}, {0, -36, -90}, {0, -36, 70}};
+    public static final float ARRIVE = 1.4f;
+    private static final float CAP_CIRCLE = 480, CAP_SPEED = 16;
+    public static final float[][] CAP_TURRETS = {{-30, 29, -140}, {30, 29, -140}, {-30, 29, -50}, {30, 29, -50}, {-30, 29, 50}, {30, 29, 50}, {-30, 29, 130}, {30, 29, 130},
+        {-47, 2.5f, -84}, {47, 2.5f, -84}, {-47, 2.5f, -20}, {47, 2.5f, -20}, {0, -38, -90}, {0, -38, 70}};
+    public static final float CAP_GUN = 15; // How big those are, in meters
 
-    private float capHeight() { return env.ground ? 180 : env.station ? 190 : 30; }
+    private float capHeight() { return env.ground ? 260 : env.station ? 330 : 40; }
 
     /** Puts a dreadnought on its slow circle around the arena. A dormant one is only a promise until wakeCapital. */
     private void addCapital(boolean dormant, float angle) {
         final float y = capHeight();
         for (int i = rocks.size() - 1; i >= 0; i--) { // Clear its lane.
             Rock r = rocks.get(i);
-            float off = Math.abs((float) Math.sqrt(r.pos.x * r.pos.x + r.pos.z * r.pos.z) - CAP_CIRCLE);
-            if (off < 100 + r.radius && Math.abs(r.pos.y - y) < 110 + r.radius) rocks.remove(i);
+            float out = (float) Math.sqrt(r.pos.x * r.pos.x + r.pos.z * r.pos.z);
+            if (out > 280 - r.radius && out < 830 + r.radius && Math.abs(r.pos.y - y) < 130 + r.radius) rocks.remove(i);
         }
-        Body h = addBody(B_CAPITAL, 1, 0, y, 0, 230, 1, "DREADNOUGHT");
-        for (int i = 0; i < CAP_ENGINES; i++) part(h, B_ENGINE, -26 + 26 * i, -14, 206, 13, 300, "ENGINE " + (i + 1));
-        part(h, B_REACTOR, 0, 17, 148, 13, 1000, "REACTOR").guarded = true;
-        for (int i = 0; i < CAP_TURRETS.length; i++) part(h, B_TURRET, CAP_TURRETS[i][0], CAP_TURRETS[i][1], CAP_TURRETS[i][2], 9, 70, "FLAK " + (i + 1));
+        Body h = addBody(B_CAPITAL, 1, 0, y, 0, 230 * CAP_SCALE, 1, "DREADNOUGHT");
+        for (int i = 0; i < CAP_ENGINES; i++) part(h, B_ENGINE, -26 + 26 * i, -14, 206, 13 * CAP_SCALE, 420, "ENGINE " + (i + 1));
+        part(h, B_REACTOR, 0, 17, 148, 13 * CAP_SCALE, 1300, "REACTOR").guarded = true;
+        for (int i = 0; i < CAP_TURRETS.length; i++) part(h, B_TURRET, CAP_TURRETS[i][0], CAP_TURRETS[i][1], CAP_TURRETS[i][2], CAP_GUN, 70, "FLAK " + (i + 1));
         placeCapital(h, angle);
         if (dormant) for (Body b : bodies) if (b == h || b.parent == h.id) b.alive = false;
     }
     private Body part(Body h, int kind, float x, float y, float z, float r, float hp, String name) {
         Body b = addBody(kind, 1, 0, 0, 0, r, hp, name);
-        b.parent = h.id; b.local.set(x, y, z);
+        b.parent = h.id; b.local.set(x * CAP_SCALE, y * CAP_SCALE, z * CAP_SCALE);
         return b;
     }
     private void placeCapital(Body h, float angle) {
@@ -325,39 +356,41 @@ public final class World {
         float tough = 1 + .2f * (wave / 5f - 1);
         h.dyingT = -1; h.alive = true; h.hp = 1;
         for (Body b : bodies) if (b.parent == h.id) { b.alive = true; b.hp = Math.min(30000, b.maxHp * tough); b.cd = 2; }
-        placeCapital(h, rng.nextFloat() * 6.28f);
+        // It arrives where it has the most room, not on top of anyone.
+        float best = -1, at = 0, turn = rng.nextFloat() * 6.28f;
+        for (int i = 0; i < 12; i++) {
+            placeCapital(h, turn + i * .5236f);
+            float room = 1e9f;
+            for (Ship s : ships) if (s.alive && s.team == 0) room = Math.min(room, hullDistance(h, s.pos));
+            if (room > best) { best = room; at = h.yaw; }
+        }
+        placeCapital(h, at);
+        h.arriveT = ARRIVE;
         comm("VARGA: Dreadnought! Take out its engines and the reactor shield drops. Then hit the reactor, at the end of the trench.");
     }
 
     /**
-     * How a sphere touches a dreadnought's hull: the way out in world space and how far, as {x, y, z, depth}. Null
-     * when it doesn't.
+     * How a sphere touches one of the big things: the way out in world space and how far, as {x, y, z, depth}. Null
+     * when it doesn't. Only for bodies that have solids.
      */
-    float[] hullTouch(Body h, V3 p, float r) {
-        if (p.dist2(h.pos) > (CAP_REACH + r) * (CAP_REACH + r)) return null;
-        V3 q = h.rot.conj().rot(p.minus(h.pos));
-        for (float[] b : CAP_BOXES) {
-            float dx = q.x - b[0], dy = q.y - b[1], dz = q.z - b[2];
-            float cx = V3.clamp(dx, -b[3], b[3]), cy = V3.clamp(dy, -b[4], b[4]), cz = V3.clamp(dz, -b[5], b[5]);
-            float ex = dx - cx, ey = dy - cy, ez = dz - cz, d2 = ex * ex + ey * ey + ez * ez;
-            if (d2 >= r * r) continue;
-            V3 n; float depth;
-            if (d2 > 1e-6f) { float d = (float) Math.sqrt(d2); n = new V3(ex / d, ey / d, ez / d); depth = r - d; }
-            else { // The middle is inside: leave by the nearest face.
-                float px = b[3] - Math.abs(dx), py = b[4] - Math.abs(dy), pz = b[5] - Math.abs(dz);
-                if (px <= py && px <= pz) { n = new V3(Math.signum(dx), 0, 0); depth = px + r; }
-                else if (py <= pz) { n = new V3(0, Math.signum(dy), 0); depth = py + r; }
-                else { n = new V3(0, 0, Math.signum(dz)); depth = pz + r; }
-                if (n.len2() < .5f) n = new V3(0, 1, 0);
-            }
-            n = h.rot.rot(n);
-            return new float[]{n.x, n.y, n.z, depth};
-        }
-        return null;
+    public float[] hullTouch(Body h, V3 p, float r) { return touch(h.solids, h.reach, CAP_SCALE, h.pos, h.rot, p, r); }
+    private float[] yardTouch(Rock k, V3 p, float r) { return touch(Hulls.YARD[k.shape], YARD_REACH[k.shape], k.radius * Hulls.YARD_SCALE, k.pos, k.rot, p, r); }
+    private static final float[] YARD_REACH = {Hulls.reach(Hulls.YARD[0]), Hulls.reach(Hulls.YARD[1]), Hulls.reach(Hulls.YARD[2])};
+    /** The solids of something at pos, turned by rot, with scale meters to a unit. */
+    private static float[] touch(float[][] solids, float reach, float scale, V3 pos, Quat rot, V3 p, float r) {
+        float far = reach * scale + r;
+        if (p.dist2(pos) > far * far) return null;
+        float[] t = Hulls.touch(solids, rot.conj().rot(p.minus(pos)).times(1 / scale), r / scale);
+        if (t == null) return null;
+        V3 n = rot.rot(t[0], t[1], t[2]);
+        return new float[]{n.x, n.y, n.z, t[3] * scale};
     }
+    /** Whether something small going from a to b runs into the solids. It moves a few meters a step, so checking the middle and the end is enough. */
+    private boolean strikes(Body h, V3 a, V3 b) { return hullTouch(h, new V3((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2), 1.5f) != null || hullTouch(h, b, 1.5f) != null; }
 
     /** Moves a dreadnought and carries its parts along. Runs on clients too; the host's snapshots correct any drift. */
     private void stepCapital(Body h) {
+        if (h.arriveT > 0) h.arriveT -= DT;
         int engines = 0;
         for (Body b : bodies) if (b.parent == h.id && b.kind == B_ENGINE && b.alive) engines++;
         float want = h.dyingT >= 0 ? 0 : CAP_SPEED * engines / CAP_ENGINES;
@@ -375,20 +408,20 @@ public final class World {
         float before = h.dyingT;
         h.dyingT -= DT;
         if ((int) (before * 3.2f) != (int) (h.dyingT * 3.2f)) {
-            V3 p = h.pos.plus(h.rot.rot((rng.nextFloat() - .5f) * 70, rng.nextFloat() * 30, (rng.nextFloat() - .5f) * 380));
-            emit(EV_BOOM, -1, 50 + rng.nextInt(50), p.x, p.y, p.z, 0, 0, 0);
+            V3 p = h.pos.plus(h.rot.rot((rng.nextFloat() - .5f) * 80 * CAP_SCALE, (rng.nextFloat() * 50 - 20) * CAP_SCALE, (rng.nextFloat() - .5f) * 380 * CAP_SCALE));
+            emit(EV_BOOM, -1, 90 + rng.nextInt(90), p.x, p.y, p.z, 0, 0, 0);
         }
         if (h.dyingT >= 0) return;
         h.alive = false; h.hp = 0;
         for (Body b : bodies) if (b.parent == h.id) b.alive = false;
-        for (int i = -1; i <= 1; i++) { V3 p = h.pos.plus(h.rot.rot(0, 0, i * 110)); emit(EV_BOOM, -1, i == 0 ? 255 : 180, p.x, p.y, p.z, 0, 0, 0); }
+        for (int i = -2; i <= 2; i++) { V3 p = h.pos.plus(h.rot.rot(0, 0, i * 80 * CAP_SCALE)); emit(EV_BOOM, -1, 255, p.x, p.y, p.z, 0, 0, 0); }
         emit(EV_KILL, h.dyingBy, BODY_ID + h.id, h.pos.x, h.pos.y, h.pos.z, 0, 0, 0);
         points += 1500;
         comm("VARGA: Dreadnought destroyed. Outstanding.");
-        for (Ship s : ships) if (s.alive && hullDistance(h, s.pos) < 70) hurt(s, 60, -1, true);
+        for (Ship s : ships) if (s.alive && hullDistance(h, s.pos) < 150) hurt(s, 60, -1, true);
     }
     /** Roughly how far a point is from the hull's long axis. */
-    private static float hullDistance(Body h, V3 p) { V3 q = h.rot.conj().rot(p.minus(h.pos)); q.z -= V3.clamp(q.z, -200, 200); return q.len(); }
+    private static float hullDistance(Body h, V3 p) { V3 q = h.rot.conj().rot(p.minus(h.pos)); q.z -= V3.clamp(q.z, -200 * CAP_SCALE, 200 * CAP_SCALE); return q.len(); }
 
     // ---- Spawning -------------------------------------------------------------------------
     public void spawn(Ship s, boolean first) {
@@ -400,9 +433,11 @@ public final class World {
         if (env.ground) y = height(x, z) + 170 + (s.id % 3) * 30;
         else if (env.station) y = 80 + y;
         s.pos.set(x, y, z);
+        Body big = capital();
+        for (int i = 0; i < 8 && big != null && big.alive && hullDistance(big, s.pos) < 260; i++) s.pos.y += s.pos.y >= big.pos.y || env.ground ? 70 : -70; // Clear of a dreadnought
         s.netPos.set(s.pos);
         s.yaw = side > 0 ? 0 : (float) Math.PI; // Team 0 faces -Z toward the enemy.
-        s.pitch = 0; s.bank = 0;
+        s.pitch = 0; s.bank = 0; s.kickYaw = s.kickPitch = 0;
         s.rot.set(Quat.yawPitchBank(s.yaw, 0, 0)); s.netRot.set(s.rot);
         s.speed = s.st.speed * .7f; s.vel.set(s.rot.forward().times(s.speed)); s.netVel.set(s.vel);
         s.hull = s.st.hull; s.shield = s.st.shield; s.ammo = s.st.ammo; s.evades = s.st.evades; s.batteries = s.st.batteries;
@@ -494,19 +529,21 @@ public final class World {
             inRoll = V3.clamp(inRoll, -1, 1) * (1 - lean) + st[1] * lean;
             s.pos.x -= ox * dt; s.pos.y -= oy * dt; s.pos.z -= oz * dt;
         } else if (s.boundaryT > 0) s.boundaryT -= dt;
-        float turn = s.st.turn;
+        float turn = s.st.turn, kick = Math.min(1, dt * 8); // What a knock still has left to turn the nose, spread over a quarter of a second.
         if (!s.loadout_fighter()) {
             float want = V3.clamp(inRoll, -1, 1) * 1.05f;
             s.bank += (want - s.bank) * Math.min(1, dt * 4.5f);
             // Heading turns around the vertical, which swings the nose less the steeper the climb. Make up for it, so a
             // full turn is the same turn at any climb angle.
-            s.yaw -= (float) Math.sin(s.bank) * turn * 1.15f * dt / Math.max(.45f, (float) Math.cos(s.pitch));
-            s.pitch = V3.clamp(s.pitch + V3.clamp(inPitch, -1, 1) * turn * .8f * dt, -1.4f, 1.4f);
+            s.yaw -= (float) Math.sin(s.bank) * turn * 1.15f * dt / Math.max(.45f, (float) Math.cos(s.pitch)) - s.kickYaw * kick;
+            s.pitch = V3.clamp(s.pitch + V3.clamp(inPitch, -1, 1) * turn * .8f * dt + s.kickPitch * kick, -1.4f, 1.4f);
             s.rot.set(Quat.yawPitchBank(s.yaw, s.pitch, s.bank));
         } else {
-            Quat r = s.rot.mul(Quat.axis(1, 0, 0, V3.clamp(inPitch, -1, 1) * turn * dt)).mul(Quat.axis(0, 0, 1, -V3.clamp(inRoll, -1, 1) * s.st.roll * dt));
+            Quat r = s.rot.mul(Quat.axis(0, 1, 0, s.kickYaw * kick)).mul(Quat.axis(1, 0, 0, V3.clamp(inPitch, -1, 1) * turn * dt + s.kickPitch * kick)).mul(Quat.axis(0, 0, 1, -V3.clamp(inRoll, -1, 1) * s.st.roll * dt));
             s.rot.set(r.normalize());
         }
+        if (s.crashT > 0) s.crashT -= dt;
+        s.kickYaw *= 1 - kick; s.kickPitch *= 1 - kick;
         s.throttle += (V3.clamp(in.throttle, 0, 1) - s.throttle) * Math.min(1, dt * 3);
         // Every ship can boost. It needs a little in the tank to start, then runs until empty.
         s.boosting = in.held(BTN_BOOST) && (s.boosting ? s.fuel > 0 : s.fuel > .15f);
@@ -527,14 +564,15 @@ public final class World {
     private void collide(Ship s) {
         for (int i = 0; i < rocks.size(); i++) {
             Rock r = rocks.get(i);
-            float d = r.radius * (r.kind == 1 ? .75f : .9f) + SHIP_RADIUS;
+            if (r.kind == 1) { float[] t = yardTouch(r, s.pos, SHIP_RADIUS); if (t != null) scrape(s, new V3(t[0], t[1], t[2]), t[3]); continue; }
+            float d = r.radius * .9f + SHIP_RADIUS;
             if (s.pos.dist2(r.pos) < d * d) bounce(s, r.pos, d);
         }
         for (int i = 0; i < bodies.size(); i++) {
             Body b = bodies.get(i);
             if (!b.alive) continue;
-            if (b.kind == B_CAPITAL) {
-                for (int k = 0; k < 2; k++) { // Twice, for the corner between a trench wall and its floor.
+            if (b.solids != null) {
+                for (int k = 0; k < 2; k++) { // Twice, for a corner such as the one between a trench wall and its floor.
                     float[] t = hullTouch(b, s.pos, SHIP_RADIUS);
                     if (t == null) break;
                     scrape(s, new V3(t[0], t[1], t[2]), t[3]);
@@ -549,25 +587,45 @@ public final class World {
             if (s.pos.y < h) {
                 s.pos.y = h + 2;
                 s.vel.y = Math.abs(s.vel.y) + 40;
-                if (!s.loadout_fighter()) s.pitch = Math.max(s.pitch, .55f);
-                else s.rot.set(s.rot.mul(Quat.axis(1, 0, 0, .35f)).normalize());
+                deflect(s, new V3(0, 1, 0), .5f);
                 if (authoritative) hurt(s, 30 * Math.max(.4f, s.speed / 140f), -1, false);
             }
         }
     }
 
-    /** Touching a flat wall: a glancing touch slides along it, a square hit bounces. */
+    /**
+     * Turns the nose away from something it ran into, just far enough to fly along it and never more than max. The turn
+     * is spread over the next moments (see flight), and a new knock replaces the last one instead of adding to it, so
+     * a ship that slides or bounces along a wall doesn't get thrown around.
+     */
+    private static void deflect(Ship s, V3 n, float max) {
+        float into = (float) Math.asin(V3.clamp(-s.rot.forward().dot(n), -1, 1));
+        if (into <= 0) return; // Already pointing away.
+        float turn = Math.min(max, into + .05f), side = n.dot(s.rot.right()), up = s.loadout_fighter() ? n.dot(s.rot.up()) : n.y;
+        if (side * side + up * up < .1f) side = side < 0 ? -1 : 1; // Head on: pick a side.
+        float l = Math.max(Math.abs(side), Math.abs(up));
+        s.kickYaw = -turn * side / l; s.kickPitch = turn * up / l;
+    }
+
+    /**
+     * Touching something solid. A glancing touch slides along it and costs next to nothing. Flying straight in is a
+     * crash: it stops you, and costs more the faster you went, up to everything you have at full boost.
+     */
     private void scrape(Ship s, V3 n, float depth) {
         s.pos.addScaled(n, depth + .3f);
         float into = -s.vel.dot(n);
         if (into <= 0) return;
         boolean hard = into > .45f * s.vel.len();
         s.vel.addScaled(n, into * (hard ? 1.6f : 1.15f));
-        if (hard) s.speed *= .6f;
-        float turn = hard ? .3f : .05f, side = n.dot(s.rot.right()), up = n.dot(s.rot.up());
-        if (!s.loadout_fighter()) { s.yaw -= turn * side; s.pitch = V3.clamp(s.pitch + turn * n.y, -1.4f, 1.4f); }
-        else s.rot.set(s.rot.mul(Quat.axis(0, 1, 0, -turn * side)).mul(Quat.axis(1, 0, 0, turn * up)).normalize());
-        if (authoritative && into > 10) hurt(s, hard ? Math.min(40, into * .35f) : 1.5f, -1, false);
+        if (hard) s.speed *= .4f;
+        deflect(s, n, .35f);
+        if (into <= 10) return;
+        if (!hard) { if (authoritative) hurt(s, 1.5f, -1, false); return; }
+        if (s.crashT > 0) return; // Still the same crash.
+        s.crashT = .6f;
+        if (!authoritative) return;
+        emit(EV_HIT, 4, s.id, s.pos.x - n.x * SHIP_RADIUS, s.pos.y - n.y * SHIP_RADIUS, s.pos.z - n.z * SHIP_RADIUS, -1, 0, 0);
+        hurt(s, 10 + into * into / 170, -1, false);
     }
 
     private void bounce(Ship s, V3 c, float d) {
@@ -576,9 +634,7 @@ public final class World {
         float into = -s.vel.dot(n);
         if (into > 0) s.vel.addScaled(n, into * 1.6f);
         s.speed *= .6f;
-        // Turn the nose away from the obstacle so the player is not pinned.
-        if (!s.loadout_fighter()) { s.yaw += n.dot(s.rot.right()) > 0 ? -.35f : .35f; }
-        else s.rot.set(s.rot.mul(Quat.axis(1, 0, 0, n.dot(s.rot.up()) > 0 ? .4f : -.4f)).normalize());
+        deflect(s, n, .4f);
         if (authoritative && into > 10) hurt(s, Math.min(40, into * .35f), -1, false);
     }
 
@@ -666,6 +722,16 @@ public final class World {
         } else s.lockT = 0;
     }
 
+    /** The enemy closest to a missile lock on s, or null. Its lockT says how close: 1 means it can fire. */
+    public Ship lockingOn(Ship s) {
+        Ship worst = null;
+        for (int i = 0; i < ships.size(); i++) {
+            Ship o = ships.get(i);
+            if (o.alive && o.active && o.team != s.team && o.target == s.id && o.ammo > 0 && o.lockT > .1f && Data.SEC_LOCK[o.loadout.secondary] > 0 && (worst == null || o.lockT > worst.lockT)) worst = o;
+        }
+        return worst;
+    }
+
     public V3 targetPos(int t) {
         if (t >= BODY_ID) return bodies.get(t - BODY_ID).pos;
         return ships.get(t).pos;
@@ -748,13 +814,13 @@ public final class World {
     private boolean boltHits(Bolt b, V3 from) {
         for (int i = 0; i < rocks.size(); i++) {
             Rock r = rocks.get(i);
-            if (b.pos.dist2(r.pos) < r.radius * r.radius) { if (authoritative) emit(EV_HIT, 0, 0, b.pos.x, b.pos.y, b.pos.z, b.owner, 0, 0); return true; }
+            if (r.kind == 1 ? yardTouch(r, b.pos, 1.5f) != null : b.pos.dist2(r.pos) < r.radius * r.radius) { if (authoritative) emit(EV_HIT, 0, 0, b.pos.x, b.pos.y, b.pos.z, b.owner, 0, 0); return true; }
         }
         if (env.ground && b.pos.y < height(b.pos.x, b.pos.z)) return true;
         for (int i = 0; i < bodies.size(); i++) {
             Body o = bodies.get(i);
             if (!o.alive || o.kind == B_CAPITAL || (o.team == b.team && o.kind != B_HULL)) continue;
-            if (V3.segDist2(from, b.pos, o.pos) < o.radius * o.radius) {
+            if (o.solids != null ? strikes(o, from, b.pos) : V3.segDist2(from, b.pos, o.pos) < o.radius * o.radius) {
                 if (authoritative) { emit(EV_HIT, o.guarded ? 0 : 1, 0, b.pos.x, b.pos.y, b.pos.z, b.owner, 0, 0); hurtBody(o, b.dmg, b.owner); }
                 return true;
             }
@@ -762,8 +828,7 @@ public final class World {
         for (int i = 0; i < bodies.size(); i++) {
             Body h = bodies.get(i);
             if (h.kind != B_CAPITAL || !h.alive || h.team == b.team) continue;
-            V3 mid = new V3((from.x + b.pos.x) / 2, (from.y + b.pos.y) / 2, (from.z + b.pos.z) / 2);
-            if (hullTouch(h, mid, 1) != null || hullTouch(h, b.pos, 1) != null) { if (authoritative) emit(EV_HIT, 0, 0, b.pos.x, b.pos.y, b.pos.z, b.owner, 0, 0); return true; }
+            if (strikes(h, from, b.pos)) { if (authoritative) emit(EV_HIT, 0, 0, b.pos.x, b.pos.y, b.pos.z, b.owner, 0, 0); return true; }
         }
         if (!authoritative) return false; // Clients get ship hits from the host.
         float r2 = (SHIP_RADIUS + 3f) * (SHIP_RADIUS + 3f); // Generous hit sphere: touch aiming is coarse.
@@ -848,6 +913,9 @@ public final class World {
                 Body h = bodies.get(o.parent);
                 h.dyingT = 6; h.dyingBy = by;
                 comm("VARGA: Reactor breach! She's going up. Get clear!");
+            } else if (o.kind == B_TURRET && mission != null && mission.objective == Data.OBJ_CORE_RUN) {
+                int left = coreTurrets();
+                comm(left > 0 ? "VARGA: Turret down. " + left + " to go." : "VARGA: The shield is down! Hit the core, on the roof of the citadel.");
             } else if (authoritative && o.team == 1 && o.kind != B_TURRET) comm("VARGA: " + o.name + " destroyed.");
             if (authoritative && o.team == 0) comm("VARGA: We lost " + o.name + "!");
             if (o.kind == B_CORE) { escapeT = 40; comm("VARGA: Core is going critical. Get clear, 40 seconds!"); }
@@ -879,12 +947,12 @@ public final class World {
             V3 from = new V3(m.pos);
             m.pos.addScaled(m.vel, DT); m.netPos.set(m.pos);
             boolean boom = m.life <= 0;
-            for (int r = 0; r < rocks.size() && !boom; r++) { Rock k = rocks.get(r); if (m.pos.dist2(k.pos) < k.radius * k.radius) boom = true; }
+            for (int r = 0; r < rocks.size() && !boom; r++) { Rock k = rocks.get(r); if (k.kind == 1 ? yardTouch(k, m.pos, 2) != null : m.pos.dist2(k.pos) < k.radius * k.radius) boom = true; }
             if (env.ground && m.pos.y < height(m.pos.x, m.pos.z)) boom = true;
             for (int b = 0; b < bodies.size() && !boom; b++) {
                 Body o = bodies.get(b);
                 if (o.kind == B_CAPITAL) { if (o.alive && o.team != m.team && hullTouch(o, m.pos, 2) != null) boom = true; continue; }
-                if (o.alive && V3.segDist2(from, m.pos, o.pos) < (o.radius + 2) * (o.radius + 2) && (o.team != m.team || o.kind == B_HULL)) {
+                if (o.alive && (o.solids != null ? strikes(o, from, m.pos) : V3.segDist2(from, m.pos, o.pos) < (o.radius + 2) * (o.radius + 2)) && (o.team != m.team || o.kind == B_HULL)) {
                     hurtBody(o, m.dmg, m.owner); boom = true;
                 }
             }
@@ -906,11 +974,15 @@ public final class World {
         }
     }
 
+    /** How many turrets still feed the shield around the citadel's core. */
+    public int coreTurrets() { int n = 0; for (Body b : bodies) if (b.kind == B_TURRET && b.parent < 0 && b.alive) n++; return n; }
+
     private void stepBodies() {
         for (int i = 0; i < bodies.size(); i++) {
             Body b = bodies.get(i);
             if (b.kind == B_CAPITAL) { if (b.alive) { b.deadT = 0; stepCapital(b); } else b.deadT += DT; continue; }
             if (!b.alive) continue;
+            if (b.kind == B_CORE) b.guarded = coreTurrets() > 0;
             if (b.parent < 0) b.pos.addScaled(b.vel, DT);
             if (!authoritative || (b.kind != B_TURRET && b.kind != B_FRIGATE)) continue;
             b.cd -= DT;
@@ -1114,7 +1186,7 @@ public final class World {
             if (waveDelay <= 0) {
                 int[] w = m.waves[wave]; wave++; waveDelay = 5;
                 Ship best = null;
-                for (int i = 0; i < w[0]; i++) best = spawnEnemy(Data.DRONE);
+                for (int i = 0; i < w[0]; i++) { best = spawnEnemy(Data.DRONE); if (cfg.mission == Data.DOGFIGHTING && wave > 1 && best != null) best.ammo = 3; } // To teach what a lock on you sounds like
                 for (int i = 0; i < w[1]; i++) best = spawnEnemy(Data.RAIDER);
                 for (int i = 0; i < w[2]; i++) best = spawnEnemy(Data.HUNTER);
                 // From the fifth mission on, the last wave is led by an ace.

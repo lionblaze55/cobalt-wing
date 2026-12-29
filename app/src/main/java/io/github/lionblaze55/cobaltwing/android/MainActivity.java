@@ -321,6 +321,7 @@ public final class MainActivity extends Activity implements Platform, SensorEven
 
     @Override public void vibrate(int ms) {
         if (vibrator != null && vibrator.hasVibrator()) {
+            tilt.deafUntil(System.nanoTime() + (ms + 200) * 1000000L);
             try { vibrator.vibrate(VibrationEffect.createOneShot(ms, VibrationEffect.DEFAULT_AMPLITUDE)); } catch (RuntimeException e) { /* Not worth stopping the game. */ }
         }
     }

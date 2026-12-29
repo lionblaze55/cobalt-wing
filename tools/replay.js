@@ -7,7 +7,7 @@ const fs = require('fs'), path = require('path');
 const WIDTH = +(process.env.W || 1560), HEIGHT = +(process.env.H || 720);
 const PAGE = `<!doctype html><canvas id=c width=${WIDTH} height=${HEIGHT} style="display:block"></canvas><script>
 const gl=document.getElementById('c').getContext('webgl2',{alpha:false,antialias:true,preserveDrawingBuffer:true,depth:true});
-const P={},S={},U={},B={},V={};const errs=[];let cur=0;
+const P={},S={},U={},B={},V={},T={},FB={};const errs=[];let cur=0;
 function b64(s){const b=atob(s),a=new Uint8Array(b.length);for(let i=0;i<b.length;i++)a[i]=b.charCodeAt(i);return new Float32Array(a.buffer);}
 const F={
  createProgram:(i)=>P[i]=gl.createProgram(), createShader:(i,t)=>S[i]=gl.createShader(t),
@@ -25,6 +25,10 @@ const F={
  drawArrays:(m,f,c)=>gl.drawArrays(m,f,c),
  uMat4:(l,v)=>gl.uniformMatrix4fv(U[l],false,JSON.parse(v)),
  u1f:(l,x)=>gl.uniform1f(U[l],x),u2f:(l,x,y)=>gl.uniform2f(U[l],x,y),u3f:(l,x,y,z)=>gl.uniform3f(U[l],x,y,z),
+genTex:(i)=>T[i]=gl.createTexture(), delTex:(i)=>{}, bindTex:(t,i)=>gl.bindTexture(t,i?T[i]:null),
+ texNull:(t,l,n,w,h,b,f,y)=>gl.texImage2D(t,l,n,w,h,b,f,y,null), texParam:(t,p,v)=>gl.texParameteri(t,p,v), mipmap:(t)=>gl.generateMipmap(t),
+ genFbo:(i)=>FB[i]=gl.createFramebuffer(), delFbo:(i)=>{}, bindFbo:(t,i)=>gl.bindFramebuffer(t,i?FB[i]:null),
+ fboTex:(t,a,k,i,l)=>{gl.framebufferTexture2D(t,a,k,T[i],l);if(gl.checkFramebufferStatus(t)!=gl.FRAMEBUFFER_COMPLETE)errs.push('incomplete framebuffer');},
  clearColor:(r,g,b,a)=>gl.clearColor(r,g,b,a),clear:(m)=>gl.clear(m),enable:(c)=>gl.enable(c),disable:(c)=>gl.disable(c),
  depthMask:(b)=>gl.depthMask(b),cullFace:(m)=>gl.cullFace(m),blendFunc:(a,b)=>gl.blendFunc(a,b),viewport:(x,y,w,h)=>gl.viewport(x,y,w,h)};
 window.run=(text)=>{for(const line of text.split('\\n')){if(!line)continue;const a=JSON.parse(line);F[a[0]](...a.slice(1));const e=gl.getError();if(e)errs.push(a[0]+' gl error '+e);}return errs.splice(0);};

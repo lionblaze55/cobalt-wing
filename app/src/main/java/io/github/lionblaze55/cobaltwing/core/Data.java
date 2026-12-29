@@ -261,6 +261,8 @@ public final class Data {
         for (int i = 0; i < r.length; i++) { r[i][0] = v[i * 3]; r[i][1] = v[i * 3 + 1]; r[i][2] = v[i * 3 + 2]; }
         return r;
     }
+    /** The mission that teaches missiles and locks. Its last drones carry a few. */
+    public static final int DOGFIGHTING = 2;
     public static final Mission[] MISSIONS = {
         new Mission("FREE FLIGHT", "Open space and no enemies. Fly as long as you like, then leave from the pause menu.", "Fly freely", E_ORBIT, OBJ_FREE, 0, w(), 0, 0, 0, 0)
             .tips("Tilt or use the stick to steer. Slide the gauge on the right to change speed.", "Slower speeds turn tighter. Try both flight models from the briefing screen.",
@@ -270,7 +272,7 @@ public final class Data {
                 "Hold BOOST to catch a drone that is getting away. It refills when you let go.",
                 "Press ROLL while you steer to one side. You slide that way, out of the line of fire.", "The arrows at the edge of the ring point at drones you cannot see.", "Slide the speed gauge down to turn tighter."),
         new Mission("DOGFIGHTING", "These drones shoot back. Use missiles, and break their locks when they fire at you.", "Destroy the live drones", E_ORBIT, OBJ_ELIMINATE, 0, w(1, 0, 0, 2, 0, 0), 0, 0, 0, 0)
-            .tips("Keep a drone inside the ring. White brackets will close on it.", "When the brackets stop flashing, press the missile button.", "If MISSILE flashes, shake the phone or press ROLL. That breaks the lock.", "Shields recharge when you stay out of fire for a few seconds."),
+            .tips("Keep a drone inside the ring. White brackets will close on it.", "When the brackets stop flashing, press the missile button.", "Slow beeps mean someone is locking on to you. Turn away or press ROLL before they finish. If MISSILE flashes, roll now.", "Shields recharge when you stay out of fire for a few seconds."),
         new Mission("FIRST CONTACT", "Unknown craft crossed the lunar line. We call them the Hollow. Intercept them.", "Destroy all raiders", E_ORBIT, OBJ_ELIMINATE, 1, w(3, 0, 0), 0, 0, 0, 0)
             .tips("Tap WING, top left, to give your wingman orders: attack your target, cover you, or form up."),
         new Mission("OUTER PATROL", "A second group followed the first. Expect a wave behind them.", "Clear both waves", E_ORBIT, OBJ_ELIMINATE, 1, w(3, 0, 0, 2, 2, 0), 0, 0, 0, 0),
@@ -285,7 +287,7 @@ public final class Data {
         new Mission("CANYON SWEEP", "The remaining raiders are in the ridges. Do not hit the ground.", "Clear the surface", E_SURFACE, OBJ_ELIMINATE, 2, w(0, 4, 1, 0, 3, 3), 0, 0, 0, 0),
         new Mission("FRIGATE HUNT", "A Hollow frigate is anchoring in the rings. Bring torpedoes.", "Destroy the frigates", E_RINGS, OBJ_DESTROY, 3, w(0, 3, 2, 0, 2, 3), 0, 0, 2, 2),
         new Mission("THE CITADEL", "We found their fortress. Drop the shield generators so the fleet can move in.", "Destroy the shield generators", E_CITADEL, OBJ_DESTROY, 3, w(0, 4, 2, 0, 3, 3), 0, 4, 8, 0),
-        new Mission("HEART OF THE CITADEL", "Shields are down. Hit the core, then get clear before it blows.", "Destroy the core and escape", E_CITADEL, OBJ_CORE_RUN, 3, w(0, 3, 3), 0, 0, 6, 0),
+        new Mission("HEART OF THE CITADEL", "The turrets on the forts hold a shield around the core. Silence all six, hit the core, then get clear before it blows.", "Destroy the turrets, then the core", E_CITADEL, OBJ_CORE_RUN, 3, w(0, 3, 3), 0, 0, 6, 0),
         new Mission("FLAGSHIP", "Their flagship got away from the Citadel. Its reactor is shielded while the engines run. Knock out all three, then fly the trench.", "Sink the dreadnought", E_ORBIT, OBJ_CAPITAL, 3, w(2, 2, 0, 0, 3, 1), 0, 0, 0, 0).capitals(1),
         new Mission("SHADOW OVER TITAN", "One last dreadnought is holding over Titan with everything they have left. End this.", "Sink the last dreadnought", E_SURFACE, OBJ_CAPITAL, 3, w(0, 3, 1, 0, 3, 2), 0, 0, 0, 0).capitals(1),
     };

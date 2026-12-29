@@ -21,7 +21,7 @@ public class SoundDemo {
         }
     }
     static final String[] NAMES = {"pulse", "beam", "scatter", "boom", "big-boom", "hull-hit", "launch", "roll", "lock", "locked", "warn", "click", "thunder", "enemy", "boost", "tick-shield", "kill", "shield-hit",
-        "tick-hull", "pop", "torpedo", "boost-end", "deny", "confirm", "radio", "edge", "award", "shield-down", "shield-up", "cell", "cloak", "spawn", "death", "alarm", "bump", "whiz"};
+        "tick-hull", "pop", "torpedo", "boost-end", "deny", "confirm", "radio", "edge", "award", "shield-down", "shield-up", "cell", "cloak", "spawn", "death", "alarm", "bump", "whiz", "enemy-locking", "enemy-locked"};
 
     public static void main(String[] a) throws Exception {
         File dir = new File(a.length > 0 ? a[0] : "sounds"); dir.mkdirs();
@@ -58,6 +58,9 @@ public class SoundDemo {
             if (i == 12) s.play(Synth.S_ALARM, .7f);
             run(.2f);
         }
+        // An enemy closes a lock, holds it, and fires.
+        for (int i = 0; i < 4; i++) { s.play(Synth.S_PAINT, .55f, 0, 1 + i * .04f); run(.3f - i * .045f); }
+        for (int i = 0; i < 3; i++) { s.play(Synth.S_PAINTED, .6f); run(.55f); }
         // Missile warning, roll, boost away, boost ends, shield returns.
         for (int i = 0; i < 3; i++) { s.play(Synth.S_WARN, .6f); run(.33f); }
         s.play(Synth.S_ROLL, .9f, .5f); run(.8f);

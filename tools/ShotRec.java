@@ -171,10 +171,11 @@ public class ShotRec {
     }
     static void run(int n) { for (int i = 0; i < n; i++) app.frame(1 / 60f); }
     /** Puts the player at a place on the dreadnought, looking at another, and holds it there for a moment. */
+    /** Holds the ship at a spot around the dreadnought, looking at another. Both are in its plan units. */
     static void at(World.Body h, float x, float y, float z, float tx, float ty, float tz, int frames) {
         World.Ship me = app.debugMe();
         for (int i = 0; i < frames; i++) {
-            V3 p = h.pos.plus(h.rot.rot(x, y, z)), d = h.pos.plus(h.rot.rot(tx, ty, tz)).minus(p).norm();
+            V3 p = h.pos.plus(h.rot.rot(x, y, z).times(World.CAP_SCALE)), d = h.pos.plus(h.rot.rot(tx, ty, tz).times(World.CAP_SCALE)).minus(p).norm();
             me.pos.set(p); me.yaw = (float) Math.atan2(-d.x, -d.z); me.pitch = (float) Math.asin(d.y); me.rot.set(Quat.yawPitchBank(me.yaw, me.pitch, 0));
             me.hull = me.st.hull; me.shield = me.st.shield; me.alive = true; me.vel.set(me.rot.forward().times(60)); me.speed = 60; app.frame(1 / 60f);
         }
@@ -189,7 +190,7 @@ public class ShotRec {
         for (World.Ship s : w.ships) if (s != app.debugMe()) { s.active = false; s.alive = false; }
         at(h, 260, 110, -330, 0, 0, 0, 40); shot("n05_cap_bow");
         at(h, -210, 130, 330, 0, 0, 60, 40); shot("n06_cap_stern");
-        at(h, 0, 16, -120, 0, 15, 148, 30); shot("n07_cap_trench");
+        at(h, 0, 12, -120, 0, 12, 148, 30); shot("n07_cap_trench"); at(h, 62, 6, -128, 40, 0, -20, 30); shot("n07b_cap_flank"); at(h, 30, -56, -100, 0, -38, -20, 30); shot("n07c_cap_belly"); at(h, 0, 48, -60, 26, 24, 40, 30); shot("n07d_cap_top");
         at(h, 0, 22, 70, 0, 17, 148, 30); shot("n08_reactor_guarded");
         app.debugNoHud = false; at(h, 170, 40, 380, 0, -10, 190, 30); shot("n09_cap_hud");
         for (World.Body b : w.bodies) if (b.kind == World.B_ENGINE) b.alive = false;

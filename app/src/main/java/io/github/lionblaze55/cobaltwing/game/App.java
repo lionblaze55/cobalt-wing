@@ -17,6 +17,7 @@ import io.github.lionblaze55.cobaltwing.core.World;
 import io.github.lionblaze55.cobaltwing.core.World.Body;
 import io.github.lionblaze55.cobaltwing.core.World.Event;
 import io.github.lionblaze55.cobaltwing.core.World.Ship;
+import io.github.lionblaze55.cobaltwing.render.Planets;
 import io.github.lionblaze55.cobaltwing.render.Scene;
 import io.github.lionblaze55.cobaltwing.render.Ui;
 
@@ -73,7 +74,7 @@ public final class App {
     public final int[] medals = new int[Data.MISSIONS.length]; // 0 none, 1 bronze, 2 silver, 3 gold
     public int totalKills, awards, bestWave;
     private long dailyDay; private int dailyBest, dailyStreak;
-    public boolean killCam = true, vibration = true;
+    public boolean killCam = true, vibration = true, shakeRoll = true;
     private void buzz(int ms) { if (vibration) plat.vibrate(ms); }
     private static final int[] AWARD_KILLS = {5, 10, 25, 50, 100, 250};
     private static final int AWARD_COUNT = 8;
@@ -99,7 +100,7 @@ public final class App {
         for (String line : s.split("\n")) { int e = line.indexOf('='); if (e > 0) m.put(line.substring(0, e), line.substring(e + 1)); }
         try {
             control = ival(m, "control", control) == CTRL_TOUCH ? CTRL_TOUCH : CTRL_TILT; difficulty = Math.max(0, Math.min(2, ival(m, "difficulty", difficulty))); boolean old = !m.containsKey("save"); currentShip = old ? Data.TALON : Math.max(0, Math.min(Data.PLAYABLE_SHIPS - 1, ival(m, "ship", currentShip)));
-            totalKills = ival(m, "kills", 0); awards = ival(m, "awards", 0); bestWave = ival(m, "bestwave", 0); killCam = !"0".equals(m.get("killcam")); vibration = !"0".equals(m.get("vibration"));
+            totalKills = ival(m, "kills", 0); awards = ival(m, "awards", 0); bestWave = ival(m, "bestwave", 0); killCam = !"0".equals(m.get("killcam")); vibration = !"0".equals(m.get("vibration")); shakeRoll = !"0".equals(m.get("shake"));
             dailyDay = ival(m, "dailyday", 0); dailyBest = ival(m, "dailybest", 0); dailyStreak = ival(m, "dailystreak", 0);
             sensitivity = V3.clamp(fval(m, "sens", sensitivity), .5f, 1.75f); volume = V3.clamp(fval(m, "vol", volume), 0, 1); musicVol = V3.clamp(fval(m, "music", musicVol), 0, 1);
             fov = V3.clamp(fval(m, "fov", fov), FOV_MIN, FOV_MAX); 
@@ -122,7 +123,7 @@ public final class App {
         s.append("save=2\nkills=").append(totalKills).append("\nawards=").append(awards).append("\ncontrol=").append(control).append("\ndifficulty=").append(difficulty).append("\nship=").append(currentShip);
         s.append("\nsens=").append(sensitivity).append("\nvol=").append(volume).append("\nmusic=").append(musicVol);
         s.append("\nfov=").append(fov).append("\ninvert=").append(tiltInvY ? 1 : 0).append("\ntiltx=").append(tiltInvX ? 1 : 0).append("\nsticky=").append(stickInvY ? 1 : 0).append("\nstickx=").append(stickInvX ? 1 : 0).append("\nview=").append(view).append("\nhz=").append(maxRefresh ? 1 : 0).append("\nautoupdate=").append(autoUpdate ? 1 : 0).append("\nnamed=").append(named ? 1 : 0).append("\nlastcheck=").append(lastCheck).append("\nname=").append(callsign).append('\n');
-        s.append("bestwave=").append(bestWave).append("\nkillcam=").append(killCam ? 1 : 0).append("\nvibration=").append(vibration ? 1 : 0).append("\ndailyday=").append(dailyDay).append("\ndailybest=").append(dailyBest).append("\ndailystreak=").append(dailyStreak).append('\n');
+        s.append("bestwave=").append(bestWave).append("\nkillcam=").append(killCam ? 1 : 0).append("\nvibration=").append(vibration ? 1 : 0).append("\nshake=").append(shakeRoll ? 1 : 0).append("\ndailyday=").append(dailyDay).append("\ndailybest=").append(dailyBest).append("\ndailystreak=").append(dailyStreak).append('\n');
         for (int i = 0; i < hangar.length; i++) s.append("load").append(i).append('=').append(hangar[i].encode()).append('\n');
         for (int i = 0; i < medals.length; i++) s.append("medal").append(i).append('=').append(medals[i]).append('\n');
         plat.writeSave(s.toString());
@@ -427,7 +428,7 @@ public final class App {
         scene.loadEnv(titleEnv, null);
         float t = time * .05f;
         scene.lookAt(new V3((float) Math.sin(t) * 30, 8 + (float) Math.sin(t * .7f) * 3, (float) Math.cos(t) * 30), new V3(0, -1, 0));
-        scene.drawBackdrop(Data.ENVS[titleEnv]);
+        scene.drawBackdrop(Data.ENVS[titleEnv], screen != Screen.CAMPAIGN); // The map has planets of its own.
     }
 
     private void frameMenu(float dt, boolean back) {
@@ -450,7 +451,7 @@ public final class App {
         ui.begin();
         // The planet behind the menus is bright. Dim it under anything that has to be read.
         if (screen == Screen.HANGAR) ui.gradH(ui.w * .42f, 0, ui.w * .58f, ui.h, 0x020814, 0, .8f);
-        else if (screen != Screen.TITLE) ui.rect(0, 0, ui.w, ui.h, 0x020814, .55f);
+        else if (screen != Screen.TITLE && screen != Screen.CAMPAIGN) ui.rect(0, 0, ui.w, ui.h, 0x020814, .55f);
         if (screen == Screen.TITLE) { askName(); autoCheck(); }
         boolean popup = (screen == Screen.TITLE || screen == Screen.SETTINGS) && updatePopupOpen(), popupBack = popup && back;
         ArrayList<Touch> held = new ArrayList<>();
@@ -494,6 +495,7 @@ public final class App {
     }
 
     // The mission map: a star chart you drag around, with every mission open from the start.
+    private static final float[][] WORLDS = {{300, 190, 62, Planets.EARTH}, {760, 420, 26, Planets.MOON}, {1140, 140, 40, Planets.MARS}, {1720, 172, 42, Planets.SATURN}, {2060, 405, 50, Planets.VIOLET}, {2400, 160, 46, Planets.HOLLOW}, {2730, 385, 44, Planets.TITAN}};
     private static final float MAP_W = 2860;
     private float mapX, mapMoved, mapLastX, mapLastY; private int mapTouch = -1; private boolean mapPlaced;
     private static float nodeX(int i) { return 170 + i * 140; }
@@ -523,16 +525,10 @@ public final class App {
             }
         }
         mapX = V3.clamp(mapX, 0, Math.max(0, MAP_W - W));
-        // Worlds along the route, drawn behind the nodes.
-        float[][] worlds = {{300, 150, 46, 0x2F6FD0, 0x3FA060}, {760, 420, 20, 0x8A8F98, 0x6A6F78}, {1180, 130, 30, 0xB5622E, 0x8A4420}, {1650, 400, 40, 0xD9B36A, 0xB08A48}, {2130, 170, 34, 0x7A3FA8, 0x4A2A78}, {2420, 430, 26, 0xA02838, 0x601020}, {2660, 150, 36, 0xC07A3A, 0x8A5226}};
-        for (float[] p : worlds) {
-            float x = p[0] - mapX, y = mapY(p[1]), r = p[2];
-            if (x < -80 || x > W + 80) continue;
-            ui.disc(x, y, r, (int) p[3], .85f);
-            ui.disc(x - r * .22f, y - r * .2f, r * .62f, (int) p[4], .55f);
-            ui.disc(x + r * .3f, y + r * .28f, r * .78f, 0x020814, .45f); // Night side
-            if (p[2] == 40) ui.line(x - r * 1.7f, y + r * .25f, x + r * 1.7f, y - r * .25f, 3, 0xD9C8A0, .6f);
-        }
+        // Worlds along the route, drawn behind the nodes: x, y, radius and which.
+        ui.end(); scene.planets.newFrame();
+        for (float[] p : WORLDS) if (p[0] - mapX > -p[2] * 3 && p[0] - mapX < W + p[2] * 3) scene.planets.drawIcon(ui, (int) p[3], p[0] - mapX, mapY(p[1]), p[2], 1);
+        ui.begin();
         for (int i = 2; i + 1 < Data.MISSIONS.length; i++) {
             ui.line(nodeX(i) - mapX, nodeY(i), nodeX(i + 1) - mapX, nodeY(i + 1), 1, Ui.COBALT, .35f);
         }
@@ -673,7 +669,9 @@ public final class App {
         float W = ui.w, H = ui.h, colW = (W - 36) / 2, x0 = 14, x1 = x0 + colW + 8, rh = 36, y0 = 50, g = 5;
         String tilt = plat.tilt() == null ? "TOUCH (NO SENSOR)" : control == CTRL_TILT ? "GYRO TILT" : "TOUCH STICK";
         if (row("CONTROLS", tilt, x0, y0, colW, rh)) { control = plat.tilt() == null ? CTRL_TOUCH : 1 - control; save(); }
-        if (row("SENSITIVITY", Math.round(sensitivity * 100) + "%", x0, y0 + rh + g, colW, rh)) { sensitivity = sensitivity >= 1.75f ? .5f : sensitivity + .25f; save(); }
+        boolean shakes = tilting(); // Only a phone held to steer is shaken to roll.
+        if (shakes && row("SHAKE TO ROLL", shakeRoll ? "ON" : "OFF", x0 + colW * .54f + 5, y0 + rh + g, colW * .46f - 5, rh)) { shakeRoll = !shakeRoll; save(); }
+        if (row("SENSITIVITY", Math.round(sensitivity * 100) + "%", x0, y0 + rh + g, shakes ? colW * .54f : colW, rh)) { sensitivity = sensitivity >= 1.75f ? .5f : sensitivity + .25f; save(); }
         invertRow(true, x0, y0 + 2 * (rh + g), colW, rh);
         invertRow(false, x0, y0 + 3 * (rh + g), colW, rh);
         if (row("VIEW", VIEW_NAMES[view], x0, y0 + 4 * (rh + g), colW, rh)) { view = (view + 1) % 3; save(); }
@@ -734,7 +732,7 @@ public final class App {
         y += heading("MISSILES", x2, y);
         y += ui.wrapped("Bring a target inside the ring. White brackets close on it in about a second. When they stop flashing and the missile button lights up, fire. Torpedoes need no lock.", x2, y, w, 8, Ui.INK, 1) + 6;
         y += heading("ROLL AND BOOST", x2, y);
-        y += ui.wrapped("ROLL is a barrel roll to the side you are steering. It dodges fire and shakes off missiles: when MISSILE flashes, press it or shake the phone. Rolls and BOOST both recharge.", x2, y, w, 8, Ui.INK, 1) + 6;
+        y += ui.wrapped("ROLL is a barrel roll to the side you are steering. It dodges fire and shakes off missiles and locks. Blips and ENEMY LOCKING mean someone is about to have you in their sights: turn hard or roll. Rolls and BOOST both recharge.", x2, y, w, 8, Ui.INK, 1) + 6;
         y += heading("THROTTLE", x2, y);
         ui.wrapped("Slide on the gauge at the right edge. Slower turns tighter. Tap BOOST to keep it running, or hold it.", x2, y, w, 8, Ui.INK, 1);
     }
@@ -985,6 +983,8 @@ public final class App {
     private int stickId = -1, gaugeId = -1; private float stickX, stickY, stickCX, stickCY;
     private final ArrayList<String> commQueue = new ArrayList<>(); private String commNow = ""; private float commT;
     private final ArrayList<String[]> feed = new ArrayList<>(); private final ArrayList<Float> feedT = new ArrayList<>();
+    /** Who is closing a lock on you, how far along they are, and how long they have held it. */
+    private Ship locker; private float lockerT, lockerHeld, lockerSoundT;
     private float missileWarn, lockSoundT, hurtFlash; private float lastHull, lastShield; private boolean wasLocked;
     private int latch; private float latchT;
 
@@ -1060,7 +1060,7 @@ public final class App {
             stickId = -1;
             float[] tl = plat.tilt();
             pitch = shapeTilt(tl[0]); roll = shapeTilt(tl[1]);
-            if (plat.consumeShake()) btn |= World.BTN_EVADE; // Shaking the phone breaks missile locks.
+            if (plat.consumeShake() && shakeRoll) btn |= World.BTN_EVADE; // Shaking the phone breaks missile locks.
         } else {
             float R = stickTravel();
             if (stickId >= 0) {
@@ -1246,18 +1246,21 @@ public final class App {
     /** Notes where something died, in case it deserves the camera. */
     private void filmKill(Event e, String text, boolean ace, boolean capital) {
         if ((finishT > 0 || camT > 0 && world.state == World.RUNNING) && !capital) return; // Already filming: stay on that wreck.
+        if (camBig && !capital && time - lastKillAt < 4) return; // Nor does anyone caught in a dreadnought's blast take the camera from it.
         camText = text;
         lastKillAt = time; camAt.set(e.x, e.y, e.z); camBig = capital;
         if (killCam && host == null && client == null && (ace || capital) && world.state == World.RUNNING) camT = camLen = capital ? 2.6f : 1.25f;
     }
     /** A slow swing around the wreck, with the player's ship somewhere behind it. */
     private void killCamera() {
-        V3 at = camAt, from = me.pos.minus(at); float d = camBig ? 430 : 84;
+        V3 at = camAt, from = me.pos.minus(at); float d = camBig ? 900 : 84;
         double a = Math.atan2(from.x, from.z) + 2.6 + time * .25;
         if (camBig && world.capital() != null) { // Broadside, on the player's side of it, to see it come apart.
             V3 side = world.capital().rot.right(); a = Math.atan2(side.x, side.z) + (side.dot(from) < 0 ? Math.PI : 0) + .35 * Math.sin(time * .5);
         }
         V3 p = at.plus(new V3((float) Math.sin(a) * d, d * .32f, (float) Math.cos(a) * d));
+        Body cap = world.capital();
+        if (!camBig && cap != null && cap.alive) for (int i = 0; i < 12 && world.hullTouch(cap, p, 8) != null; i++) p.y += 35; // Not from inside a hull
         if (world.env.ground) p.y = Math.max(p.y, world.height(p.x, p.z) + 14);
         scene.lookAt(p, at);
     }
@@ -1344,6 +1347,14 @@ public final class App {
         missileWarn = 0;
         for (World.Missile m : world.missiles) if (m.target == me.id && me.alive) missileWarn = 1;
         if (missileWarn > 0 && ((int) (time * 6)) != ((int) ((time - dt) * 6)) && ((int) (time * 6)) % 2 == 0) synth.play(Synth.S_WARN, .6f);
+        // Before that: someone closing a lock on you. Blips that speed up, then a double one while they hold it. It
+        // goes quiet the moment you slip out of their sights, and gives way to the alarm once a missile is in the air.
+        locker = me.alive ? world.lockingOn(me) : null; lockerT = locker == null ? 0 : locker.lockT;
+        lockerHeld = lockerT >= 1 ? lockerHeld + dt : 0; lockerSoundT -= dt;
+        if (locker != null && missileWarn <= 0 && lockerSoundT <= 0) {
+            if (lockerT < 1) { synth.play(Synth.S_PAINT, .55f, 0, 1 + lockerT * .15f); lockerSoundT = .3f - lockerT * .16f; }
+            else { synth.play(Synth.S_PAINTED, lockerHeld < 2.5f ? .6f : .35f); lockerSoundT = lockerHeld < 2.5f ? .55f : 1.1f; } // A long hold has made its point.
+        }
     }
 
     /** The sounds of things that happen in the world, placed left or right and quieter with distance. */
@@ -1375,8 +1386,8 @@ public final class App {
                 case World.EV_BOOM: synth.play(e.b < 30 ? Synth.S_POP : e.b > 90 ? Synth.S_BIG_BOOM : Synth.S_BOOM, e.a == me.id ? 1 : Math.max(.2f, g), pan); break;
                 case World.EV_HIT:
                     if (e.a >= 2 && e.b == me.id) { // Something hit me: the shield takes it with a buzz, the hull with a crunch.
-                        synth.play(me.shield > 0 ? Synth.S_SHIELD_HIT : Synth.S_HIT, e.a == 3 ? 1 : .85f, pan * .6f, e.a == 3 ? .8f : 1);
-                        buzz(e.a == 3 ? 60 : 25); hurtFlash = 1;
+                        synth.play(me.shield > 0 && e.a != 4 ? Synth.S_SHIELD_HIT : Synth.S_HIT, e.a >= 3 ? 1 : .85f, pan * .6f, e.a >= 3 ? .8f : 1);
+                        buzz(e.a == 4 ? 90 : e.a == 3 ? 60 : 25); hurtFlash = 1;
                     } else if ((int) e.vx == me.id && e.a >= 1) { // One of my shots landed.
                         hitMarkT = .16f;
                         Ship hit = e.a >= 2 && e.b >= 0 && e.b < world.ships.size() ? world.ships.get(e.b) : null;
@@ -1469,6 +1480,12 @@ public final class App {
         awardPopup(dt);
         ui.outline = edge;
         if (missileWarn > 0 && ((int) (time * 6)) % 2 == 0) { ui.text("MISSILE", W / 2, H * .68f, 15, Ui.RED, 1, 1); }
+        if (missileWarn <= 0 && locker != null) { // How close they are to a lock, before there is a missile to run from.
+            boolean full = lockerT >= 1; int c = full ? Ui.RED : Ui.AMBER; float y = view == 1 ? H * .69f : H * .775f, half = 34; // Under the ship, not on it
+            ui.plate(W / 2 - 58, y - 5, 116, 25, 6, 0x071226, .6f);
+            if (!full || (time * 3) % 1 < .75f) ui.text(full ? "LOCKED ON YOU" : "ENEMY LOCKING", W / 2, y, 9, c, 1, 1);
+            ui.rect(W / 2 - half, y + 13, half * 2, 2, 0x24344C, .85f); ui.rect(W / 2 - half * lockerT, y + 13, half * 2 * lockerT, 2, c, 1);
+        }
         ui.outline = 0;
     }
 
@@ -1653,12 +1670,12 @@ public final class App {
             if (p[2] < 1 || p[0] < 0 || p[0] > 1 || p[1] < 0 || p[1] > 1) continue;
             float d = b.pos.dist(me.pos);
             float r = Math.max(6, b.radius * 340f / Math.max(60, d));
-            if (b.guarded) { if (d < 420) ui.text("REACTOR SHIELDED", p[0] * W, p[1] * H + r + 3, 6, Ui.DIM, .9f, 1); continue; }
+            if (b.guarded) { if (d < 900) ui.text(b.kind == World.B_CORE ? "CORE SHIELDED" : "REACTOR SHIELDED", p[0] * W, p[1] * H + r + 3, 6, Ui.DIM, .9f, 1); continue; }
             if (flak && d > 800) continue;
             bracket(p[0] * W, p[1] * H, r, b.team == me.team ? Ui.COBALT : Ui.AMBER, flak ? .5f : .8f);
             if (flak) continue;
-            if (b.kind == World.B_ENGINE && d > 380) continue; // From afar the three names would pile up.
-            if (b.parent >= 0 || d < 900 || b.kind == World.B_GENERATOR) ui.text(b.name, p[0] * W, p[1] * H + r + 3, 6.5f, b.team == me.team ? Ui.COBALT : Ui.AMBER, .9f, 1);
+            if (b.kind == World.B_ENGINE && d > 750) continue; // From afar the three names would pile up.
+            if (b.parent >= 0 || d < 900 || b.kind == World.B_GENERATOR || b.kind == World.B_TURRET && world.mission != null && world.mission.objective == Data.OBJ_CORE_RUN) ui.text(b.name, p[0] * W, p[1] * H + r + 3, 6.5f, b.team == me.team ? Ui.COBALT : Ui.AMBER, .9f, 1);
             if (b.maxHp > 1) { ui.rect(p[0] * W - r, p[1] * H - r - 4, r * 2, 2, 0x24344C, 1); ui.rect(p[0] * W - r, p[1] * H - r - 4, r * 2 * b.hp / b.maxHp, 2, Ui.GREEN, 1); }
         }
         if (!world.targetAlive(me.target) || !me.alive) return;
@@ -1719,7 +1736,8 @@ public final class App {
             float ca = (float) Math.cos(a), sa = (float) Math.sin(a);
             float ax = cx + ca * ringR * W / H * .75f, ay = cy + sa * ringR;
             float nx = -sa, ny = ca;
-            ui.quad(ax + ca * 9, ay + sa * 9, ax + nx * 5, ay + ny * 5, ax - nx * 5, ay - ny * 5, ax - nx * 5, ay - ny * 5, Ui.RED, .9f);
+            float big = s == locker ? 1.7f : 1; // Whoever is locking on to you stands out.
+            ui.quad(ax + ca * 9 * big, ay + sa * 9 * big, ax + nx * 5 * big, ay + ny * 5 * big, ax - nx * 5 * big, ay - ny * 5 * big, ax - nx * 5 * big, ay - ny * 5 * big, s == locker && lockerT < 1 ? Ui.AMBER : Ui.RED, .9f);
         }
     }
 
@@ -1749,7 +1767,8 @@ public final class App {
             boolean counts = false;
             if (obj == Data.OBJ_DEFEND && b.kind == World.B_TRANSPORT) { counts = true; label = "CONVOY"; }
             else if (obj == Data.OBJ_DESTROY && (b.kind == World.B_GENERATOR || b.kind == World.B_FRIGATE)) { counts = true; label = "TARGETS"; color = Ui.AMBER; }
-            else if (obj == Data.OBJ_CORE_RUN && b.kind == World.B_CORE) { counts = true; label = "CITADEL CORE"; color = Ui.AMBER; }
+            else if (obj == Data.OBJ_CORE_RUN && b.kind == World.B_CORE) { counts = !b.guarded; label = b.guarded ? "TURRETS " + world.coreTurrets() + " LEFT" : "CITADEL CORE"; color = Ui.AMBER; }
+            else if (obj == Data.OBJ_CORE_RUN && b.kind == World.B_TURRET && world.escapeT < 0) counts = world.coreTurrets() > 0;
             if (counts) { max += b.maxHp; if (b.alive) hp += b.hp; }
         }
         if (max <= 0 || label == null) return;
@@ -1787,7 +1806,7 @@ public final class App {
             blip(cx, cy, r, scale, s.pos, fx, fz, rx, rz, s.team == me.team ? 0x9FC4FF : Ui.RED, 2.2f);
         }
         if (world.cfg.mode == World.MODE_KOTH) blip(cx, cy, r, scale, world.hillPos, fx, fz, rx, rz, 0xFFFFFF, 5);
-        for (Body b : world.bodies) if (b.alive && b.kind == World.B_CAPITAL) for (int i = -2; i <= 2; i++) blip(cx, cy, r, scale, b.pos.plus(b.rot.rot(0, 0, i * 90)), fx, fz, rx, rz, Ui.AMBER, 3.4f);
+        for (Body b : world.bodies) if (b.alive && b.kind == World.B_CAPITAL) for (int i = -2; i <= 2; i++) blip(cx, cy, r, scale, b.pos.plus(b.rot.rot(0, 0, i * 90 * World.CAP_SCALE)), fx, fz, rx, rz, Ui.AMBER, 3.4f);
         for (Body b : world.bodies) if (b.alive && b.parent < 0 && b.destructible()) blip(cx, cy, r, scale, b.pos, fx, fz, rx, rz, b.team == me.team ? Ui.GREEN : Ui.AMBER, 2.8f);
         if (world.cfg.mode == World.MODE_CTF) for (int i = 0; i < 2; i++) blip(cx, cy, r, scale, world.flagPos[i], fx, fz, rx, rz, i == me.team ? 0xA0C8FF : 0xFFFFFF, 3f);
     }

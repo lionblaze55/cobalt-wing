@@ -18,7 +18,7 @@ final class Sfx {
     static {
         java.util.Arrays.fill(TAKES, 3); java.util.Arrays.fill(SEND, .18f); java.util.Arrays.fill(JITTER, .05f); java.util.Arrays.fill(LEVEL, 1);
         // Signals: one take, dry, always the same pitch, so they read the same every time.
-        for (int k : new int[]{Synth.S_LOCK, Synth.S_LOCKED, Synth.S_WARN, Synth.S_CLICK, Synth.S_CONFIRM, Synth.S_DENY, Synth.S_EDGE, Synth.S_AWARD, Synth.S_ALARM, Synth.S_RADIO, Synth.S_KILL, Synth.S_TICK, Synth.S_TICK_HULL}) { TAKES[k] = 1; SEND[k] = .04f; JITTER[k] = 0; LEVEL[k] = .7f; } // Steady tones sound louder than bangs of the same height, so they are turned down.
+        for (int k : new int[]{Synth.S_LOCK, Synth.S_LOCKED, Synth.S_WARN, Synth.S_PAINT, Synth.S_PAINTED, Synth.S_CLICK, Synth.S_CONFIRM, Synth.S_DENY, Synth.S_EDGE, Synth.S_AWARD, Synth.S_ALARM, Synth.S_RADIO, Synth.S_KILL, Synth.S_TICK, Synth.S_TICK_HULL}) { TAKES[k] = 1; SEND[k] = .04f; JITTER[k] = 0; LEVEL[k] = .7f; } // Steady tones sound louder than bangs of the same height, so they are turned down.
         JITTER[Synth.S_TICK] = JITTER[Synth.S_TICK_HULL] = .04f; LEVEL[Synth.S_TICK] = LEVEL[Synth.S_TICK_HULL] = LEVEL[Synth.S_CLICK] = LEVEL[Synth.S_CONFIRM] = LEVEL[Synth.S_RADIO] = 1;
         LEVEL[Synth.S_SHIELD_UP] = LEVEL[Synth.S_SPAWN] = .75f; SEND[Synth.S_KILL] = .2f; SEND[Synth.S_AWARD] = .25f;
         for (int k : new int[]{Synth.S_BOOM, Synth.S_BIG_BOOM, Synth.S_POP, Synth.S_THUNDER, Synth.S_DEATH}) SEND[k] = .34f;
@@ -227,6 +227,20 @@ final class Sfx {
                 tone(o, .075f, 1568, 1568, 1, .1f, .5f, 2.5f, 0);
                 crush(o, 0, .36f, 4, .25f);
                 return finish(o, 1.5f, .4f);
+            }
+            case Synth.S_PAINT: { // Someone is closing a lock on you: a low, hollow blip, well under the pip of your own.
+                float[] o = new float[len(.12f)];
+                click(o, rng, 0, .25f);
+                tone(o, 0, 440, 415.3f, .04f, .03f, .6f, 2.5f, .5f);
+                tone(o, 0, 220, 207.7f, .04f, .035f, .35f, 1.5f, 0);
+                crush(o, 0, .12f, 4, .2f);
+                return finish(o, 1.5f, .4f);
+            }
+            case Synth.S_PAINTED: { // Their lock is complete: the same voice twice, quick and higher. A missile can come any moment.
+                float[] o = new float[len(.26f)];
+                for (int i = 0; i < 2; i++) { click(o, rng, i * .095f, .3f); tone(o, i * .095f, 554.4f, 554.4f, 1, .034f, .55f, 3, .5f); tone(o, i * .095f, 277.2f, 277.2f, 1, .035f, .35f, 1.5f, 0); }
+                crush(o, 0, .26f, 4, .25f);
+                return finish(o, 1.6f, .4f);
             }
             case Synth.S_WARN: { // A missile is on you: a harsh two-note alarm.
                 float[] o = new float[len(.22f)];

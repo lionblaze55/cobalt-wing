@@ -43,15 +43,21 @@ public final class Tilt {
 
     // ---- Shaking ---------------------------------------------------------------------------
     private float jx, jy, jz; private long joltAt = Long.MIN_VALUE / 2, shakenAt = Long.MIN_VALUE / 2;
-    private volatile boolean shaken;
+    private volatile boolean shaken; private volatile long quietUntil = Long.MIN_VALUE / 2;
+
+    /** The game is about to vibrate the phone until then. What the sensor feels meanwhile is not a shake. */
+    public void deafUntil(long time) { quietUntil = Math.max(quietUntil, time); joltAt = Long.MIN_VALUE / 2; }
 
     /**
      * Acceleration without gravity. A shake is two sharp jolts in opposite directions within a third of a second:
-     * one jolt alone is just someone steering hard.
+     * one jolt alone is just someone steering hard. The phone's own vibration also swings back and forth, but far
+     * faster than a hand can, so a reversal within 45 ms means the motor is running and nothing counts for a while.
      */
     public void jolt(float x, float y, float z, long time) {
-        if (x * x + y * y + z * z < 13f * 13f) return;
-        boolean back = time - joltAt < 330000000L && x * jx + y * jy + z * jz < 0;
+        if (x * x + y * y + z * z < 15f * 15f || time < quietUntil) return;
+        boolean turned = x * jx + y * jy + z * jz < 0;
+        if (turned && time - joltAt < 45000000L) { quietUntil = time + 200000000L; joltAt = Long.MIN_VALUE / 2; return; }
+        boolean back = turned && time - joltAt < 330000000L;
         jx = x; jy = y; jz = z; joltAt = time;
         if (back && time - shakenAt > 900000000L) { shakenAt = time; shaken = true; }
     }
