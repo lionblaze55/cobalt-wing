@@ -1,5 +1,8 @@
 <section class="hero">
-  <div class="hero-bg" aria-hidden="true"><img src="assets/shots/saturn.webp" alt="" width="1560" height="720" fetchpriority="high"></div>
+  <div class="hero-bg" aria-hidden="true">
+    <picture><source media="(max-width: 700px)" srcset="assets/video/loop-small.webp"><img src="assets/video/loop.webp" alt="" width="1280" height="720" fetchpriority="high"></picture>
+    <video data-wide="assets/video/loop.mp4" data-small="assets/video/loop-small.mp4" muted loop playsinline preload="none" tabindex="-1"></video>
+  </div>
   <div class="wrap hero-grid">
     <div class="hero-copy">
       <h1><img class="logo" src="assets/logo.svg" alt="Cobalt Wing" width="325" height="145"></h1>
@@ -16,6 +19,15 @@
     </nav>
     {{status}}
   </div>
+  <button class="hero-pause" type="button" hidden>Pause</button>
+</section>
+
+<section id="trailer" class="wrap section">
+  <h2>{{gt:Trailer}}</h2>
+  <figure class="film">
+    <video controls playsinline preload="none" poster="assets/video/trailer.webp" width="1920" height="1080"><source src="assets/video/trailer.mp4" type="video/mp4">Your browser can't play this video. <a href="assets/video/trailer.mp4">Download it</a> instead.</video>
+  </figure>
+  <p class="muted small">Filmed in the game, with its own sounds and music. 56 seconds.</p>
 </section>
 
 <section id="features" class="wrap section">

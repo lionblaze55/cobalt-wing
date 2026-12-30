@@ -222,9 +222,7 @@ def build_index(releases):
     meta = f'Version {latest["version"]} / {nice_date(latest["date"])}' if latest else "From GitHub releases"
     status = f'<p class="status" data-latest-meta data-version="{latest["version"] if latest else ""}">{lettering(meta + " / Android 8.0 or newer / Free and open source")}</p>'
     body = body.replace("{{download_button}}", download_button(latest)).replace("{{status}}", status)
-    # The picture behind the title is the biggest thing on the page: have it fetched first.
-    page("index.html", "Cobalt Wing · space dogfighting game for Android", body, "home",
-         extra_head='<link rel="preload" as="image" href="assets/shots/saturn.webp" fetchpriority="high">')
+    page("index.html", "Cobalt Wing · space dogfighting game for Android", body, "home")
 
 
 def build_download(releases):

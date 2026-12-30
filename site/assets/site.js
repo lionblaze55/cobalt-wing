@@ -31,3 +31,29 @@
     cur.parentElement.scrollLeft = cur.offsetLeft - cur.parentElement.clientWidth / 2 + cur.clientWidth / 2;
   }
 })();
+
+// The silent film behind the top of the front page. The page comes first: until everything else has
+// loaded there is only its first picture. It plays while it is on screen and the tab is in front, can be
+// paused, and does not start by itself, or load, for anyone who asked for less motion or to save data.
+(function () {
+  var v = document.querySelector(".hero-bg video"), b = document.querySelector(".hero-pause");
+  if (!v || !window.IntersectionObserver) return;
+  var calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches || (navigator.connection && navigator.connection.saveData);
+  var wanted = !calm, seen = true;
+  function update() {
+    b.textContent = wanted ? "Pause" : "Play";
+    b.setAttribute("aria-label", b.textContent + " the background video");
+    if (!wanted || !seen || document.hidden) { v.pause(); return; }
+    if (!v.src) v.src = window.matchMedia("(max-width: 700px)").matches ? v.dataset.small : v.dataset.wide;
+    // a phone saving its battery refuses to start it: then the button does
+    v.play().catch(function (e) { if (e.name === "NotAllowedError") { wanted = false; update(); } });
+  }
+  function start() {
+    b.hidden = false;
+    b.addEventListener("click", function () { wanted = !wanted; update(); });
+    v.addEventListener("playing", function () { v.classList.add("on"); });
+    document.addEventListener("visibilitychange", update);
+    new IntersectionObserver(function (l) { seen = l[l.length - 1].isIntersecting; update(); }).observe(v);
+  }
+  if (document.readyState === "complete") start(); else window.addEventListener("load", start);
+})();

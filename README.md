@@ -7,7 +7,9 @@ lock, and break away before theirs do. Play the campaign, or fight friends nearb
 **[Download](https://lionblaze55.github.io/cobalt-wing/download.html)** ·
 **[Wiki](https://lionblaze55.github.io/cobalt-wing/wiki/)**
 
-![A dogfight over Saturn's rings](site/assets/shots/saturn.webp)
+[![The trailer: a Talon in a dreadnought's trench](site/assets/video/trailer.webp)](https://lionblaze55.github.io/cobalt-wing/#trailer)
+
+[Watch the trailer](https://lionblaze55.github.io/cobalt-wing/#trailer) (56 seconds)
 
 ## Features
 

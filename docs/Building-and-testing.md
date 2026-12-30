@@ -44,6 +44,20 @@ node tools/replay.js /tmp/frames /tmp/png
 `audit` records every screen, to look for text that collides. For another screen shape, add `-Dw=960 -Dh=800` to the
 `java` command and set `W=960 H=800` for `replay.js`.
 
+## The trailer
+
+`tools/film/film.sh` films the website's trailer and the silent loop at the top of its front page. The shots are set up in
+`tools/film/Shots.java` and played in the real game, with its own sound and music. It needs ffmpeg as well, and takes
+about ten minutes.
+
+```
+tools/film/film.sh               # all of it, into site/assets/video
+tools/film/film.sh draft lock    # a small sheet of pictures of one shot, to look at first
+tools/film/film.sh lock          # one shot again, then joined with the rest
+```
+
+Every cut falls on a bar of the music, so shots are measured in bars. Shots without words make up the loop.
+
 ## Looking at a ship model
 
 `tools/render/Showroom.java` is a small software renderer. It draws each ship from six sides, lit the way the game
