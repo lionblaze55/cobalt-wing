@@ -59,7 +59,7 @@ public final class World {
         final V3 bend = new V3(), lastVel = new V3();
         float overRate; public float over; // An interceptor's roll away from level, on top of its bank. Only from flying straight up or down.
         public float kickYaw, kickPitch; // What is left of the last knock
-        public float crashT; // Seconds until another crash counts
+        public float crashT, knockT; // Seconds until another crash counts, and of drifting after being thrown back
         /** For a person: the one computer pilot allowed to lock on to them now, or -1, and how long until another may try. */
         public int hunter = -1; public float calmT; float huntT, huntPeak;
         public float lockHeld; // How long its lock has been complete
@@ -69,7 +69,7 @@ public final class World {
         public final int[] perks = new int[Data.PERKS]; public int perkWave, twist; public float reload; // Seconds toward the next missile
         public void refit() { st = new Stats(loadout, perks, twist); }
         // Bot brain state
-        public float thinkT, aim = 1, dodgeT, dodgeX, dodgeY, extendT, jinkT, jinkX, jinkY, breakT, chasedT; public int goal = -1;
+        public float thinkT, aim = 1, dodgeT, dodgeX, dodgeY, extendT, jinkT, jinkX, jinkY, breakT, chasedT; public int goal = -1, watched = -1; public final V3 seenVel = new V3();
         public final V3 extendDir = new V3(), breakDir = new V3();
         /** The name shown to players. Aces get one of their own. */
         public String label() { return ace ? "ACE " + ACES[id % ACES.length] : name; }
@@ -449,7 +449,7 @@ public final class World {
         s.rot.set(Quat.yawPitchBank(s.yaw, 0, 0)); s.netRot.set(s.rot);
         s.speed = s.st.speed * .7f; s.vel.set(s.rot.forward().times(s.speed)); s.netVel.set(s.vel);
         s.hull = s.st.hull; s.shield = s.st.shield; s.ammo = s.st.ammo; s.evades = s.st.evades; s.batteries = s.st.batteries;
-        s.alive = true; s.fuel = 1; s.cloakT = 0; s.cloakCd = 0; s.lockT = 0; s.target = -1; s.boundaryT = 0; s.throttle = .7f;
+        s.alive = true; s.fuel = 1; s.cloakT = 0; s.cloakCd = 0; s.lockT = 0; s.target = -1; s.boundaryT = s.knockT = 0; s.throttle = .7f;
         s.in.missileAsk = s.in.evadeAsk = 9; s.reload = 0; s.heat = s.ventT = s.coolT = 0;
         s.hunter = -1; s.calmT = Data.DIFF_CALM[cfg.difficulty] * .6f; s.lockHeld = 0;
         s.rollT = 0; s.evadeRegen = 0; s.streak = 0; s.streakT = 0; s.ace = false; s.jinkT = 0; s.breakT = 0; s.chasedT = 0;
@@ -503,6 +503,7 @@ public final class World {
             if (authoritative) combat(s, DT); else if (s.ventT > 0) s.ventT = Math.max(0, s.ventT - DT);
             s.in.prev = s.in.buttons;
         }
+        if (authoritative) ram();
         stepBodies();
         if (cfg.mode == MODE_KOTH) stepHill();
         stepBolts();
@@ -518,35 +519,17 @@ public final class World {
     }
 
     /**
-     * The combat zone is a box around the middle of the arena: this far out along x, y and z. Over ground the
-     * floor is the ground itself, and the ceiling is a little higher.
+     * The combat zone is a box around the middle of the arena: this far out along x, y and z. Its sides are solid.
+     * Over ground the floor is the ground itself, and the ceiling is a little higher.
      */
     public float[] zone() { return new float[]{env.arena, env.arena + (env.ground ? 150 : 0), env.arena}; }
-
-    /** The most of the stick the edge of the zone ever takes. */
-    private static final float EDGE_LEAN = .65f;
-    /** How far a coordinate is beyond the limit, keeping its sign; 0 inside. */
-    private static float past(float v, float lim) { return v > lim ? v - lim : v < -lim ? v + lim : 0; }
 
     /** Runs flight physics. Clients also use it to predict their own ship. */
     public void flight(Ship s, float dt) {
         Input in = s.in;
         float inPitch = in.pitch, inRoll = in.roll;
-        // Past the edge of the zone the ship leans toward the middle, more the deeper it goes, but the pilot always
-        // keeps some of the stick. A drift back inside that grows with depth is what actually holds the line.
-        float[] lim = zone();
-        float ox = past(s.pos.x, lim[0]), oy = past(s.pos.y, lim[1]), oz = past(s.pos.z, lim[2]);
-        float deep = Math.max(Math.abs(ox), Math.max(Math.abs(oy), Math.abs(oz)));
-        if (deep > 0) {
-            s.boundaryT = .4f;
-            float lean = Math.min(EDGE_LEAN, .15f + deep / 150 * .5f);
-            float[] st = Bot.steer(s, new V3(0, env.ground ? height(0, 0) + 200 : 0, 0));
-            float co = (float) Math.cos(s.over), so = (float) Math.sin(s.over); // It steers as if level.
-            if (s.over != 0) st = new float[]{st[0] * co + st[1] * so, st[1] * co - st[0] * so};
-            inPitch = V3.clamp(inPitch, -1, 1) * (1 - lean) + st[0] * lean;
-            inRoll = V3.clamp(inRoll, -1, 1) * (1 - lean) + st[1] * lean;
-            s.pos.x -= ox * dt; s.pos.y -= oy * dt; s.pos.z -= oz * dt;
-        } else if (s.boundaryT > 0) s.boundaryT -= dt;
+        if (s.boundaryT > 0) s.boundaryT -= dt;
+        if (s.knockT > 0) s.knockT -= dt;
         float turn = s.st.turn, kick = Math.min(1, dt * 8); // What a knock still has left to turn the nose, spread over a quarter of a second.
         if (!s.loadout_fighter()) {
             float want = V3.clamp(inRoll, -1, 1) * 1.05f;
@@ -576,7 +559,7 @@ public final class World {
             s.pos.addScaled(s.rot.right(), s.rollDir * 62 * (float) Math.sin(Math.PI * (1 - Math.max(0, s.rollT) / ROLL_TIME)) * dt);
         }
         V3 f = s.rot.forward();
-        s.vel.lerpTo(f.times(s.speed), 1 - (float) Math.exp(-dt * 3.2f));
+        s.vel.lerpTo(f.times(s.speed), 1 - (float) Math.exp(-dt * 3.2f * (s.knockT > 0 ? 1 - s.knockT * 1.8f : 1))); // Thrown back by a wall or a ram, it drifts for a moment.
         s.pos.addScaled(s.vel, dt);
         if (s.hitFlash > 0) s.hitFlash -= dt * 3;
         collide(s);
@@ -640,7 +623,63 @@ public final class World {
                 if (authoritative) hurt(s, 30 * Math.max(.4f, s.speed / (140 * Data.PACE)), -1, false);
             }
         }
+        float[] lim = zone();
+        wall(s, s.pos.x, lim[0], 1, 0, 0); wall(s, s.pos.y, lim[1], 0, 1, 0); wall(s, s.pos.z, lim[2], 0, 0, 1);
     }
+
+    /**
+     * The sides of the combat zone. Flying into one throws the ship back, turns its nose and costs some hull. At a
+     * shallow angle it only slides along.
+     */
+    private void wall(Ship s, float at, float lim, float x, float y, float z) {
+        float deep = Math.abs(at) + SHIP_RADIUS - lim;
+        if (deep <= 0) return;
+        float in = at > 0 ? -1 : 1; V3 n = new V3(x * in, y * in, z * in);
+        s.pos.addScaled(n, deep);
+        float into = -s.vel.dot(n);
+        if (into <= 0) return;
+        boolean hard = into > .35f * s.vel.len() && into > 15;
+        s.vel.addScaled(n, into * (hard ? 1.8f : 1.05f));
+        deflect(s, n, hard ? .85f : .35f);
+        if (!hard || s.crashT > 0) return;
+        s.crashT = .6f; s.boundaryT = s.knockT = .5f; s.speed *= .5f;
+        if (!authoritative) return;
+        emit(EV_HIT, 4, s.id, s.pos.x - n.x * SHIP_RADIUS, s.pos.y - n.y * SHIP_RADIUS, s.pos.z - n.z * SHIP_RADIUS, -1, 0, 0);
+        hurt(s, Math.min(25, into * .2f), -1, false);
+    }
+    /**
+     * Ships are solid to each other. Two enemies that fly into each other both pay the same, and more the faster they
+     * closed: about half a ship at cruising speed, all of it when both are boosting. Teammates only shove each other aside.
+     */
+    private void ram() {
+        for (int i = 0; i < ships.size(); i++) for (int k = i + 1; k < ships.size(); k++) {
+            Ship a = ships.get(i), b = ships.get(k);
+            float r = a.team == b.team ? SHIP_RADIUS * 2 : RAM_REACH;
+            if (!a.alive || !b.alive || !a.active || !b.active || a.pos.dist2(b.pos) >= r * r) continue;
+            V3 n = a.pos.minus(b.pos); float d = n.len(); n = d > .01f ? n.times(1 / d) : a.rot.up();
+            a.pos.addScaled(n, (r - d) / 2 + .05f); b.pos.addScaled(n, (d - r) / 2 - .05f);
+            float closing = b.vel.minus(a.vel).dot(n);
+            if (closing <= 0) continue;
+            boolean hard = a.team != b.team && closing > 40;
+            a.vel.addScaled(n, closing * (hard ? .75f : .55f)); b.vel.addScaled(n, -closing * (hard ? .75f : .55f));
+            if (!hard || a.crashT > 0 && b.crashT > 0) continue;
+            float dmg = 10 + closing * closing / 400;
+            V3 at = b.pos.plus(n.times(SHIP_RADIUS));
+            for (int j = 0; j < 2; j++) {
+                Ship s = j == 0 ? a : b;
+                knocked(s, j == 0 ? n : n.times(-1));
+                emit(EV_HIT, 5, s.id, at.x, at.y, at.z, s.vel.x, s.vel.y, s.vel.z);
+            }
+            boolean endA = doomed(a, dmg), endB = doomed(b, dmg); // Settled first: the reward for the kill mustn't save the one who also dies.
+            ramming = true; hurt(a, endA ? 9999 : dmg, b.id, false); hurt(b, endB ? 9999 : dmg, a.id, false); ramming = false;
+        }
+    }
+    private static final float RAM_REACH = 15; // Between the middles of two enemies, about where their wings touch.
+    private boolean ramming; // A kill right now is by ramming.
+    private boolean doomed(Ship s, float d) { return s.hull + s.shield <= d * (cfg.twist == Daily.GLASS ? s.human ? 1.5f : 2 : 1); }
+    private static void knocked(Ship s, V3 n) { s.crashT = .6f; s.knockT = .5f; s.speed *= .5f; deflect(s, n, .6f); }
+
+    private boolean outside(V3 p) { float[] lim = zone(); return Math.abs(p.x) > lim[0] || Math.abs(p.y) > lim[1] || Math.abs(p.z) > lim[2]; }
 
     /**
      * Turns the nose away from something it ran into, just far enough to fly along it and never more than max. The turn
@@ -910,16 +949,6 @@ public final class World {
         if (assist(s, target) < Data.ASSIST[s.loadout.gun] * .2f) return false;
         return !hidden(s, target) && !blocked(s, target, intercept(s, target));
     }
-    /** Whether a shot fired now should land, if the target keeps doing what it is doing. */
-    public boolean onTarget(Ship s, int target) {
-        if (!softLock(s, target)) return false;
-        float k = assist(s, target);
-        if (target >= BODY_ID && bodies.get(target - BODY_ID).radius >= 40) k = 0; // Shots fly straight at big ones.
-        V3 to = intercept(s, target).minus(s.pos); float d = to.len();
-        if (target < BODY_ID && d > Data.GUN_SPEED[s.loadout.gun] * 1.5f) return false; // It has too long to get out of the way.
-        float off = (float) Math.acos(V3.clamp(to.dot(s.rot.forward()) / d, -1, 1)), size = target >= BODY_ID ? bodies.get(target - BODY_ID).radius : SHIP_RADIUS + 5;
-        return off * (1 - k) * d < size;
-    }
     /** How strongly the gun assist would pull a shot toward a target, 0 to ASSIST. */
     public float assist(Ship s, int target) {
         if (s.bot) return 0;
@@ -1017,6 +1046,7 @@ public final class World {
             if (r.kind == 1 ? yardTouch(r, b.pos, 1.5f) != null : b.pos.dist2(r.pos) < r.radius * r.radius) { if (authoritative) emit(EV_HIT, 0, 0, b.pos.x, b.pos.y, b.pos.z, b.owner, 0, 0); return true; }
         }
         if (env.ground && b.pos.y < height(b.pos.x, b.pos.z)) return true;
+        if (outside(b.pos)) { if (authoritative) emit(EV_HIT, 0, 0, b.pos.x, b.pos.y, b.pos.z, b.owner, 0, 0); return true; }
         for (int i = 0; i < bodies.size(); i++) {
             Body o = bodies.get(i);
             if (!o.alive || o.kind == B_CAPITAL || (o.team == b.team && o.kind != B_HULL)) continue;
@@ -1070,7 +1100,7 @@ public final class World {
     private void kill(Ship s, int by) {
         s.alive = false; s.deaths++; s.hull = 0; s.shield = 0;
         emit(EV_BOOM, s.id, 40, s.pos.x, s.pos.y, s.pos.z, s.vel.x, s.vel.y, s.vel.z);
-        Event k = emit(EV_KILL, by, s.id, s.pos.x, s.pos.y, s.pos.z, 0, 0, 0);
+        Event k = emit(EV_KILL, by, s.id, s.pos.x, s.pos.y, s.pos.z, ramming ? 1 : 0, 0, 0);
         k.a = by; k.b = s.id;
         dropFlag(s);
         Ship killer = by >= 0 && by < ships.size() ? ships.get(by) : null;
@@ -1165,7 +1195,7 @@ public final class World {
             m.pos.addScaled(m.vel, DT); m.netPos.set(m.pos);
             boolean boom = m.life <= 0;
             for (int r = 0; r < rocks.size() && !boom; r++) { Rock k = rocks.get(r); if (k.kind == 1 ? yardTouch(k, m.pos, 2) != null : m.pos.dist2(k.pos) < k.radius * k.radius) boom = true; }
-            if (env.ground && m.pos.y < height(m.pos.x, m.pos.z)) boom = true;
+            if (env.ground && m.pos.y < height(m.pos.x, m.pos.z) || outside(m.pos)) boom = true;
             for (int b = 0; b < bodies.size() && !boom; b++) {
                 Body o = bodies.get(b);
                 if (o.kind == B_CAPITAL) { if (o.alive && o.team != m.team && hullTouch(o, m.pos, 2) != null) boom = true; continue; }
@@ -1496,6 +1526,10 @@ public final class World {
         if (events.size() > 256) events.subList(0, 128).clear();
         if (e.type == EV_SHOT) {
             addBolt(new V3(e.x, e.y, e.z), new V3(e.vx, e.vy, e.vz), 0, Data.GUN_LIFE[e.b & 15], (e.b >> 4) & 15, e.a, e.b & 15);
+        }
+        if (e.type == EV_HIT && e.a == 5 && e.b >= 0 && e.b < ships.size()) { // Rammed. The host works it out, and the ship is thrown back here too.
+            Ship s = ships.get(e.b); V3 v = new V3(e.vx, e.vy, e.vz), n = v.minus(s.vel).norm();
+            s.vel.set(v); knocked(s, n);
         }
     }
 }

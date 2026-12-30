@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.14.2
+
+- **A simpler aiming box.** It is green while the soft lock is on and amber when it isn't. The filled version is gone.
+- **Shots fly 40% faster,** back to the speed they had before 0.13.0, and reach as far as before. That goes for everyone.
+- **The soft lock is weaker** to make up for it. You have to aim a bit closer to the box, and shots bend at most half of the
+  way.
+- **Computer pilots aim like people.** They used to know your exact course at every moment. Now they notice a turn a moment
+  late and their hands aren't perfectly steady, so hard turns throw off their aim. Better pilots are quicker and steadier.
+- **The edge of the combat zone is solid.** Fly into it and you bounce off and take some damage. At a shallow angle you slide
+  along it. Shots and missiles stop there too.
+- **Ramming.** Ships no longer fly through each other. Hit an enemy head-on and you both take the same damage, more the
+  faster you close: about half a ship at cruising speed, both ships if you're both boosting. You get the kill if they don't make it.
+  Teammates just bump. Computer pilots try to swerve out of the way.
+- Multiplayer needs 0.14.2 on every phone.
+
 ## 0.14.1
 
 - **All settings from the pause menu.** Pause a battle and tap SETTINGS to change the sensitivity or anything else, then go

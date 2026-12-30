@@ -9,8 +9,8 @@ is full steering at 100% sensitivity.
 
 **The edge of the combat zone:** each arena is a box, and a blue grid appears on whichever side of it you are
 getting close to, above and below included. It turns amber near the edge. The display shows how far the edge is
-and an arrow pointing back to the middle. If you cross it anyway, the ship is pulled back toward the middle, harder
-the further out you go. You keep control the whole time.
+and an arrow pointing back to the middle. The edge is solid. Fly straight into it and you bounce off, lose speed and
+take some damage. At a shallow angle you slide along it. Shots and missiles stop there too.
 
 **Touch stick:** choose it in Settings or from the pause menu. Put a thumb down on the left half of the screen
 and drag. The stick appears where you touch and follows your thumb if you slide past its edge. Sensitivity sets how

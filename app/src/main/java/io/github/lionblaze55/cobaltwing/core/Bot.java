@@ -50,7 +50,7 @@ public final class Bot {
         boolean isCombat = false;
         if (w.cfg.mode == World.MODE_CTF && ctfWaypoint(w, s) != null) aimAt = ctfWaypoint(w, s);
         else if (w.cfg.mode == World.MODE_KOTH && s.pos.dist(w.hillPos) > World.HILL_RADIUS * .7f && !(w.targetAlive(s.goal) && w.targetPos(s.goal).dist(s.pos) < 260)) aimAt = new V3(w.hillPos);
-        else if (w.targetAlive(s.goal)) { aimAt = lead(w, s, s.goal); isCombat = true; }
+        else if (w.targetAlive(s.goal)) { aimAt = lead(w, s, s.goal, dt); isCombat = true; }
         else if (escort(w, s) != null) aimAt = station(w, s, escort(w, s));
         else aimAt = new V3(0, w.env.ground ? w.height(0, 0) + 220 : 0, 0);
 
@@ -81,6 +81,7 @@ public final class Bot {
         }
         boolean breaking = s.breakT > 0;
         if (breaking) { aimAt = s.pos.plus(s.breakDir.times(500)); extending = false; }
+        if (!isCombat) { float[] lim = w.zone(); aimAt = new V3(V3.clamp(aimAt.x, 30 - lim[0], lim[0] - 30), V3.clamp(aimAt.y, 30 - lim[1], lim[1] - 30), V3.clamp(aimAt.z, 30 - lim[2], lim[2] - 30)); } // A place in formation can lie behind a wall.
         float[] st = steer(s, aimAt);
         float pitch = st[0], roll = st[1];
         V3 toAim = aimAt.minus(s.pos).norm();
@@ -133,11 +134,18 @@ public final class Bot {
 
     private static float rangeOf(Ship s) { int g = s.loadout.gun; return Data.GUN_SPEED[g] * Data.GUN_LIFE[g] * .85f; }
 
-    private static V3 lead(World w, Ship s, int t) {
-        V3 p = w.targetPos(t), v = w.targetVel(t);
-        float sp = Data.GUN_SPEED[s.loadout.gun];
-        float tti = p.dist(s.pos) / sp;
-        return p.plus(v.minus(s.vel).times(tti));
+    /**
+     * Where a computer pilot thinks it has to aim. Like a person, it notices a change of course a moment late, so a
+     * turn throws it off, and its hand is never quite still. Better pilots are quicker and steadier.
+     */
+    private static V3 lead(World w, Ship s, int t, float dt) {
+        V3 p = w.targetPos(t), v = w.targetVel(t); float d = p.dist(s.pos), tti = d / Data.GUN_SPEED[s.loadout.gun];
+        if (t >= World.BODY_ID) return p.plus(v.minus(s.vel).times(tti));
+        if (s.watched != t) { s.watched = t; s.seenVel.set(v); }
+        s.seenVel.set(s.seenVel.plus(v.minus(s.seenVel).times(Math.min(1, dt / (1.2f - .2f * s.aim)))));
+        double at = w.tick / 60.0 + s.id * 7.3; float off = d * (float) Math.toRadians(3.2f - 1f * s.aim);
+        V3 hand = s.rot.right().times((float) (Math.sin(at * 1.9) + Math.sin(at * 3.1)) * off * .5f).plus(s.rot.up().times((float) (Math.sin(at * 1.6 + 2) + Math.sin(at * 2.7)) * off * .5f));
+        return p.plus(s.seenVel.minus(s.vel).times(tti)).plus(hand);
     }
 
     /** True if an enemy is close behind this ship and pointing at it. */
@@ -216,6 +224,7 @@ public final class Bot {
         return null;
     }
 
+    private static final float SEES = .4f; // Seconds ahead a perfect pilot sees a ram by a person coming.
     private static float[] avoid(World w, Ship s) {
         V3 f = s.vel.norm();
         float look = Math.max(120, s.speed * 1.6f);
@@ -246,7 +255,20 @@ public final class Bot {
             float clear = s.pos.y - h;
             if (ahead.y < h + 30 || clear < 40) return steer(s, s.pos.plus(s.rot.forward().times(120)).plus(new V3(0, 160, 0)));
         }
-        if (hazard == null) return null;
+        if (hazard == null) for (Ship o : w.ships) { // Another ship about to cross our nose. Head on, both pass on their own right.
+            if (o == s || !o.alive || !o.active) continue;
+            V3 off = o.pos.minus(s.pos), rel = o.vel.minus(s.vel); float sp2 = rel.dot(rel), soon = sp2 < 1 ? -1 : -off.dot(rel) / sp2;
+            if (soon <= 0 || soon > (o.team == s.team ? .6f : o.human ? SEES * s.aim : .9f)) continue; // A person who means to ram can catch them out.
+            V3 miss = off.plus(rel.times(soon)); float m = miss.len();
+            if (m > (o.team == s.team ? 14 : 24)) continue;
+            V3 side = m > 5 ? miss.times(-1 / m) : s.rot.right();
+            return steer(s, s.pos.plus(f.times(80)).plus(side.times(160)));
+        }
+        if (hazard == null) { // The walls of the zone. Turn along them in time, and back in.
+            float[] lim = w.zone(), p = {s.pos.x, s.pos.y, s.pos.z}, v = {f.x, f.y, f.z}; float far = 40 + s.speed * 1.1f; boolean wall = false;
+            for (int i = 0; i < 3; i++) if (Math.abs(p[i] + v[i] * far) > lim[i] - 15 && p[i] * v[i] > 0) { wall = true; v[i] = (p[i] > 0 ? -1 : 1) * (.1f + .6f * Math.abs(v[i])); }
+            return wall ? steer(s, s.pos.plus(new V3(v[0], v[1], v[2]).times(300))) : null;
+        }
         V3 away = s.pos.minus(hazard); away.addScaled(s.rot.up(), hazardR * .02f);
         V3 local = s.rot.conj().rot(away);
         float len = (float) Math.sqrt(local.x * local.x + local.y * local.y);

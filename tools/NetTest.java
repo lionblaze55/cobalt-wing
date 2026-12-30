@@ -65,17 +65,17 @@ public class NetTest {
         // Disconnect: Bob vanishes, his ship becomes a bot.
         int bobId = b.myShip;
         b.close();
-        for (int i = 0; i < 60; i++) { h.update(dt); hw.step(); a.update(dt, ia); Thread.sleep(16); }
+        for (int i = 0; i < 480 && (i < 60 || h.humans() > 2); i++) { h.update(dt); hw.step(); a.update(dt, ia); Thread.sleep(16); } // A lost goodbye is caught by the timeout.
         check(hw.ships.get(bobId).bot, "Host hands a departed player's ship to a bot");
         check(h.humans() == 2, "Host dropped the player");
         // Match end propagates.
         hw.score[0] = 99; for (int i = 0; i < 30; i++) { h.update(dt); hw.step(); a.update(dt, ia); Thread.sleep(16); }
         check(wa.state == World.TEAM0_WON, "Client saw the match end");
-        h.backToLobby(); for (int i = 0; i < 40; i++) { h.update(dt); a.update(dt, ia); Thread.sleep(16); }
+        h.backToLobby(); for (int i = 0; i < 480 && (i < 40 || a.world != null); i++) { h.update(dt); a.update(dt, ia); Thread.sleep(16); }
         check(a.world == null && a.lobby.phase == 0, "Client returned to the lobby for a rematch");
         h.start(); for (int i = 0; i < 400 && a.world == null; i++) { h.update(dt); a.update(dt, ia); Thread.sleep(16); }
         check(a.world != null && a.world != wa && a.world.ships.size() == h.world.ships.size(), "Rematch starts on the same connection");
-        h.close(); for (int i = 0; i < 20; i++) { a.update(dt, ia); Thread.sleep(16); }
+        h.close(); for (int i = 0; i < 480 && !a.hostLeft; i++) { a.update(dt, ia); Thread.sleep(16); }
         check(a.hostLeft, "Client notices the host leaving");
         a.close(); disc.close();
     }

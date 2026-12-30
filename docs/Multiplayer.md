@@ -13,7 +13,7 @@ router, a server or the internet.
 
 Phones on the same Wi-Fi network or hotspot find each other too, and show up as "same network" in the list.
 
-Everyone needs the same version of the game: 0.14.0 changed the guns and missiles, so it can't join older versions.
+Everyone needs the same version of the game: 0.14.2 changed how fast shots fly, so it can't join older versions.
 
 ## Modes
 

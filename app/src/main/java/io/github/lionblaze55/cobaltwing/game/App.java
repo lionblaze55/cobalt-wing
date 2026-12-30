@@ -1256,7 +1256,7 @@ public final class App {
             ui.rect(0, 0, W, 34, 0x000000, 1); ui.rect(0, H - 34, W, 34, 0x000000, 1);
             if (rerun) {
                 ui.text("REPLAY", 16, 13, 9, Ui.AMBER, .6f + .4f * (float) Math.sin(time * 5), 0);
-                ui.text(killedBy.isEmpty() ? "CRASHED" : "SHOT DOWN BY " + killedBy, W / 2, H - 23, 10, Ui.INK, 1, 1);
+                ui.text(killedBy.isEmpty() ? "CRASHED" : (wasRammed ? "RAMMED BY " : "SHOT DOWN BY ") + killedBy, W / 2, H - 23, 10, Ui.INK, 1, 1);
                 ui.text("TAP TO SKIP", W - 16, 14, 6.5f, Ui.DIM, 1, 2);
                 if (me.respawnT > 0) ui.text("BACK IN " + (int) Math.ceil(me.respawnT), 16, H - 21, 7, Ui.DIM, 1, 0);
             } else ui.text(camText, W / 2, H - 23, 10, Ui.AMBER, 1, 1);
@@ -1316,7 +1316,7 @@ public final class App {
 
     private static final int REPLAY_BEFORE = 165, REPLAY_AFTER = 18;
     private final Replay replay = new Replay();
-    private float replayT = -1; private int diedAt = -1, killerId = -1; private String killedBy = "";
+    private float replayT = -1; private int diedAt = -1, killerId = -1; private String killedBy = ""; private boolean wasRammed;
 
     /** Shows your last three seconds, from behind whoever got you, while you wait to fly again. */
     private boolean replaying(float dt) {
@@ -1438,8 +1438,9 @@ public final class App {
                 case World.EV_BOOM: synth.play(e.b < 30 ? Synth.S_POP : e.b > 90 ? Synth.S_BIG_BOOM : Synth.S_BOOM, e.a == me.id ? 1 : Math.max(.2f, g), pan); break;
                 case World.EV_HIT:
                     if (e.a >= 2 && e.b == me.id) { // Something hit me: the shield takes it with a buzz, the hull with a crunch.
-                        synth.play(me.shield > 0 && e.a != 4 ? Synth.S_SHIELD_HIT : Synth.S_HIT, e.a >= 3 ? 1 : .85f, pan * .6f, e.a >= 3 ? .8f : 1);
-                        buzz(e.a == 4 ? 90 : e.a == 3 ? 60 : 25); hurtFlash = 1;
+                        synth.play(me.shield > 0 && e.a < 4 ? Synth.S_SHIELD_HIT : Synth.S_HIT, e.a >= 3 ? 1 : .85f, pan * .6f, e.a == 5 ? .65f : e.a >= 3 ? .8f : 1);
+                        buzz(e.a == 5 ? 140 : e.a == 4 ? 90 : e.a == 3 ? 60 : 25); hurtFlash = 1;
+                    } else if (e.a == 5) { synth.play(Synth.S_HIT, g * .6f, pan, .7f); // Two others ram each other.
                     } else if ((int) e.vx == me.id && e.a >= 1) { // One of my shots landed.
                         hitMarkT = .16f;
                         Ship hit = e.a >= 2 && e.b >= 0 && e.b < world.ships.size() ? world.ships.get(e.b) : null;
@@ -1462,13 +1463,13 @@ public final class App {
                     boolean foe = body ? world.bodies.get(e.b - World.BODY_ID).team != me.team : e.b >= 0 && e.b < world.ships.size() && world.ships.get(e.b).team != me.team;
                     if (e.a == me.id && foe) {
                         streak = time - killAt < 10 ? streak + 1 : 1;
-                        killAt = time; killT = 2.4f; killText = victim + " DESTROYED"; hitMarkT = .35f;
+                        killAt = time; killT = 2.4f; killText = victim + (e.vx == 1 ? " RAMMED" : " DESTROYED"); hitMarkT = .35f;
                         synth.play(Synth.S_KILL, .7f, 0, Math.min(1.34f, 1 + (streak - 1) * .06f)); scene.addShake(.25f); // Each kill in a row rings a little higher.
                     }
                     if (world.mission == null || e.a == me.id) { feed.add(new String[]{killer, victim}); feedT.add(4f); if (feed.size() > 3) { feed.remove(0); feedT.remove(0); } }
                     if (e.b == me.id) {
                         buzz(220);
-                        diedAt = replay.count; replayT = -1; killerId = e.a; killedBy = e.a >= 0 && e.a < world.ships.size() && e.a != me.id ? world.ships.get(e.a).label() : "";
+                        diedAt = replay.count; replayT = -1; killerId = e.a; wasRammed = e.vx == 1; killedBy = e.a >= 0 && e.a < world.ships.size() && e.a != me.id ? world.ships.get(e.a).label() : "";
                     }
                     { boolean cap = body && world.bodies.get(e.b - World.BODY_ID).kind == World.B_CAPITAL;
                       filmKill(e, e.b == me.id ? "SHIP DESTROYED" : victim + " DESTROYED", e.a == me.id && !body && e.b >= 0 && e.b < world.ships.size() && world.ships.get(e.b).ace, cap); }
@@ -1590,13 +1591,13 @@ public final class App {
 
     /**
      * Says the edge of the combat zone is coming before the ship reaches it, with the distance, and points an
-     * arrow back toward the middle. Past the edge the ship is being pulled back in: say that instead. In free
+     * arrow back toward the middle. The edge is solid, so it turns red for a moment after a crash into it. In free
      * flight and the tutorials, Varga explains it the first time.
      */
     private void zoneWarning() {
         if (!me.alive) { wasNearEdge = false; return; }
         float W = ui.w, H = ui.h;
-        boolean returning = me.boundaryT > 0;
+        boolean hit = me.boundaryT > 0;
         float[] lim = world.zone(), p = {me.pos.x, me.pos.y, me.pos.z}, v = {me.vel.x, me.vel.y, me.vel.z};
         float soonest = 99, dist = 0;
         for (int axis = 0; axis < 3; axis++) for (int sign = -1; sign <= 1; sign += 2) {
@@ -1604,17 +1605,17 @@ public final class App {
             float d = lim[axis] - sign * p[axis], closing = sign * v[axis];
             if (d > 0 && closing > 8 && d / closing < soonest) { soonest = d / closing; dist = d; }
         }
-        boolean near = !returning && soonest < 3.2f;
+        boolean near = soonest < 3.2f;
         if (near && !wasNearEdge) synth.play(Synth.S_EDGE, .7f);
         wasNearEdge = near;
-        if (!near && !returning) return;
+        if (!near && !hit) return;
         if (!edgeTaught && world.mission != null && !inDaily && missionIdx < Data.FIRST_MISSION && host == null && client == null) {
             edgeTaught = true;
-            commQueue.add(0, "VARGA: That grid is the edge of the combat zone. Turn the way the arrow points.");
+            commQueue.add(0, "VARGA: That grid is the edge of the combat zone, and it is solid. Turn the way the arrow points.");
         }
-        String msg = returning ? "OUTSIDE THE COMBAT ZONE" : "ZONE EDGE " + (int) (dist / 10) * 10 + "M   TURN BACK";
+        String msg = hit ? "HIT THE ZONE EDGE" : "ZONE EDGE " + (int) (dist / 10) * 10 + "M   TURN BACK";
         float ny = noticeY;
-        notice(msg, 10, returning ? Ui.RED : Ui.AMBER, returning || soonest > 1.2f || ((int) (time * 7)) % 2 == 0 ? 1 : 0);
+        notice(msg, 10, hit ? Ui.RED : Ui.AMBER, hit || soonest > 1.2f || ((int) (time * 7)) % 2 == 0 ? 1 : 0);
         // The arrow beside the message points at the middle of the zone. Up here it never covers the ship.
         V3 to = new V3(-me.pos.x, (world.env.ground ? world.height(0, 0) + 200 : 0) - me.pos.y, -me.pos.z);
         float x = to.dot(scene.camRight), y = to.dot(scene.camUp), l = (float) Math.sqrt(x * x + y * y);
@@ -1622,7 +1623,7 @@ public final class App {
         x /= l; y /= l;
         float cx = W / 2 - Ui.textW(msg, 10) / 2 - 22, cy = ny + 5, s = 8;
         if (ui.outline > 0) ui.disc(cx, cy, 14, 0x040A14, .5f);
-        ui.quad(cx + x * s * 1.5f, cy - y * s * 1.5f, cx - x * s + y * s, cy + y * s + x * s, cx - x * s * .3f, cy + y * s * .3f, cx - x * s - y * s, cy + y * s - x * s, returning ? Ui.RED : Ui.AMBER, 1);
+        ui.quad(cx + x * s * 1.5f, cy - y * s * 1.5f, cx - x * s + y * s, cy + y * s + x * s, cx - x * s * .3f, cy + y * s * .3f, cx - x * s - y * s, cy + y * s - x * s, hit ? Ui.RED : Ui.AMBER, 1);
     }
 
     private static final float ARC = .82f; // Half the sweep of the status arcs, in radians.
@@ -1791,9 +1792,9 @@ public final class App {
         V3 lead = world.intercept(me, me.target);
         if (lead == null) return;
         float[] q = scene.project(lead);
-        if (q[2] > 1) { // Green while the soft lock is on, filled when a shot fired now should land.
-            float lx = q[0] * W, ly = q[1] * H; boolean helped = world.softLock(me, me.target), sure = helped && world.onTarget(me, me.target);
-            ui.box(lx - 6, ly - 6, 12, 12, helped ? 1.8f : 1.2f, helped ? Ui.GREEN : Ui.AMBER, 1); if (sure) ui.rect(lx - 2.5f, ly - 2.5f, 5, 5, Ui.GREEN, 1);
+        if (q[2] > 1) { // Green while the soft lock is on.
+            float lx = q[0] * W, ly = q[1] * H; boolean helped = world.softLock(me, me.target);
+            ui.box(lx - 6, ly - 6, 12, 12, helped ? 1.8f : 1.2f, helped ? Ui.GREEN : Ui.AMBER, 1);
         }
     }
     private static int BODY_TARGET(Body b) { return World.BODY_ID + b.id; }

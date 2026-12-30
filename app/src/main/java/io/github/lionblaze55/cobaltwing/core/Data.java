@@ -61,7 +61,7 @@ public final class Data {
     public static final String[] GUN_NAMES = {"PULSE CANNON", "BEAM LASER", "SCATTER GUN"};
     public static final String[] GUN_INFO = {
         "Fast all-rounder. Slow to overheat.", "Heavy, near-instant bolts. Runs hot, tight reset.", "Three bolts per shot. Overheats and cools fast."};
-    public static final float[] GUN_DMG = {9, 26, 6}, GUN_ROF = {8, 3, 5}, GUN_SPEED = {330, 680, 285}, GUN_LIFE = {2.35f, 1.4f, 1.55f};
+    public static final float[] GUN_DMG = {9, 26, 6}, GUN_ROF = {8, 3, 5}, GUN_SPEED = {460, 950, 400}, GUN_LIFE = {1.68f, 1, 1.1f};
     /**
      * Heat. Seconds of steady fire until a gun cooks off, seconds to cool from full once you let go, and seconds it is
      * out for after cooking off. During those, a tap on the trigger inside the reset window (seconds after cooking off:
@@ -81,8 +81,8 @@ public final class Data {
      * Gun assist for people. A shot fired within ASSIST_NEAR degrees of where it would have to go to meet an enemy bends
      * ASSIST of the way there, fading to nothing at ASSIST_FAR. It moves the shot, never the ship.
      */
-    public static final float[] ASSIST = {.85f, .4f, .85f}; // The beam laser is nearly instant and needs less.
-    public static final float ASSIST_NEAR = 3.5f, ASSIST_FAR = 7.5f;
+    public static final float[] ASSIST = {.5f, .2f, .5f}; // The beam laser is nearly instant and needs less.
+    public static final float ASSIST_NEAR = 3, ASSIST_FAR = 6;
     public static final float[] SEC_DMG = {32, 110, 240}, SEC_LOCK = {.8f, 1.6f, 0}, SEC_BLAST = {0, 26, 60};
 
     public static final int MOD_NONE = 0, MOD_SHIELD = 1, MOD_BATTERY = 2, MOD_MATRIX = 3, MOD_BURNER = 4,
@@ -289,7 +289,7 @@ public final class Data {
     public static final Mission[] MISSIONS = {
         new Mission("FREE FLIGHT", "Open space and no enemies. Fly as long as you like, then leave from the pause menu.", "Fly freely", E_ORBIT, OBJ_FREE, 0, w(), 0, 0, 0, 0)
             .tips("Tilt or use the stick to steer. Slide the gauge on the right to change speed.", "Slower speeds turn tighter. Try both flight models from the briefing screen.",
-                "A grid marks the edge of the combat zone. Cross it and something pulls you back, so follow the arrow home."),
+                "A grid marks the edge of the combat zone. It is solid and flying into it hurts, so turn the way the arrow points."),
         new Mission("BOOT CAMP", "Welcome to Cobalt Squadron. Destroy the practice drones. They do not shoot back.", "Destroy all practice drones", E_ORBIT, OBJ_TRAINING, 0, w(4, 0, 0), 0, 0, 0, 0)
             .tips("Steer until a drone sits inside the ring.", "Hold the laser button, bottom right, and aim at the box ahead of the drone. Green means your shots bend toward it.",
                 "Hold BOOST to catch a drone that is getting away. It refills when you let go.",

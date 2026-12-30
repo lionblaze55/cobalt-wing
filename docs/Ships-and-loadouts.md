@@ -19,12 +19,11 @@ Every ship, gun, missile and module is available from the start; paint is earned
 | Beam laser | Slow, heavy shots that arrive almost at once. | 3 s | 3.2 s | 3.8 s | 0.3 s |
 | Scatter gun | Three bolts per shot, at short range. | 2.4 s | 1.7 s | 2.4 s | 0.4 s |
 
-**Gun assist:** the box ahead of your target shows where to aim. When your crosshair is within a few degrees of it,
-your shots bend part of the way toward it. The box leads a turning target too. It is green the whole time
-your shots are bending, with or without missiles left, and its middle fills in when a shot fired now should land unless
-the target dodges. It is amber if you are too far off, out of range, or a hull or a rock is in the way. The closer you aim, the more it helps. It only bends the
-shots: it never turns your ship, and wild shots fly straight. The beam laser is almost instant, so it gets less help.
-Computer pilots get none.
+**Gun assist:** the box ahead of your target shows where to aim, and it leads a turning target too. When your crosshair is
+within a few degrees of it, the box turns green and your shots bend up to half of the way toward it. The closer you aim,
+the more it helps. The box stays amber if you are too far off, out of range, or a hull or a rock is in the way. The assist only
+bends the shots: it never turns your ship, and wild shots fly straight. The beam laser is almost instant, so it gets less
+help. Computer pilots get none.
 
 **Heat:** holding the trigger heats your guns, and they cool once you let go. The arc under the crosshair and the ring
 around the gun button show how hot they are. If they get too hot they cook off and stop working for a few seconds.
@@ -33,6 +32,13 @@ around the gun button show how hot they are. If they get too hot they cook off a
 part, and the guns are back at once, stone cold. You get one try each time. If you miss, you wait out the rest.
 Four guns heat up no faster than two, and neither does the Rapid Fire upgrade. Computer pilots overheat too, but never
 get the quick reset.
+
+## Ramming
+
+Ships can't fly through each other. If you hit an enemy head-on you both take the same damage, so tougher ships come off
+better, and it hurts more the faster you close. At cruising speed it costs about 100. With both ships boosting it usually
+destroys both. An off-center hit costs less. If the enemy doesn't survive, it's your kill. Boost if you mean it: computer
+pilots try to swerve away, and the light ships are good at it. Teammates only bump each other.
 
 ## Missiles
 

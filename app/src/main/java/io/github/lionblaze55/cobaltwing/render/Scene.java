@@ -186,6 +186,10 @@ public final class Scene {
                 case World.EV_HIT:
                     spark(e.x, e.y, e.z, 6);
                     if (e.a == 2 && e.b == myShip) addShake(.5f);
+                    if (e.a == 5) { // Two ships ram: both throw sparks, so this comes twice.
+                        spark(e.x, e.y, e.z, 40); P f = part(e.x, e.y, e.z, 20, .35f, 1.6f, 1.1f, .6f); f.grow = 110;
+                        if (e.b == myShip) addShake(1.6f);
+                    }
                     if (e.a == 4) { spark(e.x, e.y, e.z, 30); P f = part(e.x, e.y, e.z, 14, .3f, 1.5f, .9f, .4f); f.grow = 60; if (e.b == myShip) addShake(1.2f); } // A crash
                     break;
                 case World.EV_FLARE:
@@ -664,8 +668,8 @@ public final class Scene {
 
     /**
      * The edge of the combat zone: a grid on every face of the box the player is getting close to, the ceiling
-     * and floor included. It shows from well back, brightens on the way in, turns amber near the edge and red
-     * once the ship is through it. Lines stop at the corners of the box, so two walls meet in a visible corner.
+     * and floor included. It shows from well back, brightens on the way in and turns amber near the edge. Close up
+     * the mesh gets finer, since it is solid, and a crash into it flashes red. Lines stop at the corners of the box, so two walls meet in a visible corner.
      */
     private void drawFence(World w, Ship me) {
         if (me == null) return;
@@ -676,7 +680,8 @@ public final class Scene {
             if (d > FENCE_FROM) continue;
             float k = .18f + .72f * V3.clamp(1 - d / FENCE_FROM, 0, 1), warn = V3.clamp(1 - d / 160, 0, 1);
             float r = .15f + .95f * warn, g = .5f + .1f * warn, b = 1 - .88f * warn;
-            if (d < 0) { r = 1.3f; g = .22f; b = .16f; }
+            float hit = d < 60 ? V3.clamp(me.boundaryT * 2, 0, 1) : 0; k += hit * .6f;
+            r += (1.5f - r) * hit; g += (.25f - g) * hit; b += (.16f - b) * hit;
             int u = (axis + 1) % 3, v = (axis + 2) % 3;
             float wall = sign * lim[axis], reach = FENCE_CELL * 8;
             float cu = (float) Math.floor(p[u] / FENCE_CELL) * FENCE_CELL, cv = (float) Math.floor(p[v] / FENCE_CELL) * FENCE_CELL;
@@ -686,6 +691,15 @@ public final class Scene {
                 float su = k * Math.max(0, 1 - Math.abs(lu - p[u]) / reach), sv = k * Math.max(0, 1 - Math.abs(lv - p[v]) / reach);
                 if (Math.abs(lu) <= lim[u] && su > .01f && v1 > v0) beam(at(axis, wall, u, lu, v, v0), at(axis, wall, u, lu, v, v1), 1.2f, r * su, g * su, b * su, 1);
                 if (Math.abs(lv) <= lim[v] && sv > .01f && u1 > u0) beam(at(axis, wall, v, lv, u, u0), at(axis, wall, v, lv, u, u1), 1.2f, r * sv, g * sv, b * sv, 1);
+            }
+            float fine = V3.clamp(1 - d / 220, 0, 1) * .6f + hit * .4f, cell = FENCE_CELL / 4, span = cell * 9;
+            if (fine <= .01f) continue;
+            float fu = (float) Math.floor(p[u] / cell) * cell, fv = (float) Math.floor(p[v] / cell) * cell;
+            for (int i = -9; i <= 10; i++) { // A round patch of fine mesh right where the ship would hit.
+                float lu = fu + i * cell, lv = fv + i * cell, hu = (float) Math.sqrt(Math.max(0, span * span - (lu - p[u]) * (lu - p[u]))), hv = (float) Math.sqrt(Math.max(0, span * span - (lv - p[v]) * (lv - p[v])));
+                float su = fine * hu / span, sv = fine * hv / span;
+                if (Math.abs(lu) <= lim[u] && su > .02f) beam(at(axis, wall, u, lu, v, Math.max(-lim[v], p[v] - hu)), at(axis, wall, u, lu, v, Math.min(lim[v], p[v] + hu)), .5f, r * su, g * su, b * su, 1);
+                if (Math.abs(lv) <= lim[v] && sv > .02f) beam(at(axis, wall, v, lv, u, Math.max(-lim[u], p[u] - hv)), at(axis, wall, v, lv, u, Math.min(lim[u], p[u] + hv)), .5f, r * sv, g * sv, b * sv, 1);
             }
         }
     }
