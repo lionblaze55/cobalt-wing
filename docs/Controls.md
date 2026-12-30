@@ -12,11 +12,11 @@ getting close to, above and below included. It turns amber near the edge. The di
 and an arrow pointing back to the middle. The edge is solid. Fly straight into it and you bounce off, lose speed and
 take some damage. At a shallow angle you slide along it. Shots and missiles stop there too.
 
-**Touch stick:** choose it in Settings or from the pause menu. Put a thumb down on the left half of the screen
+**Touch stick:** choose it in Settings. Put a thumb down on the left half of the screen
 and drag. The stick appears where you touch and follows your thumb if you slide past its edge. Sensitivity sets how
 far the thumb travels for a full turn.
 
-Up/down and left/right can each be inverted, in Settings or from the pause menu. Tilt and the stick each
+Up/down and left/right can each be inverted in Settings. Tilt and the stick each
 remember their own choice, so the rows show whichever one you are using.
 
 ## On the screen

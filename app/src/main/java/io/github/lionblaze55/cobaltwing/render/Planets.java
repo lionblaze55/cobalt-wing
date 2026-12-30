@@ -83,7 +83,6 @@ public final class Planets {
     /** A little noise hides the steps between the 256 shades on the night side. */
     static final String PIC_FS = "#version 300 es\nprecision highp float;\nin vec2 vUv;\nout vec4 oC;\nuniform sampler2D uPic;\nuniform float uFade;\n"
         + "void main(){ vec4 c=texture(uPic,vUv); float n=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5; oC=vec4(c.rgb*uFade+n/255.0*c.a,c.a*uFade); }\n";
-    static String[][] shaders() { return new String[][]{{"planet", BAKE_VS, BAKE_FS}, {"picture", PIC_VS, PIC_FS}}; }
 
     private int bakeP; private final int picP, uVP, uFade;
     private final Gfx.Batch quad = new Gfx.Batch(6, new int[]{3, 2});

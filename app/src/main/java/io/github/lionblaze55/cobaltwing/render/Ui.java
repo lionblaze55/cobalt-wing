@@ -166,49 +166,9 @@ public final class Ui {
         }
     }
 
-    /** Text with a soft halo behind it, for titles and lit buttons. */
-    public void glowText(String s, float x, float y, float size, int rgb, int halo, float a, int align) {
-        float th = Math.max(.8f, size * .13f); // The halo is a fixed few units wide, so big titles stay crisp.
-        textT(s, x, y, size, halo, a * .14f, align, (th + 5) / th);
-        textT(s, x, y, size, halo, a * .24f, align, (th + 2.2f) / th);
-        text(s, x, y, size, rgb, a, align);
-    }
-
     public static int mix(int a, int b, float t) {
         int r = (int) ((a >> 16 & 255) + ((b >> 16 & 255) - (a >> 16 & 255)) * t), g = (int) ((a >> 8 & 255) + ((b >> 8 & 255) - (a >> 8 & 255)) * t), bl = (int) ((a & 255) + ((b & 255) - (a & 255)) * t);
         return r << 16 | g << 8 | bl;
-    }
-
-    /** Rounded rectangle filled with a top-to-bottom gradient. r = h / 2 makes a pill. */
-    public void rrect(float x, float y, float w, float h, float r, int top, int bottom, float a) {
-        r = Math.max(0, Math.min(r, Math.min(w, h) / 2));
-        int n = r < .5f ? 0 : 5, mid = 4, count = 2 * n + mid + 1;
-        float[] ys = new float[count], ins = new float[count];
-        int k = 0;
-        for (int i = 0; i < n; i++) { float yy = r * (1 - (float) Math.cos(i * Math.PI / 2 / n)); ys[k] = yy; ins[k++] = r - (float) Math.sqrt(Math.max(0, r * r - (r - yy) * (r - yy))); }
-        for (int i = 0; i <= mid; i++) { ys[k] = r + (h - 2 * r) * i / mid; ins[k++] = 0; }
-        for (int i = n - 1; i >= 0; i--) { float yy = r * (1 - (float) Math.cos(i * Math.PI / 2 / n)); ys[k] = h - yy; ins[k++] = r - (float) Math.sqrt(Math.max(0, r * r - (r - yy) * (r - yy))); }
-        for (int i = 0; i + 1 < k; i++) {
-            int c = mix(top, bottom, (ys[i] + ys[i + 1]) / 2 / h);
-            quad(x + ins[i], y + ys[i], x + w - ins[i], y + ys[i], x + w - ins[i + 1], y + ys[i + 1], x + ins[i + 1], y + ys[i + 1], c, a);
-        }
-    }
-
-    /** Outline of a rounded rectangle. */
-    public void rrectLine(float x, float y, float w, float h, float r, float th, int rgb, float a) {
-        r = Math.max(0, Math.min(r, Math.min(w, h) / 2));
-        line(x + r, y, x + w - r, y, th, rgb, a); line(x + r, y + h, x + w - r, y + h, th, rgb, a);
-        line(x, y + r, x, y + h - r, th, rgb, a); line(x + w, y + r, x + w, y + h - r, th, rgb, a);
-        if (r < .5f) return;
-        arc(x + r, y + r, r, 3.1416f, 4.7124f, th, rgb, a); arc(x + w - r, y + r, r, 4.7124f, 6.2832f, th, rgb, a);
-        arc(x + w - r, y + h - r, r, 0, 1.5708f, th, rgb, a); arc(x + r, y + h - r, r, 1.5708f, 3.1416f, th, rgb, a);
-    }
-
-    /** A lit edge: a crisp outline over two soft, wider ones. */
-    public void rrectGlow(float x, float y, float w, float h, float r, int rgb, float a) {
-        rrectLine(x, y, w, h, r, 6, rgb, a * .10f);
-        rrectLine(x, y, w, h, r, 3.2f, rgb, a * .20f);
-        rrectLine(x, y, w, h, r, 1.2f, rgb, a);
     }
 
     /** Flat plate with its top-right and bottom-left corners cut off by c. The look of every menu control. */
@@ -239,10 +199,15 @@ public final class Ui {
         return cy - y;
     }
 
+    private static final java.util.HashMap<String, java.util.ArrayList<String>> wrapped = new java.util.HashMap<>(); // Menus show the same text every frame.
     /** The lines that wrapped() would draw. */
     public static java.util.List<String> lines(String s, float width, float size) {
         int perLine = Math.max(4, (int) (width / (size * .92f)));
-        java.util.ArrayList<String> out = new java.util.ArrayList<>();
+        String key = perLine + s;
+        java.util.ArrayList<String> out = wrapped.get(key);
+        if (out != null) return out;
+        if (wrapped.size() > 200) wrapped.clear();
+        wrapped.put(key, out = new java.util.ArrayList<>());
         StringBuilder line = new StringBuilder();
         for (String word : s.split(" ")) {
             if (line.length() + word.length() + 1 > perLine && line.length() > 0) {

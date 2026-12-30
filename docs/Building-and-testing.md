@@ -37,7 +37,7 @@ Playwright.
 ```
 J=app/src/main/java/io/github/lionblaze55/cobaltwing
 javac -d /tmp/shots tools/gl/GLES30.java $J/core/*.java $J/render/*.java $J/game/*.java tools/ShotRec.java
-java -cp /tmp/shots ShotRec /tmp/frames          # add "site" for the website's pictures, "ships" for the models
+java -cp /tmp/shots ShotRec /tmp/frames          # add "site" or "menus" for the website's pictures, "ships" for the models
 node tools/replay.js /tmp/frames /tmp/png
 ```
 

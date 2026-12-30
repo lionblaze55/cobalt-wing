@@ -17,6 +17,8 @@ lock, and break away before theirs do. Play the campaign, or fight friends nearb
 - **Campaign:** 16 missions, two tutorials and free flight, all open from the start.
 - **Local multiplayer** for up to eight: phones connect to each other directly, with no router, server or
   internet. Team deathmatch, capture the flag, king of the hill, duels and co-op survival.
+- **Lobby and rematches:** set the sides, add bots, pick how good each one is, and vote to go again after the
+  leaderboard.
 - **Dreadnoughts:** shoot off the engines, then fly the trench to the reactor.
 - **Daily patrol:** a new mission every day, the same on every phone, with a score to beat.
 - **Survival upgrades:** pick one of three after every wave.

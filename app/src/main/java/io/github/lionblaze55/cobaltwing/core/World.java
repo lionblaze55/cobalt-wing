@@ -42,11 +42,13 @@ public final class World {
 
     public static final class Slot {
         public String name; public int team; public Loadout loadout; public boolean bot;
+        /** How good a bot is, as a difficulty, or -1 for the one the match is set to. */
+        public int skill = -1;
         public Slot(String n, int t, Loadout l, boolean b) { name = n; team = t; loadout = l; bot = b; }
     }
 
     public static final class Ship {
-        public int id, team; public String name; public Loadout loadout; public Stats st; public boolean bot, human;
+        public int id, team; public String name; public Loadout loadout; public Stats st; public boolean bot, human; public int skill = -1;
         public final V3 pos = new V3(), vel = new V3(); public final Quat rot = new Quat();
         public final V3 netPos = new V3(), netVel = new V3(); public final Quat netRot = new Quat();
         public float yaw, pitch, bank, speed, throttle = 0.7f, hull, shield;
@@ -65,6 +67,8 @@ public final class World {
         public float lockHeld; // How long its lock has been complete
         public float rollT, rollDir = 1, evadeRegen, streakT; public int streak;
         public final Input in = new Input();
+        /** For the table after the match: shots fired and landed, damage done, the most kills in one life, and flags captured or seconds on the hill. */
+        public int shots, hits, bestStreak, killsThisLife; public float dealt, goals;
         /** Survival upgrades taken, by kind, and the last wave one was taken after. */
         public final int[] perks = new int[Data.PERKS]; public int perkWave, twist; public float reload; // Seconds toward the next missile
         public void refit() { st = new Stats(loadout, perks, twist); }
@@ -143,7 +147,7 @@ public final class World {
         rng = new Random(c.seed);
         timeLeft = c.mode == MODE_DUEL ? ROUND_TIME : c.timeLimit;
         buildEnvironment();
-        for (Slot s : c.roster) addShip(s.name, s.team, s.loadout, s.bot);
+        for (Slot s : c.roster) { Ship o = addShip(s.name, s.team, s.loadout, s.bot); if (s.bot && s.skill >= 0) { o.skill = s.skill; o.aim = Data.DIFF_ENEMY_AIM[s.skill]; } }
         int humans = ships.size();
         buildMode(humans);
         for (Ship s : ships) if (s.active) spawn(s, true);
@@ -452,7 +456,7 @@ public final class World {
         s.alive = true; s.fuel = 1; s.cloakT = 0; s.cloakCd = 0; s.lockT = 0; s.target = -1; s.boundaryT = s.knockT = 0; s.throttle = .7f;
         s.in.missileAsk = s.in.evadeAsk = 9; s.reload = 0; s.heat = s.ventT = s.coolT = 0;
         s.hunter = -1; s.calmT = Data.DIFF_CALM[cfg.difficulty] * .6f; s.lockHeld = 0;
-        s.rollT = 0; s.evadeRegen = 0; s.streak = 0; s.streakT = 0; s.ace = false; s.jinkT = 0; s.breakT = 0; s.chasedT = 0;
+        s.rollT = 0; s.evadeRegen = 0; s.streak = 0; s.streakT = 0; s.killsThisLife = 0; s.ace = false; s.jinkT = 0; s.breakT = 0; s.chasedT = 0;
         s.in.throttle = .7f;
     }
 
@@ -481,6 +485,21 @@ public final class World {
     }
 
     // ---- Main step ------------------------------------------------------------------------
+    /** The ships in the order they did best: by what wins the mode, then kills, then damage. */
+    public ArrayList<Ship> standings() {
+        ArrayList<Ship> list = new ArrayList<>();
+        for (Ship s : ships) if (s.active && (s.team == 0 || cfg.mode != MODE_CAMPAIGN && cfg.mode != MODE_SURVIVAL)) list.add(s);
+        java.util.Collections.sort(list, new java.util.Comparator<Ship>() {
+            @Override public int compare(Ship a, Ship b) {
+                if ((int) a.goals != (int) b.goals) return (int) b.goals - (int) a.goals;
+                if (a.kills != b.kills) return b.kills - a.kills;
+                if ((int) a.dealt != (int) b.dealt) return (int) b.dealt - (int) a.dealt;
+                return a.deaths != b.deaths ? a.deaths - b.deaths : a.id - b.id;
+            }
+        });
+        return list;
+    }
+
     public void step() {
         tick++;
         time += DT;
@@ -522,7 +541,8 @@ public final class World {
      * The combat zone is a box around the middle of the arena: this far out along x, y and z. Its sides are solid.
      * Over ground the floor is the ground itself, and the ceiling is a little higher.
      */
-    public float[] zone() { return new float[]{env.arena, env.arena + (env.ground ? 150 : 0), env.arena}; }
+    public float[] zone() { if (zone == null) zone = new float[]{env.arena, env.arena + (env.ground ? 150 : 0), env.arena}; return zone; }
+    private float[] zone;
 
     /** Runs flight physics. Clients also use it to predict their own ship. */
     public void flight(Ship s, float dt) {
@@ -789,9 +809,9 @@ public final class World {
         for (int i = 0; i < ships.size(); i++) {
             Ship o = ships.get(i);
             if (!o.alive || o.team == s.team || o.cloaked()) continue;
-            V3 to = o.pos.minus(s.pos); float d2 = to.len2();
+            float d2 = o.pos.dist2(s.pos);
             if (d2 > 1500 * 1500) continue;
-            float dot = to.norm().dot(f);
+            float dot = o.pos.minus(s.pos).norm().dot(f);
             // People aim ahead of a target, at the box, which can bring the nose closer to someone else. It still counts.
             if (!s.bot && d2 < 800 * 800) { V3 at = intercept(s, o.id); if (at != null) dot = Math.max(dot, at.minus(s.pos).norm().dot(f)); }
             if (o.id == s.target) dot += .03f;
@@ -813,7 +833,7 @@ public final class World {
             V3 tp = targetPos(best);
             float dot = tp.minus(s.pos).norm().dot(f);
             Ship prey = s.bot && best < BODY_ID && ships.get(best).human ? ships.get(best) : null;
-            if (prey != null) need *= Data.DIFF_LOCK[cfg.difficulty];
+            if (prey != null) need *= Data.DIFF_LOCK[level(s)];
             // Timed from StarPagga footage: brackets close on a target inside the ring in roughly 0.5 to 1 second.
             if (s.lockT > 0 && hidden(s, best)) s.lockT = 0; // Something came between: the lock is gone.
             else if (dot > LOCK_CONE && tp.dist(s.pos) < 1300 && !hidden(s, best) && (prey == null || mayHunt(s, prey))) s.lockT = Math.min(1, s.lockT + dt / need);
@@ -834,7 +854,9 @@ public final class World {
         return true;
     }
     /** Nobody goes for a lock on this person for a while: part of the full time for the difficulty. */
-    private void calm(Ship prey, float part) { prey.hunter = -1; prey.calmT = Math.max(prey.calmT, part * Data.DIFF_CALM[cfg.difficulty]); }
+    private void calm(Ship prey, float part) { int l = level(prey.hunter >= 0 ? ships.get(prey.hunter) : null); prey.hunter = -1; prey.calmT = Math.max(prey.calmT, part * Data.DIFF_CALM[l]); }
+    /** How good a computer pilot is: its own skill if it was given one, or the difficulty of the match. */
+    int level(Ship s) { return s != null && s.bot && s.skill >= 0 ? s.skill : cfg.difficulty; }
     private void watchHunter(Ship prey, float dt) {
         if (prey.calmT > 0) prey.calmT -= dt;
         if (prey.hunter < 0) return;
@@ -847,7 +869,7 @@ public final class World {
     boolean mayShoot(Ship s, Ship prey) {
         float d = s.pos.dist2(prey.pos); int closer = 0;
         for (Ship o : ships) if (o != s && o.bot && o.alive && o.active && o.team == s.team && o.goal == prey.id && o.pos.dist2(prey.pos) < d) closer++;
-        return closer < Data.DIFF_GUNS[cfg.difficulty];
+        return closer < Data.DIFF_GUNS[level(s)];
     }
 
     /** The enemy closest to a missile lock on s, or null. Its lockT says how close: 1 means it can fire. */
@@ -990,6 +1012,7 @@ public final class World {
             if (n > 1) dir = f.plus(s.rot.rot((i - 1) * .022f, (rng.nextFloat() - .5f) * .02f, 0)).norm();
             V3 v = dir.times(sp).plus(s.vel);
             shoot(p, v, Data.GUN_DMG[g] * s.st.gunDamage, Data.GUN_LIFE[g], s.team, s.id, g);
+            if (state == RUNNING) s.shots++;
         }
     }
 
@@ -1028,14 +1051,15 @@ public final class World {
         emit(EV_LAUNCH, s.id, k, m.pos.x, m.pos.y, m.pos.z, 0, 0, 0);
     }
 
+    private final V3 boltFrom = new V3();
     private void stepBolts() {
         for (int i = bolts.size() - 1; i >= 0; i--) {
             Bolt b = bolts.get(i);
-            V3 from = new V3(b.pos);
+            boltFrom.set(b.pos);
             b.pos.addScaled(b.vel, DT);
             b.life -= DT;
             boolean dead = b.life <= 0;
-            if (!dead) dead = boltHits(b, from);
+            if (!dead) dead = boltHits(b, boltFrom);
             if (dead) { int last = bolts.size() - 1; bolts.set(i, bolts.get(last)); bolts.remove(last); }
         }
     }
@@ -1051,7 +1075,7 @@ public final class World {
             Body o = bodies.get(i);
             if (!o.alive || o.kind == B_CAPITAL || (o.team == b.team && o.kind != B_HULL)) continue;
             if (o.solids != null ? strikes(o, from, b.pos) : V3.segDist2(from, b.pos, o.pos) < o.radius * o.radius) {
-                if (authoritative) { emit(EV_HIT, o.guarded ? 0 : 1, 0, b.pos.x, b.pos.y, b.pos.z, b.owner, 0, 0); hurtBody(o, b.dmg, b.owner); }
+                if (authoritative) { if (!o.guarded) landed(b.owner); emit(EV_HIT, o.guarded ? 0 : 1, 0, b.pos.x, b.pos.y, b.pos.z, b.owner, 0, 0); hurtBody(o, b.dmg, b.owner); }
                 return true;
             }
         }
@@ -1067,6 +1091,7 @@ public final class World {
             Ship s = ships.get(i);
             if (!s.alive || s.team == b.team) continue;
             if (V3.segDist2(from, b.pos, s.pos) < r2) {
+                landed(b.owner);
                 emit(EV_HIT, 2, s.id, b.pos.x, b.pos.y, b.pos.z, b.owner, 0, 0); // vx carries who fired, for hit markers.
                 hurt(s, scaleDmg(b.dmg, b.owner, s), b.owner, false);
                 return true;
@@ -1079,15 +1104,20 @@ public final class World {
         // Difficulty only softens AI fire against people. Player-versus-player damage is never scaled.
         Ship attacker = owner >= 0 && owner < ships.size() ? ships.get(owner) : null;
         boolean aiFire = attacker == null || attacker.bot;
-        if (victim.human && aiFire) return d * Data.DIFF_ENEMY_DMG[cfg.difficulty];
+        if (victim.human && aiFire) return d * Data.DIFF_ENEMY_DMG[level(attacker)];
         if ((cfg.mode == MODE_CAMPAIGN || cfg.mode == MODE_SURVIVAL) && victim.team == 0 && aiFire) return d * Data.DIFF_ENEMY_DMG[cfg.difficulty];
         return d;
     }
+
+    private void landed(int by) { if (state == RUNNING && by >= 0 && by < ships.size()) ships.get(by).hits++; }
+    /** Notes damage done to the other side. Nothing counts once the match is over. */
+    private void credit(int by, int team, float d) { if (state == RUNNING && by >= 0 && by < ships.size() && ships.get(by).team != team) ships.get(by).dealt += Math.max(0, d); }
 
     public void hurt(Ship s, float d, int by, boolean blast) {
         if (!s.alive) return;
         if (blast) d *= s.st.blastScale;
         if (cfg.twist == Daily.GLASS && d < 1000) d *= s.human ? 1.5f : 2;
+        credit(by, s.team, Math.min(d, s.shield + s.hull));
         s.regenDelay = s.st.regenDelay; s.hitFlash = 1;
         if (s.shield > 0) {
             float a = Math.min(s.shield, d);
@@ -1098,23 +1128,25 @@ public final class World {
     }
 
     private void kill(Ship s, int by) {
-        s.alive = false; s.deaths++; s.hull = 0; s.shield = 0;
+        boolean counts = state == RUNNING; // The fight goes on behind the score sheet, but the score doesn't.
+        s.alive = false; if (counts) s.deaths++; s.hull = 0; s.shield = 0;
         emit(EV_BOOM, s.id, 40, s.pos.x, s.pos.y, s.pos.z, s.vel.x, s.vel.y, s.vel.z);
         Event k = emit(EV_KILL, by, s.id, s.pos.x, s.pos.y, s.pos.z, ramming ? 1 : 0, 0, 0);
         k.a = by; k.b = s.id;
         dropFlag(s);
         Ship killer = by >= 0 && by < ships.size() ? ships.get(by) : null;
+        if (!counts) killer = null;
         if (killer != null && killer.team != s.team) {
             killer.kills++;
             if (killer.human) points += (s.loadout.ship == Data.HUNTER ? 200 : s.loadout.ship == Data.RAIDER ? 150 : 100) + (s.ace ? 300 : 0);
             if (cfg.mode == MODE_TDM) score[killer.team]++;
             // A kill pays: shield back, a missile, a full boost tank. Kills in a row pay more.
-            killer.streak++; killer.streakT = 10;
+            killer.streak++; killer.streakT = 10; killer.bestStreak = Math.max(killer.bestStreak, ++killer.killsThisLife);
             killer.shield = Math.min(killer.st.shield, killer.shield + killer.st.shield * Math.min(.65f, .25f + .1f * killer.streak + (s.ace ? .4f : 0)));
             killer.ammo = Math.min(killer.st.ammo, killer.ammo + 1);
             killer.fuel = 1;
             if (s.ace && authoritative) comm("VARGA: Ace down. Good shooting.");
-        } else if (killer == null && cfg.mode == MODE_TDM) {
+        } else if (counts && killer == null && cfg.mode == MODE_TDM) {
             score[1 - s.team]++; // Crashes count for the other side.
         }
         if (s.lives > 0) s.lives--;
@@ -1129,6 +1161,7 @@ public final class World {
         if (!o.destructible() || o.guarded) return;
         if (cfg.twist == Daily.GLASS) d *= 2;
         if (cfg.mode == MODE_CAMPAIGN && o.team == 0) d *= Data.DIFF_ENEMY_DMG[cfg.difficulty];
+        credit(by, o.team, Math.min(d, o.hp));
         o.hp -= d;
         if (o.hp <= 0) {
             o.alive = false; o.hp = 0;
@@ -1182,7 +1215,7 @@ public final class World {
                 if (m.target < BODY_ID && ships.get(m.target).human && m.owner >= 0 && ships.get(m.owner).bot) {
                     // It steers well but turns only so fast, and hardly at all once it is close. So flying straight is no
                     // way out, whichever side it comes from, and out-turning it is.
-                    most = (tp.dist(m.pos) > Data.CHASE_CLOSE ? Data.CHASE_FAR : Data.DIFF_CHASE[cfg.difficulty]) * DT; turn = 1;
+                    most = (tp.dist(m.pos) > Data.CHASE_CLOSE ? Data.CHASE_FAR : Data.DIFF_CHASE[level(ships.get(m.owner))]) * DT; turn = 1;
                     want = lead(m.pos, maxSp, tp, tv);
                     if (dir.dot(tp.minus(m.pos).norm()) < 0) { m.target = -1; m.life = Math.min(m.life, 1.2f); } // Flown past: a person who out-turns one is rid of it.
                 }
@@ -1387,7 +1420,8 @@ public final class World {
     }
     private void rulesHill() {
         timeLeft -= DT;
-        if (hillOwner == 0 || hillOwner == 1) { hillAcc[hillOwner] += DT; if (hillAcc[hillOwner] >= 1) { hillAcc[hillOwner] -= 1; score[hillOwner]++; } }
+        if (hillOwner == 0 || hillOwner == 1) { hillAcc[hillOwner] += DT; if (hillAcc[hillOwner] >= 1) { hillAcc[hillOwner] -= 1; score[hillOwner]++; }
+            for (Ship s : ships) if (s.alive && s.active && s.team == hillOwner && s.pos.dist2(hillPos) < HILL_RADIUS * HILL_RADIUS) s.goals += DT; }
         if (score[0] >= HILL_LIMIT) state = TEAM0_WON;
         else if (score[1] >= HILL_LIMIT) state = TEAM1_WON;
         else if (timeLeft <= 0) state = onTime();
@@ -1500,7 +1534,7 @@ public final class World {
             emit(EV_FLAG, s.id, 1, s.pos.x, s.pos.y, s.pos.z, 0, 0, 0);
         }
         if (flagCarrier[enemyFlag] == s.id && s.pos.dist(flagBase[own]) < 34 && flagPos[own].dist(flagBase[own]) < 1) {
-            flagCarrier[enemyFlag] = -1; flagPos[enemyFlag].set(flagBase[enemyFlag]); score[s.team]++;
+            flagCarrier[enemyFlag] = -1; flagPos[enemyFlag].set(flagBase[enemyFlag]); score[s.team]++; s.goals++;
             emit(EV_FLAG, s.id, 2, s.pos.x, s.pos.y, s.pos.z, 0, 0, 0);
         }
     }

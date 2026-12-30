@@ -20,6 +20,7 @@ build and just link to the GitHub releases page.
 import html
 import json
 import os
+import posixpath
 import re
 import shutil
 import sys
@@ -54,10 +55,6 @@ WIKI = [
 # ---------------------------------------------------------------------------------------------
 # Releases
 
-# What each platform's download ends with. site.js has the same list.
-PLATFORMS = [("Android", ".apk")]
-
-
 def fetch_releases():
     req = urllib.request.Request(f"https://api.github.com/repos/{REPO}/releases?per_page=50",
                                  headers={"Accept": "application/vnd.github+json", "User-Agent": "cobalt-wing-site"})
@@ -74,8 +71,7 @@ def fetch_releases():
     for rel in data:
         if rel.get("draft"):
             continue
-        # the downloads, as (platform, asset)
-        files = [(p, a) for p, end in PLATFORMS for a in rel.get("assets", []) if a["name"].endswith(end)]
+        apk = next((a for a in rel.get("assets", []) if a["name"].endswith(".apk")), None)
         out.append({
             "tag": rel["tag_name"],
             "version": rel["tag_name"].lstrip("v"),
@@ -84,12 +80,12 @@ def fetch_releases():
             "body": rel.get("body") or "",
             "url": rel["html_url"],
             "prerelease": rel.get("prerelease", False),
-            "files": [{"platform": p, "url": a["browser_download_url"], "name": a["name"], "size": a["size"]} for p, a in files],
+            "apk": apk and {"url": apk["browser_download_url"], "name": apk["name"], "size": apk["size"]},
         })
     return out
 
 
-def mb(n):
+def kb(n):
     return f"{n / 1024:.0f} KB"
 
 
@@ -124,7 +120,6 @@ def fix_links(page_html, in_wiki):
         if path.endswith("CHANGELOG.md"):
             return f'href="{"../" if in_wiki else ""}changelog.html{anchor}"'
         # Anything else is a file in the repo. Wiki links are relative to docs/.
-        import posixpath
         clean = posixpath.normpath(posixpath.join("docs", path)) if in_wiki else posixpath.normpath(path)
         kind = "tree" if clean.endswith("/") or "." not in posixpath.basename(clean) else "blob"
         return f'href="{REPO_URL}/{kind}/main/{clean}{anchor}"'
@@ -192,8 +187,7 @@ def page(out_rel, title, body, active="", description="", extra_head=""):
            .replace("{{description}}", html.escape(description or "A free, open-source space dogfighting game for Android: tilt or touch controls, a campaign, ship loadouts, and local multiplayer with no internet."))
            .replace("{{base}}", base)
            .replace("{{repo}}", REPO_URL)
-           .replace("{{extra_head}}", extra_head)
-           .replace("{{year}}", str(datetime.now().year)))
+           .replace("{{extra_head}}", extra_head))
     doc = re.sub(r"\{\{gt:([^}]+)\}\}", lambda m: lettering(m.group(1)), doc)
     for key in ["home", "wiki", "download", "changelog"]:
         doc = doc.replace("{{active_" + key + "}}", ' aria-current="page"' if key == active else "")
@@ -205,31 +199,36 @@ def page(out_rel, title, body, active="", description="", extra_head=""):
 # ---------------------------------------------------------------------------------------------
 # Pages
 
-def download_buttons(release):
-    """A button for each platform. site.js points them at a newer release if there is one."""
-    files = {f["platform"]: f for f in release["files"]} if release else {}
-    out = []
-    for i, (platform, _) in enumerate(PLATFORMS):
-        f = files.get(platform)
-        href = f["url"] if f else f"{REPO_URL}/releases/latest"
-        size = f' <small data-size>{mb(f["size"])}</small>' if f else " <small data-size></small>"
-        out.append(f'<a class="btn{" primary" if i == 0 else ""}" href="{href}" data-download="{platform}">{lettering("Download for " + platform)}{size}</a>')
-    return "\n".join(out)
+def download_button(release):
+    """site.js points it at a newer release if there is one."""
+    apk = release and release["apk"]
+    href, size = (apk["url"], kb(apk["size"])) if apk else (f"{REPO_URL}/releases/latest", "")
+    return f'<a class="btn primary" href="{href}" data-download>{lettering("Download for Android")} <small data-size>{size}</small></a>'
+
+
+def apk_link(apk):
+    return f'<p><a href="{apk["url"]}">{html.escape(apk["name"])}</a> · {kb(apk["size"])}</p>' if apk else ""
+
+
+def latest_of(releases):
+    return next((r for r in releases if not r["prerelease"]), None)
 
 
 def build_index(releases):
-    latest = next((r for r in releases if not r["prerelease"]), None)
+    latest = latest_of(releases)
     body = (SITE / "pages" / "index.html").read_text()
     # The status line under the menu, as on the game's title screen. site.js rewrites it if a newer
     # release is out than the one this build knew about.
     meta = f'Version {latest["version"]} / {nice_date(latest["date"])}' if latest else "From GitHub releases"
     status = f'<p class="status" data-latest-meta data-version="{latest["version"] if latest else ""}">{lettering(meta + " / Android 8.0 or newer / Free and open source")}</p>'
-    body = body.replace("{{download_buttons}}", download_buttons(latest)).replace("{{status}}", status)
-    page("index.html", "Cobalt Wing · space dogfighting game for Android", body, "home")
+    body = body.replace("{{download_button}}", download_button(latest)).replace("{{status}}", status)
+    # The picture behind the title is the biggest thing on the page: have it fetched first.
+    page("index.html", "Cobalt Wing · space dogfighting game for Android", body, "home",
+         extra_head='<link rel="preload" as="image" href="assets/shots/saturn.webp" fetchpriority="high">')
 
 
 def build_download(releases):
-    latest = next((r for r in releases if not r["prerelease"]), None)
+    latest = latest_of(releases)
     parts = ['<section class="wrap narrow prose-page">', f"<h1>{lettering('Download')}</h1>"]
     if latest:
         parts.append(f'''
@@ -240,7 +239,7 @@ def build_download(releases):
       <h2>{lettering("Cobalt Wing " + latest["version"])}</h2>
       <p class="muted">{nice_date(latest["date"])}</p>
     </div>
-    <div class="cta">{download_buttons(latest)}</div>
+    <div class="cta">{download_button(latest)}</div>
   </div>
   <div class="prose">{md(latest["body"])}</div>
 </div>''')
@@ -265,7 +264,7 @@ def build_download(releases):
   <summary><span><strong>{html.escape(r["version"])}</strong>{" · pre-release" if r["prerelease"] else ""}</span>
     <span class="muted">{nice_date(r["date"])}</span></summary>
   <div class="prose">{md(r["body"])}</div>
-  {"".join(f'<p><a href="{f["url"]}">{html.escape(f["name"])}</a> · {mb(f["size"])}</p>' for f in r["files"])}
+  {apk_link(r["apk"])}
 </details>''')
     parts.append(f'<p class="muted small">Every release and its checksum is on <a href="{REPO_URL}/releases">GitHub</a>.</p>')
     parts.append("</section>")

@@ -20,7 +20,7 @@ const F={
  genBuffer:(i)=>B[i]=gl.createBuffer(), genVao:(i)=>V[i]=gl.createVertexArray(),
  delBuffer:(i)=>{}, delVao:(i)=>{}, // All resources are created before frames replay, so keep them alive.
  bindVao:(i)=>gl.bindVertexArray(i?V[i]:null), bindBuffer:(t,i)=>gl.bindBuffer(t,i?B[i]:null),
- bufferData:(t,d,u)=>gl.bufferData(t,b64(d),u), bufferNull:(t,s,u)=>gl.bufferData(t,s,u), bufferSub:(t,o,d)=>gl.bufferSubData(t,o,b64(d)),
+ bufferData:(t,d,u)=>gl.bufferData(t,b64(d),u), bufferNull:(t,s,u)=>gl.bufferData(t,s,u), bufferSub:(t,d,u)=>gl.bufferData(t,b64(d),u),
  enableAttr:(i)=>gl.enableVertexAttribArray(i), attrPtr:(i,s,t,n,st,o)=>gl.vertexAttribPointer(i,s,t,n,st,o),
  drawArrays:(m,f,c)=>gl.drawArrays(m,f,c),
  uMat4:(l,v)=>gl.uniformMatrix4fv(U[l],false,JSON.parse(v)),

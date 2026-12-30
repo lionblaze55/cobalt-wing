@@ -153,8 +153,9 @@ public final class Bot {
         V3 f = s.rot.forward();
         for (Ship o : w.ships) {
             if (!o.alive || !o.active || o.team == s.team) continue;
-            V3 to = s.pos.minus(o.pos); float d2 = to.len2();
+            float d2 = s.pos.dist2(o.pos);
             if (d2 > 420 * 420 || d2 < 1) continue;
+            V3 to = s.pos.minus(o.pos);
             if (to.dot(f) > 0 && to.norm().dot(o.rot.forward()) > .93f) return true;
         }
         return false;
@@ -201,7 +202,7 @@ public final class Bot {
             if (o.human && s.goal != o.id) { // Enough of them on one person: look for someone else first.
                 int on = 0;
                 for (Ship q : w.ships) if (q != s && q.bot && q.alive && q.active && q.team == s.team && q.goal == o.id) on++;
-                if (on >= Data.DIFF_GUNS[w.cfg.difficulty]) d *= 3;
+                if (on >= Data.DIFF_GUNS[w.level(s)]) d *= 3;
             }
             if (d < bd) { bd = d; best = o.id; }
         }
@@ -256,7 +257,7 @@ public final class Bot {
             if (ahead.y < h + 30 || clear < 40) return steer(s, s.pos.plus(s.rot.forward().times(120)).plus(new V3(0, 160, 0)));
         }
         if (hazard == null) for (Ship o : w.ships) { // Another ship about to cross our nose. Head on, both pass on their own right.
-            if (o == s || !o.alive || !o.active) continue;
+            if (o == s || !o.alive || !o.active || o.pos.dist2(s.pos) > 400 * 400) continue; // Too far to meet within a second.
             V3 off = o.pos.minus(s.pos), rel = o.vel.minus(s.vel); float sp2 = rel.dot(rel), soon = sp2 < 1 ? -1 : -off.dot(rel) / sp2;
             if (soon <= 0 || soon > (o.team == s.team ? .6f : o.human ? SEES * s.aim : .9f)) continue; // A person who means to ram can catch them out.
             V3 miss = off.plus(rel.times(soon)); float m = miss.len();

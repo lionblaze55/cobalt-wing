@@ -52,7 +52,7 @@ public class ShotRec {
             start(7, 3, 1, 58); app.debugThrottle = 2; for (int f = 0; f < 80; f++) app.frame(1 / 60f); shot("h4_cockpit_boost"); app.debugThrottle = -1; leave();
             start(8, 1, 2, 58); fly(60 * 3);
             app.touchEvent(0, 9, (vw() - 158) * k, (360 - 134) * k); for (int f = 0; f < 14; f++) app.frame(1 / 60f); app.debugKill(); app.frame(1 / 60f); shot("h6_roll_and_kill"); app.touchEvent(2, 9, 0, 0); leave();
-            app.control = App.CTRL_TOUCH; start(6, 1, 0, 58); fly(60 * 5);
+            app.prefs.control = Prefs.CTRL_TOUCH; start(6, 1, 0, 58); fly(60 * 5);
             app.touchEvent(0, 7, 20 * 2, 330 * 2); app.frame(1 / 60f); app.touchEvent(1, 7, 120 * 2, 300 * 2); for (int f = 0; f < 20; f++) app.frame(1 / 60f); shot("h5_stick"); app.touchEvent(2, 7, 0, 0); app.frame(1 / 60f); leave();
             setup.close(); System.exit(0);
         }
@@ -68,6 +68,7 @@ public class ShotRec {
             me.pos.set(new V3(0, 0, -(w.zone()[2] - 260))); me.yaw = .5f; me.pitch = 0; for (int f = 0; f < 70; f++) app.frame(1 / 60f); shot("eA_edge_taught");
             leave(); setup.close(); System.exit(0);
         }
+        if (a.length > 1 && a[1].equals("end")) { ends(); setup.close(); System.exit(0); }
         if (a.length > 1 && a[1].equals("zone")) { // The edge of the combat zone: ceiling, a wall beside you, a corner, and past it.
             start(0, 1, 2, 58);
             World w = app.debugWorld(); World.Ship me = app.debugMe(); float[] lim = w.zone();
@@ -77,7 +78,7 @@ public class ShotRec {
             for (int f = 0; f < 70; f++) app.frame(1 / 60f); shot("z2_ceiling_through");
             me.boundaryT = 0; me.pos.set(new V3(lim[0] - 140, 0, 0)); me.yaw = 0; me.pitch = 0; for (int f = 0; f < 40; f++) app.frame(1 / 60f); shot("z3_wall_beside");
             me.boundaryT = 0; me.pos.set(new V3(lim[0] - 200, 0, -(lim[2] - 520))); me.yaw = 0; me.pitch = 0; for (int f = 0; f < 40; f++) app.frame(1 / 60f); shot("z4_corner");
-            app.view = 1; me.boundaryT = 0; me.pos.set(new V3(0, 100, -(lim[2] - 330))); me.yaw = 0; me.pitch = 0; for (int f = 0; f < 50; f++) app.frame(1 / 60f); shot("z5_cockpit_wall");
+            app.prefs.view = 1; me.boundaryT = 0; me.pos.set(new V3(0, 100, -(lim[2] - 330))); me.yaw = 0; me.pitch = 0; for (int f = 0; f < 50; f++) app.frame(1 / 60f); shot("z5_cockpit_wall");
             leave(); setup.close(); System.exit(0);
         }
         if (a.length > 1 && a[1].equals("audit")) { audit(); setup.close(); System.exit(0); }
@@ -98,6 +99,7 @@ public class ShotRec {
         }
         if (a.length > 1 && a[1].equals("new")) { fresh(); setup.close(); System.exit(0); }
         if (a.length > 1 && a[1].equals("exhaust")) { exhaust(); setup.close(); System.exit(0); }
+        if (a.length > 1 && a[1].equals("menus")) { menus(); setup.close(); System.exit(0); }
         if (a.length > 1 && a[1].equals("site")) { site(); setup.close(); System.exit(0); }
         if (a.length > 1 && a[1].equals("update")) {
             app.debugSettings(); shot("u1_settings");
@@ -145,9 +147,33 @@ public class ShotRec {
 
     /** Starts mission m with one of the four ships and skips the opening. */
     static void start(int m, int ship, int view, float fov) {
-        app.debugShip(ship); app.debugMission(m); app.view = view; app.fov = fov; app.frame(.016f);
+        app.debugShip(ship); app.debugMission(m); app.prefs.view = view; app.prefs.fov = fov; app.frame(.016f);
         tap(vw() - 80, vh() - 40);
         app.debugSkipIntro(); app.frame(1 / 60f);
+    }
+    /** The end of a match in each kind of game. */
+    static void ends() throws Exception {
+        app.debugProgress(6);
+        start(4, 1, 2, 58); World w = app.debugWorld(); fly(60 * 25); app.debugMe().deaths = 0; w.state = World.TEAM0_WON; run(260); shot("e0_mission");
+        app.back(); run(2); start(4, 1, 2, 58); fly(60 * 6); app.debugWorld().state = World.TEAM1_WON; run(260); shot("e1_failed"); app.back(); run(2);
+        int[] modes = {World.MODE_TDM, World.MODE_CTF, World.MODE_KOTH, World.MODE_SURVIVAL};
+        for (int i = 0; i < modes.length; i++) {
+            app.debugSkirmish(modes[i], i == 0 ? Data.E_BELT : Data.E_ORBIT, i == 0 ? 11 : 5); fly(60 * (i == 0 ? 75 : 25)); app.debugWorld().state = i == 1 ? World.DRAW : World.TEAM0_WON; run(260); shot("e2_mode" + i);
+            app.back(); run(2);
+        }
+        app.debugDaily(20815); run(2); tap(vw() - 80, vh() - 40); run(3); app.debugSkipIntro(); fly(60 * 10); if (app.debugWorld() != null) { app.debugWorld().state = World.TEAM0_WON; run(260); shot("e6_daily"); app.back(); run(2); }
+        app.debugOpen("LOBBY"); app.debugHost().setup.setBots(5); app.debugHost().setup.seats.get(2).skill = 0; app.debugHost().setup.seats.get(3).skill = 2; Net.Client j = new Net.Client(InetAddress.getByName("127.0.0.1"), app.debugHost().port(), "ALICE", new Data.Loadout(2, 0, 0)); World.Input none = new World.Input();
+        for (int i = 0; i < 200 && app.debugHost().humans() < 2; i++) { app.frame(1 / 60f); j.update(1 / 60f, none); Thread.sleep(5); } shot("d0_lobby"); tap(60, 80); shot("d1_self"); tap(60, 80 + 30); shot("d2_bot"); app.debugHost().setup.setBots(14); run(2); shot("d3_full"); app.debugHost().setup.mode = World.MODE_SURVIVAL; app.debugHost().setup.setBots(5); run(2); shot("d4_coop"); j.close(); leave();
+        Net.Host o = new Net.Host("HOST", new Data.Loadout(1, 0, 0), 47118); o.setup.seats.get(1).skill = 2; app.debugJoin(InetAddress.getByName("127.0.0.1"), 47118); for (int i = 0; i < 200; i++) { app.frame(1 / 60f); o.update(1 / 60f); Thread.sleep(3); } shot("d5_guest"); o.close(); leave();
+        app.debugOpen("LOBBY"); app.debugHost().setup.setBots(13); app.debugHost().setup.mode = World.MODE_CTF; Net.Client[] g = new Net.Client[2]; World.Input idle = new World.Input();
+        for (int i = 0; i < 2; i++) g[i] = new Net.Client(InetAddress.getByName("127.0.0.1"), app.debugHost().port(), i == 0 ? "ALICE" : "BOB", new Data.Loadout(2 + i, 0, 0));
+        for (int i = 0; i < 200 && app.debugHost().humans() < 3; i++) { app.frame(1 / 60f); for (Net.Client c : g) c.update(1 / 60f, idle); Thread.sleep(5); }
+        tap(vw() - 80, vh() - 36);
+        for (int i = 0; i < 60 * 12; i++) { if (app.debugWorld() != null) autoFly(app.debugWorld()); app.frame(1 / 60f); for (Net.Client c : g) { c.update(1 / 60f, idle); if (c.world != null) c.world.step(); } Thread.sleep(1); }
+        app.debugWorld().state = World.TEAM0_WON;
+        for (int i = 0; i < 400; i++) { app.frame(1 / 60f); g[0].vote = i > 100; for (Net.Client c : g) c.update(1 / 60f, idle); Thread.sleep(2); }
+        shot("e7_host"); app.debugHost().vote = true; for (int i = 0; i < 60; i++) { app.frame(1 / 60f); for (Net.Client c : g) c.update(1 / 60f, idle); Thread.sleep(2); } shot("e8_soon");
+        leave();
     }
     static void leave() { app.debugSettings(); app.frame(.016f); }
 
@@ -162,12 +188,12 @@ public class ShotRec {
         app.debugSkirmish(World.MODE_SURVIVAL, 0, 2); run(150); w = app.debugWorld();
         for (int g = 0; g < 300 && !w.perkOpen(app.debugMe()); g++) { for (World.Ship s : w.ships) if (s.team == 1 && s.alive) w.hurt(s, 1e6f, 0, false); app.debugMe().hull = 90; run(1); }
         World.Ship me = app.debugMe(); me.pos.set(new V3(0, 0, -(w.zone()[2] - 200))); me.yaw = 0; me.pitch = 0; run(30); shot("e_upgrades_edge");
-        w.hurt(me, 1e6f, -1, false); app.killCam = false; run(30); shot("e_upgrades_dead"); app.killCam = true; leave();
+        w.hurt(me, 1e6f, -1, false); app.prefs.killCam = false; run(30); shot("e_upgrades_dead"); app.prefs.killCam = true; leave();
         app.debugSkirmish(World.MODE_KOTH, 1, 5); run(30); w = app.debugWorld(); me = app.debugMe();
         for (World.Ship s : w.ships) if (s != me) { s.alive = false; s.active = false; }
         w.hillPos.set(new V3(0, 0, -(w.zone()[2] - 260))); me.pos.set(w.hillPos.plus(new V3(0, 0, 40))); me.yaw = 0; me.pitch = 0; w.emit(World.EV_HILL, 0, 0, 0, 0, 0, 0, 0, 0); run(25); shot("f_notices");
         w.state = World.DRAW; run(200); shot("f_draw"); leave();
-        app.control = App.CTRL_TOUCH; app.debugShip(3); start(8, 3, 2, 58); run(60 * 2); shot("g_stick"); app.control = App.CTRL_TILT; leave();
+        app.prefs.control = Prefs.CTRL_TOUCH; app.debugShip(3); start(8, 3, 2, 58); run(60 * 2); shot("g_stick"); app.prefs.control = Prefs.CTRL_TILT; leave();
     }
     static void run(int n) { for (int i = 0; i < n; i++) app.frame(1 / 60f); }
     /** Puts the player at a place on the dreadnought, looking at another, and holds it there for a moment. */
@@ -240,6 +266,31 @@ public class ShotRec {
             leave();
         }
     }
+
+    /** The website's pictures of menus: the map, the hangar, a lobby with guests, and the leaderboard after a dogfight. */
+    static void menus() throws Exception {
+        app.debugProgress(4); app.debugOpen("CAMPAIGN"); run(3); shot("map");
+        app.debugShip(3); app.debugHangar(3.6f); run(2); shot("hangar"); app.debugShip(1);
+        app.debugOpen("LOBBY"); Net.Host h = app.debugHost(); h.setup.setBots(4);
+        InetAddress here = InetAddress.getByName("127.0.0.1"); World.Input none = new World.Input();
+        Net.Client[] g = {new Net.Client(here, h.port(), "ALICE", new Data.Loadout(2, 0, 0)), new Net.Client(here, h.port(), "BOB", new Data.Loadout(0, 0, 0))};
+        for (int i = 0; i < 300 && h.humans() < 3; i++) { app.frame(1 / 60f); for (Net.Client c : g) c.update(1 / 60f, none); Thread.sleep(5); }
+        for (MatchSetup.Seat s : h.setup.seats) if (s.bot) { s.skill = s.id % 3; if (s.skill == 2) tapSeat(h.setup, s); }
+        run(2); shot("lobby"); leave(); for (Net.Client c : g) c.close();
+        app.debugSkirmish(World.MODE_TDM, Data.E_RINGS, 7);
+        for (int i = 0; i < 900 && app.debugScreen().equals("PLAY"); i++) {
+            app.touchEvent(0, 9, (vw() - 74) * W / vw(), 290 * W / vw()); fly(50); app.touchEvent(2, 9, 0, 0); fly(20); // Short bursts
+            if (app.debugMe() != null && app.debugMe().lockT >= 1) tap(63, 300);
+        }
+        run(60 * 4); shot("leaderboard");
+    }
+    /** Picks a name in the lobby, unless one is picked already. */
+    static void tapSeat(MatchSetup m, MatchSetup.Seat s) {
+        int row = 0; for (MatchSetup.Seat o : m.seats) { if (o == s) break; if (o.team == s.team) row++; }
+        if (!picked) tap(s.team == 0 ? 60 : vw() * .38f, 70 + row * 32 + 14);
+        picked = true;
+    }
+    static boolean picked;
 
     /** The pictures on the website: several moments from a few missions, to pick from. */
     static String[] a = {};

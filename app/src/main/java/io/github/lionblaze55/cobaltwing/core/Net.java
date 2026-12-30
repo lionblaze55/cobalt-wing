@@ -21,6 +21,7 @@ import java.util.Random;
 import java.util.concurrent.ConcurrentLinkedQueue;
 
 import io.github.lionblaze55.cobaltwing.core.Data.Loadout;
+import io.github.lionblaze55.cobaltwing.core.MatchSetup.Seat;
 import io.github.lionblaze55.cobaltwing.core.World.Body;
 import io.github.lionblaze55.cobaltwing.core.World.Event;
 import io.github.lionblaze55.cobaltwing.core.World.Missile;
@@ -38,10 +39,10 @@ import io.github.lionblaze55.cobaltwing.core.World.Slot;
 public final class Net {
     private Net() {}
 
-    public static final int GAME_PORT = 47011, BEACON_PORT = 47012, MAX_HUMANS = 8, MAX_SHIPS = 16;
+    public static final int GAME_PORT = 47011, BEACON_PORT = 47012, MAX_HUMANS = 8, MAX_SHIPS = MatchSetup.MAX_SHIPS;
     private static final short MAGIC = (short) 0xC0B1;
     private static final byte VERSION = 9;
-    private static final byte T_HELLO = 1, T_LOBBY = 2, T_INPUT = 3, T_SNAP = 4, T_BEACON = 5, T_BYE = 6;
+    private static final byte T_HELLO = 1, T_LOBBY = 2, T_INPUT = 3, T_SNAP = 4, T_BEACON = 5, T_BYE = 6, T_RESULT = 7, T_VOTE = 8;
     private static final int MTU = 1300;
     private static final float TIMEOUT = 6f;
 
@@ -108,10 +109,11 @@ public final class Net {
 
     // ---- Lobby settings shared by both ends -----------------------------------------------
     public static final class Lobby {
-        public int mode = World.MODE_TDM, env = Data.E_ORBIT, bots = 4, phase, matchNo, scoreLimit = 15;
+        public int mode = World.MODE_TDM, env = Data.E_ORBIT, bots, phase, matchNo, scoreLimit = 15;
         public long seed = 1;
         public final ArrayList<String> names = new ArrayList<>();
-        public final ArrayList<Slot> roster = new ArrayList<>();
+        /** Who flies where. In the lobby it shows the seats as they are now. */
+        public ArrayList<Slot> roster = new ArrayList<>();
     }
 
     private static void writeLobby(ByteBuffer b, Lobby l) {
@@ -120,7 +122,7 @@ public final class Net {
         for (String n : l.names) putStr(b, n);
         b.put((byte) l.roster.size());
         for (Slot s : l.roster) {
-            putStr(b, s.name); b.put((byte) s.team); b.put((byte) (s.bot ? 1 : 0)); putStr(b, s.loadout.encode());
+            putStr(b, s.name); b.put((byte) s.team); b.put((byte) (s.bot ? 1 | s.skill + 1 << 1 : 0)); putStr(b, s.loadout.encode());
         }
     }
     private static void readLobby(ByteBuffer b, Lobby l) {
@@ -131,42 +133,63 @@ public final class Net {
         l.roster.clear();
         int r = b.get();
         for (int i = 0; i < r; i++) {
-            String name = getStr(b); int team = b.get(); boolean bot = b.get() != 0;
-            l.roster.add(new Slot(name, team, Loadout.decode(getStr(b)), bot));
+            String name = getStr(b); int team = b.get(), kind = b.get();
+            Slot s = new Slot(name, team, Loadout.decode(getStr(b)), kind != 0); if (s.bot) s.skill = Math.min(2, (kind >> 1) - 1);
+            l.roster.add(s);
         }
     }
 
-    public static World buildWorld(Lobby l, boolean authoritative) {
+    /** How many of this many people it takes for a rematch: more than half. */
+    public static int votesNeeded(int people) { return people / 2 + 1; }
+
+    /** A guest's copy of the match. */
+    private static World buildWorld(Lobby l) {
         World.Config c = new World.Config();
         c.mode = l.mode; c.env = l.env; c.seed = l.seed; c.scoreLimit = l.scoreLimit; c.roster = l.roster;
-        return new World(c, authoritative);
+        return new World(c, false);
     }
 
     // ---- Host -----------------------------------------------------------------------------
     public static final class Host {
         private static final class Peer {
-            final SocketAddress addr; String name; Loadout loadout; float quiet; int ship = -1, lastSeq = -1;
+            final SocketAddress addr; String name; Loadout loadout; float quiet; int ship = -1, lastSeq = -1, voteSeq = -1; boolean vote;
             Peer(SocketAddress a) { addr = a; }
         }
         private final Link link;
         private final Link beacon;
         private final Map<SocketAddress, Peer> peers = new HashMap<>();
         public final Lobby lobby = new Lobby();
-        public final String hostName; public Loadout hostLoadout;
+        /** The match as the host has set it up. Only the host changes it, and only in the lobby. */
+        public final MatchSetup setup;
+        private final java.util.HashSet<SocketAddress> kicked = new java.util.HashSet<>();
+        public final String hostName;
         public World world;
-        private float lobbyT, beaconT, snapT;
+        private float lobbyT, beaconT, snapT, resultT;
+        /** The rematch vote after a match: the host's own vote, and the seconds until it starts, or -1. */
+        public boolean vote; public float rematchIn = -1;
+        public static final float REMATCH_WAIT = 10, REMATCH_NOW = 1.5f;
         /** Extra beacon targets; tests use loopback. */
         public final List<SocketAddress> extraBeaconTargets = new ArrayList<>();
 
         public Host(String name, Loadout l, int port) throws IOException {
-            hostName = cleanName(name); hostLoadout = l;
+            hostName = cleanName(name); setup = new MatchSetup(hostName, l, 1, 3);
             link = new Link(port);
             beacon = new Link(0);
             lobby.seed = new Random().nextLong() & 0xffffff;
             rebuildNames();
         }
 
+        /** Removes a bot, or a player, who is told so. They can join again if they want to. */
+        public void kick(Seat s) {
+            if (s == setup.own() || !setup.seats.remove(s) || s.addr == null) return;
+            peers.remove(s.addr); kicked.add(s.addr); rebuildNames();
+            for (int i = 0; i < 3; i++) sayKicked(s.addr);
+        }
+        private void sayKicked(SocketAddress a) { ByteBuffer b = begin(T_BYE); b.put((byte) 1); link.send(b, a); }
+        private Seat seatOf(SocketAddress a) { for (Seat s : setup.seats) if (a.equals(s.addr) && !s.bot) return s; return null; }
+        private int placeOf(SocketAddress a) { return setup.seats.indexOf(seatOf(a)); }
         public int humans() { return peers.size() + 1; }
+        public int port() { return link.sock.getLocalPort(); }
 
         private void rebuildNames() {
             lobby.names.clear(); lobby.names.add(hostName);
@@ -174,42 +197,52 @@ public final class Net {
         }
 
         public void start() {
+            vote = false; rematchIn = -1; for (Peer p : peers.values()) p.vote = false;
             lobby.matchNo = (lobby.matchNo + 1) & 255;
             lobby.seed = lobby.seed * 31 + lobby.matchNo;
             lobby.phase = 1;
-            lobby.roster.clear();
-            int t = 0;
-            boolean coop = lobby.mode == World.MODE_SURVIVAL;
-            lobby.roster.add(new Slot(hostName, 0, hostLoadout, false));
-            for (Peer p : peers.values()) {
-                t++;
-                p.ship = lobby.roster.size();
-                lobby.roster.add(new Slot(p.name, coop ? 0 : t % 2, p.loadout, false));
-            }
-            int[] counts = new int[2];
-            for (Slot s : lobby.roster) counts[s.team]++;
-            if (lobby.mode == World.MODE_DUEL && lobby.bots == 0 && counts[1] == 0) lobby.bots = 1; // Nobody to fight.
-            Random r = new Random(lobby.seed);
-            String[] names = {"ARGUS", "BANE", "CINDER", "DUSK", "EMBER", "FLINT", "GALE", "HAVOC"};
-            for (int i = 0; i < lobby.bots && lobby.roster.size() < MAX_SHIPS; i++) {
-                int team = coop ? 0 : counts[0] <= counts[1] ? 0 : 1;
-                counts[team]++;
-                Loadout l = new Loadout(r.nextInt(Data.PLAYABLE_SHIPS), r.nextInt(3), r.nextInt(2), Data.MOD_SHIELD, Data.MOD_BURNER, Data.MOD_THRUST);
-                l.fighter = r.nextBoolean();
-                lobby.roster.add(new Slot(names[i % names.length], team, l, true));
-            }
-            world = buildWorld(lobby, true);
+            World.Config c = setup.config(lobby.seed);
+            fillLobby();
+            for (Peer p : peers.values()) p.ship = placeOf(p.addr);
+            world = new World(c, true);
             sendLobby();
         }
 
-        public void backToLobby() { lobby.phase = 0; world = null; for (Peer p : peers.values()) p.ship = -1; sendLobby(); }
+        /** Which ships' pilots want a rematch, a bit for each. Only people vote. */
+        public int votes() { int m = vote ? 1 : 0; for (Peer p : peers.values()) if (p.vote && p.ship >= 0) m |= 1 << p.ship; return m; }
+        /** Starts over once more than half the people want to, after a wait for the rest, or right away if everyone does. */
+        private void countVotes(float dt) {
+            int yes = Integer.bitCount(votes()), all = humans();
+            if (yes < votesNeeded(all)) { rematchIn = -1; return; }
+            if (rematchIn < 0) rematchIn = REMATCH_WAIT;
+            if (yes == all) rematchIn = Math.min(rematchIn, REMATCH_NOW);
+            rematchIn -= dt;
+            if (rematchIn <= 0) start();
+        }
+        /** The full table and the vote. Snapshots only carry what a pilot needs while flying. */
+        private void sendResult() {
+            ByteBuffer b = begin(T_RESULT);
+            b.put((byte) lobby.matchNo).putShort((short) votes()).put((byte) humans()).put((byte) (rematchIn < 0 ? -1 : Math.ceil(rematchIn)));
+            int at = b.position(), n = 0; b.put((byte) 0);
+            for (Ship s : world.ships) if (s.active && s.id < MAX_SHIPS) {
+                n++;
+                b.put((byte) s.id).putInt((int) s.dealt).putInt(s.shots).putInt(s.hits).put((byte) s.bestStreak).putShort((short) s.goals);
+            }
+            b.put(at, (byte) n);
+            for (Peer p : peers.values()) link.send(b, p.addr);
+        }
 
+        public void backToLobby() { vote = false; rematchIn = -1; for (Peer p : peers.values()) p.vote = false; lobby.phase = 0; world = null; for (Peer p : peers.values()) p.ship = -1; sendLobby(); }
+
+        /** What the guests are told about the setup. During a match it stays as it was at the start. */
+        private void fillLobby() { lobby.mode = setup.mode; lobby.env = setup.env; lobby.scoreLimit = MatchSetup.SCORE_LIMIT; lobby.roster = setup.slots(); lobby.bots = setup.seats.size() - humans(); }
         private void sendLobby() {
+            if (lobby.phase == 0) fillLobby();
             ByteBuffer b = begin(T_LOBBY);
             writeLobby(b, lobby);
             for (Peer p : peers.values()) {
                 int start = b.position();
-                b.put((byte) p.ship); // The recipient's own ship id goes last.
+                b.put((byte) (lobby.phase == 0 ? placeOf(p.addr) : p.ship)); // The recipient's own place goes last.
                 link.send(b, p.addr);
                 b.position(start);
             }
@@ -234,6 +267,10 @@ public final class Net {
             if (world != null) {
                 snapT -= dt;
                 if (snapT <= 0) { snapT += .05f; if (snapT < 0) snapT = .05f; sendSnapshot(); }
+                if (world.state != World.RUNNING) {
+                    resultT -= dt; if (resultT <= 0) { resultT = .25f; sendResult(); }
+                    countVotes(dt);
+                }
             }
         }
 
@@ -241,6 +278,8 @@ public final class Net {
             Peer q = peers.remove(a);
             if (q == null) return;
             if (world != null && q.ship >= 0) { Ship s = world.ships.get(q.ship); s.bot = true; s.human = false; s.name = s.name + " BOT"; }
+            Seat s = seatOf(a);
+            if (s != null) { if (world == null) setup.seats.remove(s); else { s.name = setup.botName(); s.bot = true; } } // A bot flies on in their place.
             rebuildNames();
         }
 
@@ -250,12 +289,16 @@ public final class Net {
                 String name = cleanName(getStr(p.data));
                 Loadout l = Loadout.decode(getStr(p.data));
                 if (l.ship >= Data.PLAYABLE_SHIPS) l.ship = 1;
+                if (kicked.contains(p.from)) { sayKicked(p.from); return; }
                 Peer q = peers.get(p.from);
                 if (q == null) {
                     if (lobby.phase != 0 || peers.size() + 1 >= MAX_HUMANS) return;
-                    q = new Peer(p.from); peers.put(p.from, q);
+                    int team = setup.smaller();
+                    if (setup.seats.size() >= MAX_SHIPS) for (int i = MAX_SHIPS - 1; i >= 0; i--) if (setup.seats.get(i).bot) { team = setup.seats.remove(i).team; break; } // People before bots.
+                    q = new Peer(p.from); peers.put(p.from, q); setup.sit(name, team, l, false, p.from);
                 }
                 q.name = name; q.loadout = l; q.quiet = 0;
+                Seat s = seatOf(p.from); if (s != null) { s.name = name; s.loadout = l; }
                 rebuildNames();
             } else if (type == T_INPUT) {
                 Peer q = peers.get(p.from);
@@ -269,6 +312,13 @@ public final class Net {
                     World.Input in = world.ships.get(q.ship).in;
                     in.pitch = V3.clamp(pitch, -1, 1); in.roll = V3.clamp(roll, -1, 1); in.throttle = V3.clamp(th, 0, 1); in.buttons = btn; in.pick = pick; in.pickWave = pickWave;
                 }
+            } else if (type == T_VOTE) {
+                Peer q = peers.get(p.from);
+                if (q == null) return;
+                q.quiet = 0;
+                int seq = p.data.getInt(); int match = p.data.get() & 255; boolean yes = p.data.get() != 0;
+                if (seq <= q.voteSeq || match != lobby.matchNo || world == null || world.state == World.RUNNING) return;
+                q.voteSeq = seq; q.vote = yes;
             } else if (type == T_BYE) {
                 drop(p.from);
             }
@@ -276,7 +326,7 @@ public final class Net {
 
         private void sendBeacon() {
             ByteBuffer b = begin(T_BEACON);
-            putStr(b, hostName); b.put((byte) lobby.mode); b.put((byte) humans());
+            putStr(b, hostName); b.put((byte) setup.mode); b.put((byte) humans());
             try {
                 Enumeration<NetworkInterface> e = NetworkInterface.getNetworkInterfaces();
                 while (e != null && e.hasMoreElements()) {
@@ -365,8 +415,10 @@ public final class Net {
         private final String name; private volatile Loadout loadout;
         public final Lobby lobby = new Lobby();
         public World world; public int myShip = -1;
-        public boolean connected, hostLeft; public float quiet;
-        private float helloT, inputT; private int seq, lastEvent, builtMatch = -1;
+        public boolean connected, hostLeft, kicked; public float quiet;
+        /** After a match: this player's vote for a rematch, and what the host last said. people is 0 until it has, which an older host never does. */
+        public boolean vote; public int votes, people; public float rematchIn = -1;
+        private float helloT, inputT, voteT; private int seq, lastEvent, builtMatch = -1;
         private final ArrayList<Event> pending = new ArrayList<>();
 
         public Client(InetAddress addr, int port, String name, Loadout l) throws IOException {
@@ -400,6 +452,14 @@ public final class Net {
                 b.putInt(++seq).putFloat(in.pitch).putFloat(in.roll).putFloat(in.throttle).put((byte) in.buttons).put((byte) in.pick).putShort((short) in.pickWave);
                 link.send(b, host);
             }
+            if (rematchIn > 0) rematchIn = Math.max(0, rematchIn - dt); // In between the host's own counts
+            voteT -= dt;
+            if (voteT <= 0 && world != null && world.state != World.RUNNING) {
+                voteT = .2f;
+                ByteBuffer b = begin(T_VOTE);
+                b.putInt(++seq).put((byte) builtMatch).put((byte) (vote ? 1 : 0));
+                link.send(b, host);
+            }
         }
 
         private void handle(Packet p) {
@@ -410,16 +470,27 @@ public final class Net {
                 myShip = p.data.get();
                 if (lobby.phase == 1 && lobby.matchNo != builtMatch && myShip >= 0) {
                     builtMatch = lobby.matchNo;
-                    world = buildWorld(lobby, false);
-                    lastEvent = 0;
+                    world = buildWorld(lobby);
+                    lastEvent = 0; vote = false; votes = people = 0; rematchIn = -1;
                     for (Ship s : world.ships) s.human = s.id == myShip;
                 }
                 if (lobby.phase == 0) world = null;
             } else if (type == T_SNAP) {
                 quiet = 0; connected = true;
                 if (world != null) readSnapshot(p.data);
+            } else if (type == T_RESULT) {
+                quiet = 0;
+                if (world == null || (p.data.get() & 255) != builtMatch) return;
+                votes = p.data.getShort() & 0xffff; people = p.data.get(); int wait = p.data.get();
+                if (wait < 0) rematchIn = -1; else if (rematchIn < 0 || Math.abs(rematchIn - wait) > 1) rematchIn = wait;
+                int n = p.data.get() & 255;
+                for (int i = 0; i < n; i++) {
+                    int id = p.data.get() & 255, dealt = p.data.getInt(), shots = p.data.getInt(), hits = p.data.getInt(), best = p.data.get(), goals = p.data.getShort();
+                    if (id >= world.ships.size()) continue;
+                    Ship s = world.ships.get(id); s.dealt = dealt; s.shots = shots; s.hits = hits; s.bestStreak = best; s.goals = goals;
+                }
             } else if (type == T_BYE) {
-                hostLeft = true;
+                hostLeft = true; kicked = p.data.hasRemaining() && p.data.get() == 1;
             }
         }
 

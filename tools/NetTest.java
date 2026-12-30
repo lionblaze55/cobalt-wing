@@ -16,7 +16,7 @@ public class NetTest {
         Net.testDropRate = loss;
         System.out.println("--- packet loss " + (int) (loss * 100) + "%");
         Net.Host h = new Net.Host("host", new Loadout(1, 0, 0, Data.MOD_SHIELD, Data.MOD_BURNER), port);
-        h.lobby.bots = 2; h.lobby.mode = World.MODE_TDM; h.lobby.env = Data.E_BELT;
+        h.setup.setBots(2); h.setup.mode = World.MODE_TDM; h.setup.env = Data.E_BELT;
         h.extraBeaconTargets.add(new InetSocketAddress("127.0.0.1", Net.BEACON_PORT));
         Net.Discovery disc = new Net.Discovery();
         InetAddress lo = InetAddress.getByName("127.0.0.1");
@@ -71,6 +71,17 @@ public class NetTest {
         // Match end propagates.
         hw.score[0] = 99; for (int i = 0; i < 30; i++) { h.update(dt); hw.step(); a.update(dt, ia); Thread.sleep(16); }
         check(wa.state == World.TEAM0_WON, "Client saw the match end");
+        // The table reaches the guest, and people vote on a rematch.
+        hw.ships.get(aliceId).dealt = 1234; hw.ships.get(aliceId).shots = 200; hw.ships.get(aliceId).hits = 50; hw.ships.get(aliceId).bestStreak = 4;
+        for (int i = 0; i < 300 && (a.people == 0 || wa.ships.get(aliceId).dealt < 1234); i++) { h.update(dt); a.update(dt, ia); Thread.sleep(16); }
+        Ship ra = wa.ships.get(aliceId); check(a.people == 2 && ra.dealt == 1234 && ra.shots == 200 && ra.hits == 50 && ra.bestStreak == 4, "The guest gets the full table");
+        a.vote = true; for (int i = 0; i < 300 && Integer.bitCount(a.votes) < 1; i++) { h.update(dt); a.update(dt, ia); Thread.sleep(16); }
+        check(h.votes() == 1 << aliceId && a.votes == 1 << aliceId && h.rematchIn < 0 && h.world == hw, "One vote of two is seen by both and starts nothing");
+        a.vote = false; for (int i = 0; i < 300 && a.votes != 0; i++) { h.update(dt); a.update(dt, ia); Thread.sleep(16); } check(h.votes() == 0, "A vote can be taken back");
+        a.vote = h.vote = true; for (int i = 0; i < 600 && (h.world == hw || a.world == wa); i++) { h.update(dt); a.update(dt, ia); Thread.sleep(16); }
+        check(h.world != hw && a.world != wa && a.world != null && a.world.state == World.RUNNING && !a.vote && !h.vote && h.votes() == 0 && a.world.ships.size() == h.world.ships.size(), "When everyone votes, the rematch starts for both");
+        hw = h.world; wa = a.world; for (int i = 0; i < 40; i++) { h.update(dt); hw.step(); a.update(dt, ia); wa.step(); Thread.sleep(16); }
+        check(h.world == hw && h.lobby.matchNo > 0 && a.myShip >= 0 && wa.ships.get(a.myShip).human, "And the vote doesn't carry over into it");
         h.backToLobby(); for (int i = 0; i < 480 && (i < 40 || a.world != null); i++) { h.update(dt); a.update(dt, ia); Thread.sleep(16); }
         check(a.world == null && a.lobby.phase == 0, "Client returned to the lobby for a rematch");
         h.start(); for (int i = 0; i < 400 && a.world == null; i++) { h.update(dt); a.update(dt, ia); Thread.sleep(16); }
@@ -80,10 +91,46 @@ public class NetTest {
         a.close(); disc.close();
     }
 
+    /** The host's lobby: bots in and out, sides, skill and kicking, all of it seen by the guests. */
+    static void seats() throws Exception {
+        float dt = 1 / 60f; Net.testDropRate = .1f; Net.Host h = new Net.Host("host", new Loadout(1, 0, 0), 47116); Net.Client[] g = new Net.Client[3]; Input in = new Input(); InetAddress here = InetAddress.getByName("127.0.0.1");
+        h.setup.setBots(2); for (int i = 0; i < 2; i++) { g[i] = new Net.Client(here, 47116, "g" + i, new Loadout(i, 0, 0)); int want = i + 2; for (int k = 0; k < 600 && h.humans() < want; k++) { h.update(dt); g[i].update(dt, in); if (i > 0) g[0].update(dt, in); Thread.sleep(4); } }
+        check(h.setup.seats.size() == 5 && h.setup.count(0) + h.setup.count(1) == 5 && Math.abs(h.setup.count(0) - h.setup.count(1)) == 1, "People and bots spread over both sides (" + h.setup.count(0) + " and " + h.setup.count(1) + ")");
+        MatchSetup.Seat ace = h.setup.addBot(1); ace.skill = 2; MatchSetup.Seat easy = h.setup.addBot(0); easy.skill = 0; MatchSetup.Seat g0 = null, g1 = null, bot = null; for (MatchSetup.Seat s : h.setup.seats) { if (s.name.equals("G0")) g0 = s; if (s.name.equals("G1")) g1 = s; if (s.bot && s != ace && s != easy) bot = s; }
+        int was = g0.team, side = ace.team; h.setup.switchTeam(g0); h.setup.switchTeam(ace); h.kick(bot); int size = h.setup.seats.size();
+        for (int k = 0; k < 400 && !(g[0].lobby.roster.size() == size && g[0].myShip >= 0 && g[0].lobby.roster.get(g[0].myShip).team == 1 - was); k++) { h.update(dt); for (int i = 0; i < 2; i++) g[i].update(dt, in); Thread.sleep(4); }
+        World.Slot seen = null; for (World.Slot s : g[0].lobby.roster) if (s.name.equals(ace.name)) seen = s;
+        check(size == 6 && g[0].lobby.roster.size() == 6 && g[0].lobby.roster.get(g[0].myShip).name.equals("G0") && g[0].lobby.roster.get(g[0].myShip).team == 1 - was && seen != null && seen.skill == 2 && seen.team == 1 - side, "A guest sees sides, skills and who is gone");
+        h.kick(g1); for (int k = 0; k < 300 && !g[1].hostLeft; k++) { h.update(dt); g[0].update(dt, in); g[1].update(dt, in); Thread.sleep(4); }
+        check(g[1].hostLeft && g[1].kicked && h.humans() == 2 && h.setup.seats.size() == 5, "A kicked player is told, and is gone"); for (int k = 0; k < 120; k++) { h.update(dt); g[0].update(dt, in); g[1].update(dt, in); Thread.sleep(4); } check(h.humans() == 2 && !g[0].hostLeft, "And doesn't slip back in"); g[1].close();
+        g[2] = new Net.Client(here, 47116, "g1", new Loadout(1, 0, 0)); for (int k = 0; k < 600 && h.humans() < 3; k++) { h.update(dt); g[0].update(dt, in); g[2].update(dt, in); Thread.sleep(4); } check(h.humans() == 3, "Joining again on purpose works");
+        while (h.setup.addBot(-1) != null) {} check(h.setup.seats.size() == Net.MAX_SHIPS && h.setup.count(0) == 8 && !h.setup.switchTeam(h.setup.seats.get(3)), "Sixteen is full, eight to a side"); h.kick(ace);
+        for (MatchSetup.Seat s : new java.util.ArrayList<>(h.setup.seats)) if (s.bot && s != easy && h.setup.seats.size() > 6) h.kick(s); MatchSetup.Seat keen = h.setup.addBot(1); if (keen == null) keen = h.setup.addBot(0); keen.skill = 2;
+        java.util.ArrayList<World.Slot> plan = h.setup.slots(); h.start(); World w = h.world; boolean same = w.ships.size() == plan.size(); for (int i = 0; same && i < plan.size(); i++) same = w.ships.get(i).name.equals(plan.get(i).name) && w.ships.get(i).team == plan.get(i).team;
+        Ship a = w.ships.get(h.setup.seats.indexOf(easy)), b = w.ships.get(h.setup.seats.indexOf(keen)); check(same && a.skill == 0 && a.aim == Data.DIFF_ENEMY_AIM[0] && b.skill == 2 && b.aim == Data.DIFF_ENEMY_AIM[2], "The match has the sides and skills of the lobby");
+        for (int k = 0; k < 400 && (g[0].world == null || g[2].world == null); k++) { h.update(dt); g[0].update(dt, in); g[2].update(dt, in); Thread.sleep(4); } same = true; for (int i = 0; i < w.ships.size(); i++) same &= g[0].world.ships.get(i).team == w.ships.get(i).team; check(same && w.ships.get(g[0].myShip).name.equals("G0"), "And so on the guests' phones");
+        int before = h.setup.seats.size(); g[2].close(); for (int k = 0; k < 600 && h.humans() > 2; k++) { h.update(dt); g[0].update(dt, in); Thread.sleep(4); } h.backToLobby(); int people = 0; for (MatchSetup.Seat s : h.setup.seats) if (!s.bot) people++; check(h.setup.seats.size() == before && people == 2, "Whoever leaves in a match has a bot in their seat afterwards");
+        h.setup.mode = World.MODE_SURVIVAL; boolean blue = true; for (World.Slot s : h.setup.slots()) blue &= s.team == 0; h.setup.mode = World.MODE_TDM; h.setup.setBots(0); for (MatchSetup.Seat s : h.setup.seats) s.team = 0; check(blue && !h.setup.ready(), "Co-op puts everyone together, and a match needs two sides"); h.start(); check(h.world.ships.size() == 3 && h.world.ships.get(2).team == 1, "An empty side gets a bot rather than nobody"); g[0].close(); h.close(); Net.testDropRate = 0;
+    }
+
+    /** With three people, two are enough, after a wait for the third. */
+    static void majority() throws Exception {
+        float dt = 1 / 60f; Net.testDropRate = 0; Net.Host h = new Net.Host("host", new Loadout(1, 0, 0), 47114); h.setup.setBots(3); Net.Client[] g = new Net.Client[2]; Input in = new Input();
+        for (int i = 0; i < 2; i++) g[i] = new Net.Client(InetAddress.getByName("127.0.0.1"), 47114, "g" + i, new Loadout(1, 0, 0));
+        for (int i = 0; i < 400 && h.humans() < 3; i++) { h.update(dt); for (Net.Client c : g) c.update(dt, in); Thread.sleep(4); }
+        h.start(); World first = h.world; for (int i = 0; i < 400 && (g[0].world == null || g[1].world == null); i++) { h.update(dt); for (Net.Client c : g) c.update(dt, in); Thread.sleep(4); }
+        first.state = World.TEAM0_WON; g[0].vote = true; h.vote = true; float shown = -1; int n = 0, started = -1;
+        for (; n < 60 * 14 && started < 0; n++) { h.update(dt); for (Net.Client c : g) { c.update(dt, in); } shown = Math.max(shown, g[1].rematchIn); if (h.world != first) started = n; Thread.sleep(4); }
+        check(started > 60 * 9 && started < 60 * 12 && shown > 8, "Two of three start a rematch after a wait (" + started / 60f + " s, the third saw " + shown + ")");
+        World second = h.world; second.state = World.DRAW; h.vote = true; for (int i = 0; i < 200; i++) { h.update(dt); for (Net.Client c : g) c.update(dt, in); Thread.sleep(4); }
+        check(h.world == second && h.rematchIn < 0, "One of three doesn't"); g[0].close(); g[1].close(); for (int i = 0; i < 400 && h.world == second; i++) { h.update(dt); Thread.sleep(4); }
+        check(h.humans() == 1 && h.world != second, "Once the others have left, the host's own vote is enough"); h.close();
+    }
+
     /** Upgrades, orders and the dreadnought have to look the same on a guest's phone as on the host's. */
     static void rules() throws Exception {
         Net.testDropRate = .1f; int port = 47113; float dt = 1 / 60f;
-        Net.Host h = new Net.Host("host", new Loadout(1, 0, 0), port); h.lobby.bots = 1; h.lobby.mode = World.MODE_SURVIVAL; h.lobby.env = Data.E_BELT;
+        Net.Host h = new Net.Host("host", new Loadout(1, 0, 0), port); h.setup.setBots(1); h.setup.mode = World.MODE_SURVIVAL; h.setup.env = Data.E_BELT;
         Net.Client a = new Net.Client(InetAddress.getByName("127.0.0.1"), port, "alice", new Loadout(1, 0, 0)); Input ia = new Input();
         for (int i = 0; i < 400 && (i < 60 || !a.connected || h.humans() < 2); i++) { h.update(dt); a.update(dt, ia); Thread.sleep(8); }
         h.start(); for (int i = 0; i < 400 && (a.world == null || a.myShip < 0); i++) { h.update(dt); a.update(dt, ia); Thread.sleep(8); }
@@ -111,6 +158,7 @@ public class NetTest {
     public static void main(String[] x) throws Exception {
         run(0, 47111);
         run(.2f, 47112);
+        majority(); seats();
         rules();
         System.out.println(fails == 0 ? "ALL PASS" : fails + " FAILED");
         System.exit(fails == 0 ? 0 : 1);

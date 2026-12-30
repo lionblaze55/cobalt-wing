@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.15.0
+
+- **A proper leaderboard after every match:** kills, ships lost, damage, how many shots hit and best streak for every pilot,
+  plus flags captured or time on the hill in those modes. Nothing that happens after the end counts anymore.
+- **A new lobby for multiplayer.** Everyone sees who flies on which side. The host can add bots to either side, move bots
+  and players across, set each bot's skill on its own, and kick a bot or a player.
+- **Rematch votes in multiplayer.** Everyone can vote on the score sheet. The rematch starts at once if everybody wants
+  it, or after ten seconds if more than half do. Before, only the host could start again, from the lobby.
+- **After a mission** you see what each medal takes and what the next mission is. PLAY AGAIN starts the same
+  mission over at once, also after a win.
+- **Bot Battle has the same setup as the lobby.** Pick the sides, add or remove bots, and set how good each one is. Up to
+  eight a side.
+- **All the menus match now.** Same margins, rows and buttons everywhere, and on long phones everything stays clear of the
+  camera hole. Briefings list what each medal takes in the same words as the score sheet.
+- **Smoother flying.** The game makes about half as much garbage for Android to clean up in a fight, which is what causes
+  small hitches, and it no longer overwrites drawing data the graphics chip may still be reading.
+- **A simpler pause menu:** Resume, Restart, Settings and Exit. The controls and field of view it used to repeat are in
+  Settings, one tap away.
+- 0.15.0 and 0.14.2 can play together, but a phone on 0.14.2 can't vote and doesn't have the new lobby.
+
 ## 0.14.2
 
 - **A simpler aiming box.** It is green while the soft lock is on and amber when it isn't. The filled version is gone.

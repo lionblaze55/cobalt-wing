@@ -1,17 +1,14 @@
-// Keeps the download buttons current between site builds: asks GitHub for the latest release
-// and updates the links if a newer one is out. If the request fails, the built links stay.
+// Keeps the download button current between site builds: asks GitHub for the latest release
+// and updates the link if a newer one is out. If the request fails, the built link stays.
 (function () {
-  // what each platform's download ends with, as in build.py
-  var ends = { Android: ".apk" };
   var buttons = document.querySelectorAll("[data-download]");
   if (!buttons.length) return;
   fetch("https://api.github.com/repos/lionblaze55/cobalt-wing/releases/latest", { headers: { Accept: "application/vnd.github+json" } })
     .then(function (r) { return r.ok ? r.json() : null; })
     .then(function (rel) {
       if (!rel) return;
-      buttons.forEach(function (b) {
-        var file = (rel.assets || []).filter(function (a) { return a.name.endsWith(ends[b.dataset.download]); })[0];
-        if (!file) return;
+      var file = (rel.assets || []).filter(function (a) { return a.name.endsWith(".apk"); })[0];
+      if (file) buttons.forEach(function (b) {
         b.href = file.browser_download_url;
         b.querySelector("[data-size]").textContent = Math.round(file.size / 1024) + " KB";
       });

@@ -66,6 +66,9 @@ Settings.
 - **Silver:** finish without losing your ship.
 - **Gold:** the same, with more than half your hull left, on Pilot or Ace difficulty.
 
+The score sheet shows which ones you got and what the next one takes. From there you can go on to the next
+mission or play the same one again.
+
 Medals are worth points that unlock [paint for your ships](Ships-and-loadouts.md#paint).
 
 ## Awards

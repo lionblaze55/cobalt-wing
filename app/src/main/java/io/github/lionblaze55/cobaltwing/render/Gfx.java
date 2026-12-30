@@ -55,10 +55,6 @@ public final class Gfx {
         + "void main(){ vC=aCol; gl_Position=vec4(aPos.x*uScale.x-1.0,1.0-aPos.y*uScale.y,0.0,1.0); }\n";
     static final String UI_FS = UNLIT_FS;
 
-    public static String[][] allShaders() {
-        return new String[][]{{"lit", LIT_VS, LIT_FS}, {"unlit", UNLIT_VS, UNLIT_FS}, {"glow", GLOW_VS, GLOW_FS}, {"ui", UI_VS, UI_FS}};
-    }
-
     public static int program(String vs, String fs) {
         int p = glCreateProgram();
         int v = shader(GL_VERTEX_SHADER, vs), f = shader(GL_FRAGMENT_SHADER, fs);
@@ -121,7 +117,6 @@ public final class Gfx {
             glGenBuffers(1, id, 0); vbo = id[0];
             glBindVertexArray(vao);
             glBindBuffer(GL_ARRAY_BUFFER, vbo);
-            glBufferData(GL_ARRAY_BUFFER, data.length * 4, null, GL_DYNAMIC_DRAW);
             int off = 0;
             for (int i = 0; i < sizes.length; i++) {
                 glEnableVertexAttribArray(i);
@@ -136,7 +131,7 @@ public final class Gfx {
             glBindVertexArray(vao);
             glBindBuffer(GL_ARRAY_BUFFER, vbo);
             fb.clear(); fb.put(data, 0, n); fb.position(0);
-            glBufferSubData(GL_ARRAY_BUFFER, 0, n * 4, fb);
+            glBufferData(GL_ARRAY_BUFFER, n * 4, fb, GL_STREAM_DRAW); // Fresh memory each time: the GPU may still be drawing from the last.
             glDrawArrays(GL_TRIANGLES, 0, n / floatsPerVertex);
             n = 0;
         }

@@ -14,7 +14,7 @@ import java.util.Base64;
  */
 public class GLES30 {
     public static final int GL_VERTEX_SHADER = 35633, GL_FRAGMENT_SHADER = 35632, GL_LINK_STATUS = 35714, GL_COMPILE_STATUS = 35713,
-        GL_ARRAY_BUFFER = 34962, GL_STATIC_DRAW = 35044, GL_DYNAMIC_DRAW = 35048, GL_FLOAT = 5126, GL_TRIANGLES = 4, GL_POINTS = 0,
+        GL_ARRAY_BUFFER = 34962, GL_STATIC_DRAW = 35044, GL_STREAM_DRAW = 0x88E0, GL_DYNAMIC_DRAW = 35048, GL_FLOAT = 5126, GL_TRIANGLES = 4, GL_POINTS = 0,
         GL_COLOR_BUFFER_BIT = 16384, GL_DEPTH_BUFFER_BIT = 256, GL_DEPTH_TEST = 2929, GL_CULL_FACE = 2884, GL_BLEND = 3042, GL_BACK = 1029,
         GL_TEXTURE_2D = 3553, GL_RGBA8 = 32856, GL_RGBA = 6408, GL_UNSIGNED_BYTE = 5121, GL_TEXTURE_MIN_FILTER = 10241, GL_TEXTURE_MAG_FILTER = 10240, GL_LINEAR = 9729,
         GL_LINEAR_MIPMAP_LINEAR = 9987, GL_TEXTURE_WRAP_S = 10242, GL_TEXTURE_WRAP_T = 10243, GL_CLAMP_TO_EDGE = 33071, GL_FRAMEBUFFER = 36160, GL_COLOR_ATTACHMENT0 = 36064,
@@ -26,7 +26,16 @@ public class GLES30 {
     private static boolean offscreen; // Drawing into a texture makes a resource too.
     private static final java.util.Set<String> DRAWING = new java.util.HashSet<>(java.util.Arrays.asList("bufferSub", "drawArrays", "uMat4", "u1f", "u2f", "u3f", "clear", "clearColor", "enable", "disable", "depthMask", "cullFace", "blendFunc", "useProgram"));
     static void rec(String f, Object... a) {
-        if (out == null || (resourcesOnly && !offscreen && DRAWING.contains(f))) return;
+        if (out == null || (skipping() && DRAWING.contains(f))) return;
+        if (skipping() && f.startsWith("bind")) { binds.put(a.length > 1 ? f + a[0] : f, new Object[]{f, a}); return; }
+        for (Object[] b : binds.values()) write((String) b[0], (Object[]) b[1]);
+        binds.clear();
+        write(f, a);
+    }
+    private static boolean skipping() { return resourcesOnly && !offscreen; }
+    /** What skipped frames left bound. It only matters once something uses it, and only the last of each kind does. */
+    private static final java.util.Map<String, Object[]> binds = new java.util.LinkedHashMap<>();
+    private static void write(String f, Object... a) {
         StringBuilder s = new StringBuilder("[\"").append(f).append('"');
         for (Object o : a) {
             s.append(',');
@@ -60,8 +69,7 @@ public class GLES30 {
     public static void glDeleteVertexArrays(int n, int[] v, int o) { rec("delVao", v[o]); }
     public static void glBindVertexArray(int v) { rec("bindVao", v); }
     public static void glBindBuffer(int t, int b) { rec("bindBuffer", t, b); }
-    public static void glBufferData(int t, int size, Buffer b, int u) { if (b == null) rec("bufferNull", t, size, u); else rec("bufferData", t, b64(b, size), u); }
-    public static void glBufferSubData(int t, int off, int size, Buffer b) { rec("bufferSub", t, off, b64(b, size)); }
+    public static void glBufferData(int t, int size, Buffer b, int u) { if (u == GL_STREAM_DRAW && skipping()) return; if (b == null) rec("bufferNull", t, size, u); else rec(u == GL_STREAM_DRAW ? "bufferSub" : "bufferData", t, b64(b, size), u); } // Streamed data is drawing, not a resource.
     public static void glEnableVertexAttribArray(int i) { rec("enableAttr", i); }
     public static void glVertexAttribPointer(int i, int sz, int t, boolean n, int st, int off) { rec("attrPtr", i, sz, t, n, st, off); }
     public static void glDrawArrays(int m, int f, int c) { rec("drawArrays", m, f, c); }

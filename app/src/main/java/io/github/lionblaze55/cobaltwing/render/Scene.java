@@ -41,7 +41,7 @@ public final class Scene {
     private int viewerId = -1;
     private boolean inCockpit;
     private float aspect = 2, fovDeg = DEFAULT_FOV;
-    private final float[] cockpitProj = new float[16], cockpitView = new float[16], cockpitVP = new float[16];
+    private final float[] cockpitProj = new float[16], cockpitVP = new float[16];
     private final Gfx.Mesh[][] cockpitMesh = new Gfx.Mesh[2][2 * Data.PAINTS.length];
     private final V3 eye = new V3();
     public float lightning;
@@ -362,15 +362,17 @@ public final class Scene {
     /** Glowing beam from a to b, facing the camera. */
     private void beam(V3 a, V3 b, float w, float r, float g, float bl, float al) {
         if (!glow.room(6)) return;
-        V3 d = b.minus(a);
-        V3 side = d.cross(camPos.minus(a)).norm().times(w);
+        // Sideways: at right angles to the beam and the line of sight. Plain numbers, since there are hundreds of these a frame.
+        float dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z, vx = camPos.x - a.x, vy = camPos.y - a.y, vz = camPos.z - a.z;
+        float sx = dy * vz - dz * vy, sy = dz * vx - dx * vz, sz = dx * vy - dy * vx, l = (float) Math.sqrt(sx * sx + sy * sy + sz * sz);
+        if (l < 1e-6f) { sx = 0; sy = 0; sz = -w; } else { sx = sx / l * w; sy = sy / l * w; sz = sz / l * w; }
         // uv.y runs across the beam, uv.x stays near 0 so the falloff is purely sideways.
-        corner(a.x - side.x, a.y - side.y, a.z - side.z, 0, -1, r, g, bl, al);
-        corner(b.x - side.x, b.y - side.y, b.z - side.z, 0, -1, r, g, bl, al);
-        corner(b.x + side.x, b.y + side.y, b.z + side.z, 0, 1, r, g, bl, al);
-        corner(a.x - side.x, a.y - side.y, a.z - side.z, 0, -1, r, g, bl, al);
-        corner(b.x + side.x, b.y + side.y, b.z + side.z, 0, 1, r, g, bl, al);
-        corner(a.x + side.x, a.y + side.y, a.z + side.z, 0, 1, r, g, bl, al);
+        corner(a.x - sx, a.y - sy, a.z - sz, 0, -1, r, g, bl, al);
+        corner(b.x - sx, b.y - sy, b.z - sz, 0, -1, r, g, bl, al);
+        corner(b.x + sx, b.y + sy, b.z + sz, 0, 1, r, g, bl, al);
+        corner(a.x - sx, a.y - sy, a.z - sz, 0, -1, r, g, bl, al);
+        corner(b.x + sx, b.y + sy, b.z + sz, 0, 1, r, g, bl, al);
+        corner(a.x + sx, a.y + sy, a.z + sz, 0, 1, r, g, bl, al);
     }
 
     // ---- Drawing --------------------------------------------------------------------------
@@ -399,12 +401,10 @@ public final class Scene {
     }
 
     private boolean visible(V3 p, float r) {
-        V3 d = p.minus(camPos);
-        float z = d.dot(camFwd);
-        if (z < -r) return false;
-        float len2 = d.len2();
-        if (len2 > 4000f * 4000f) return false;
-        return d.dot(camRight) * d.dot(camRight) < (z + r * 2) * (z + r * 2) * 4f + r * r * 4;
+        float dx = p.x - camPos.x, dy = p.y - camPos.y, dz = p.z - camPos.z, z = dx * camFwd.x + dy * camFwd.y + dz * camFwd.z;
+        if (z < -r || dx * dx + dy * dy + dz * dz > 4000f * 4000f) return false;
+        float x = dx * camRight.x + dy * camRight.y + dz * camRight.z;
+        return x * x < (z + r * 2) * (z + r * 2) * 4f + r * r * 4;
     }
 
     public void drawBackdrop(Data.Env e) { drawBackdrop(e, true); }
@@ -615,8 +615,9 @@ public final class Scene {
             Bolt b = w.bolts.get(i);
             float r, g, bl;
             if (b.team == 1) { r = 1.5f; g = .28f; bl = .22f; } else if (b.kind == Data.GUN_BEAM) { r = .55f; g = 1.1f; bl = 1.5f; } else { r = .35f; g = 1.25f; bl = .65f; }
-            V3 tail = b.pos.minus(b.vel.norm().times(b.kind == Data.GUN_BEAM ? 26 : 13));
-            beam(tail, b.pos, b.kind == Data.GUN_BEAM ? 1.3f : 1.1f, r, g, bl, 1);
+            float trail = (b.kind == Data.GUN_BEAM ? 26 : 13), sp = b.vel.len();
+            from.set(b.pos.x - b.vel.x / sp * trail, b.pos.y - b.vel.y / sp * trail, b.pos.z - b.vel.z / sp * trail);
+            beam(from, b.pos, b.kind == Data.GUN_BEAM ? 1.3f : 1.1f, r, g, bl, 1);
         }
         for (int i = 0; i < w.missiles.size(); i++) {
             Missile m = w.missiles.get(i);
@@ -689,8 +690,8 @@ public final class Scene {
             for (int i = -8; i <= 9; i++) {
                 float lu = cu + i * FENCE_CELL, lv = cv + i * FENCE_CELL;
                 float su = k * Math.max(0, 1 - Math.abs(lu - p[u]) / reach), sv = k * Math.max(0, 1 - Math.abs(lv - p[v]) / reach);
-                if (Math.abs(lu) <= lim[u] && su > .01f && v1 > v0) beam(at(axis, wall, u, lu, v, v0), at(axis, wall, u, lu, v, v1), 1.2f, r * su, g * su, b * su, 1);
-                if (Math.abs(lv) <= lim[v] && sv > .01f && u1 > u0) beam(at(axis, wall, v, lv, u, u0), at(axis, wall, v, lv, u, u1), 1.2f, r * sv, g * sv, b * sv, 1);
+                if (Math.abs(lu) <= lim[u] && su > .01f && v1 > v0) beam(at(from, axis, wall, u, lu, v, v0), at(to, axis, wall, u, lu, v, v1), 1.2f, r * su, g * su, b * su, 1);
+                if (Math.abs(lv) <= lim[v] && sv > .01f && u1 > u0) beam(at(from, axis, wall, v, lv, u, u0), at(to, axis, wall, v, lv, u, u1), 1.2f, r * sv, g * sv, b * sv, 1);
             }
             float fine = V3.clamp(1 - d / 220, 0, 1) * .6f + hit * .4f, cell = FENCE_CELL / 4, span = cell * 9;
             if (fine <= .01f) continue;
@@ -698,17 +699,16 @@ public final class Scene {
             for (int i = -9; i <= 10; i++) { // A round patch of fine mesh right where the ship would hit.
                 float lu = fu + i * cell, lv = fv + i * cell, hu = (float) Math.sqrt(Math.max(0, span * span - (lu - p[u]) * (lu - p[u]))), hv = (float) Math.sqrt(Math.max(0, span * span - (lv - p[v]) * (lv - p[v])));
                 float su = fine * hu / span, sv = fine * hv / span;
-                if (Math.abs(lu) <= lim[u] && su > .02f) beam(at(axis, wall, u, lu, v, Math.max(-lim[v], p[v] - hu)), at(axis, wall, u, lu, v, Math.min(lim[v], p[v] + hu)), .5f, r * su, g * su, b * su, 1);
-                if (Math.abs(lv) <= lim[v] && sv > .02f) beam(at(axis, wall, v, lv, u, Math.max(-lim[u], p[u] - hv)), at(axis, wall, v, lv, u, Math.min(lim[u], p[u] + hv)), .5f, r * sv, g * sv, b * sv, 1);
+                if (Math.abs(lu) <= lim[u] && su > .02f) beam(at(from, axis, wall, u, lu, v, Math.max(-lim[v], p[v] - hu)), at(to, axis, wall, u, lu, v, Math.min(lim[v], p[v] + hu)), .5f, r * su, g * su, b * su, 1);
+                if (Math.abs(lv) <= lim[v] && sv > .02f) beam(at(from, axis, wall, v, lv, u, Math.max(-lim[u], p[u] - hv)), at(to, axis, wall, v, lv, u, Math.min(lim[u], p[u] + hv)), .5f, r * sv, g * sv, b * sv, 1);
             }
         }
     }
     /** A point given as three (axis, value) pairs. */
-    private static V3 at(int a0, float c0, int a1, float c1, int a2, float c2) {
-        float[] q = new float[3];
-        q[a0] = c0; q[a1] = c1; q[a2] = c2;
-        return new V3(q[0], q[1], q[2]);
+    private static V3 at(V3 out, int a0, float c0, int a1, float c1, int a2, float c2) {
+        return out.set(a0 == 0 ? c0 : a1 == 0 ? c1 : c2, a0 == 1 ? c0 : a1 == 1 ? c1 : c2, a0 == 2 ? c0 : a1 == 2 ? c1 : c2);
     }
+    private final V3 from = new V3(), to = new V3(); // The ends of whatever line is being drawn
 
     /** A few drifting specks around the camera give a sense of speed in empty space. */
     private final float[] dust = new float[90];
@@ -719,9 +719,9 @@ public final class Scene {
         V3 v = me.vel.times(.022f);
         for (int i = 0; i < 30; i++) {
             float x = wrap(dust[i * 3] - camPos.x), y = wrap(dust[i * 3 + 1] - camPos.y), z = wrap(dust[i * 3 + 2] - camPos.z);
-            V3 p = new V3(camPos.x + x, camPos.y + y, camPos.z + z);
-            float fade = Math.max(0, 1 - new V3(x, y, z).len() / 100f) * .55f;
-            if (fade > 0.01f) beam(p, p.minus(v), .22f, fade, fade, fade * 1.1f, 1);
+            float fade = Math.max(0, 1 - (float) Math.sqrt(x * x + y * y + z * z) / 100f) * .55f;
+            from.set(camPos.x + x, camPos.y + y, camPos.z + z); to.set(from.x - v.x, from.y - v.y, from.z - v.z);
+            if (fade > 0.01f) beam(from, to, .22f, fade, fade, fade * 1.1f, 1);
         }
     }
     private static float wrap(float v) { v = v % 200f; if (v < -100) v += 200; else if (v > 100) v -= 200; return v; }
