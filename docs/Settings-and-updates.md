@@ -1,5 +1,8 @@
 # Settings and updates
 
+Settings opens from the title screen, and from the pause menu in the middle of a battle. Changes made there count right
+away, except difficulty and callsign, which count from your next mission. Multiplayer matches keep running meanwhile.
+
 | Setting | What it does |
 |---|---|
 | Controls | Gyro tilt or touch stick. |

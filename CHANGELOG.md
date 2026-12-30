@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.14.1
+
+- **All settings from the pause menu.** Pause a battle and tap SETTINGS to change the sensitivity or anything else, then go
+  straight back in. Difficulty and callsign count from your next mission.
+- **Taps on the pause menu** no longer reach the flight buttons behind it.
+- **Medals** go by the difficulty you started the mission on.
+- 0.14.1 and 0.14.0 can play together.
+
 ## 0.14.0
 
 - **Guns are more forgiving.** Aim within a few degrees of the box ahead of your target and your shots bend part of the

@@ -324,7 +324,8 @@ public final class App {
     private void updateMusic() {
         int piece = Synth.M_HANGAR;
         float tension = 0;
-        switch (screen) {
+        if (screen == Screen.PAUSE && pauseSettings && musicTest >= 0) piece = musicTest;
+        else switch (screen) {
             case TITLE: case HOWTO: piece = Synth.M_TITLE; break;
             case SETTINGS: piece = musicTest >= 0 ? musicTest : Synth.M_TITLE; break;
             case CAMPAIGN: case BRIEFING: case DAILY: piece = Synth.M_BRIEF; break;
@@ -342,10 +343,11 @@ public final class App {
                 break;
             default:
         }
-        if (screen != Screen.SETTINGS) musicTest = -1;
+        boolean testing = screen == Screen.SETTINGS || screen == Screen.PAUSE && pauseSettings;
+        if (!testing) musicTest = -1;
         // While testing, a battle piece builds up from quiet to full, as it would in a fight.
         else if (musicTest >= 0) synth.intensity = V3.clamp((time - musicTestAt - 4) / 16, 0, 1);
-        synth.track = piece; synth.tension = tension; synth.muffle = screen == Screen.PAUSE ? 1 : 0;
+        synth.track = piece; synth.tension = tension; synth.muffle = screen == Screen.PAUSE && musicTest < 0 ? 1 : 0;
     }
 
     // ---- Immediate-mode widgets ------------------------------------------------------------
@@ -407,8 +409,8 @@ public final class App {
         ui.text(value, x + w - 9, y + 6, 10, Ui.INK, 1, 2);
         float tx = x + 12, tw = w - 24, ty = y + h - 13;
         for (Touch t : touches) {
-            if (t.fresh && !t.taken && t.x >= x && t.x <= x + w && t.y >= y && t.y <= y + h) { sliderTouch = t.id; }
-            if (t.id == sliderTouch) {
+            if (t.fresh && !t.taken && t.x >= x && t.x <= x + w && t.y >= y && t.y <= y + h) { sliderTouch = t.key; }
+            if (t.key == sliderTouch) {
                 t.taken = true;
                 v = Math.round(min + V3.clamp((t.x - tx) / tw, 0, 1) * (max - min));
                 if (t.released) { sliderTouch = -1; save(); }
@@ -671,13 +673,17 @@ public final class App {
     }
 
     private void settings(boolean back) {
-        headerBar("SETTINGS", Screen.TITLE);
-        if (back) { goBack(Screen.TITLE); return; }
+        Screen from = screen == Screen.PAUSE ? Screen.PAUSE : Screen.TITLE; // Opened from the pause menu, it goes back there.
+        ui.gradV(0, 0, ui.w, 46, 0x000000, .75f, 0);
+        ui.text("SETTINGS", 62, 15, 15, Ui.INK, 1, 0);
+        ui.gradH(62, 37, 220, 1, Ui.COBALT, .9f, 0);
+        if (back || backButton()) { pauseSettings = false; goBack(from); return; }
+        if (from == Screen.PAUSE && (host != null || client != null)) ui.text("THE MATCH KEEPS RUNNING", ui.w - 14, 19, 7, Ui.AMBER, 1, 2);
         float W = ui.w, H = ui.h, colW = (W - 36) / 2, x0 = 14, x1 = x0 + colW + 8, rh = 36, y0 = 50, g = 5;
         String tilt = plat.tilt() == null ? "TOUCH (NO SENSOR)" : control == CTRL_TILT ? "GYRO TILT" : "TOUCH STICK";
         if (row("CONTROLS", tilt, x0, y0, colW, rh)) { control = plat.tilt() == null ? CTRL_TOUCH : 1 - control; save(); }
         boolean shakes = tilting(); // Only a phone held to steer is shaken to roll.
-        if (shakes && row("SHAKE TO ROLL", shakeRoll ? "ON" : "OFF", x0 + colW * .54f + 5, y0 + rh + g, colW * .46f - 5, rh)) { shakeRoll = !shakeRoll; save(); }
+        if (shakes && row(colW < 340 ? "SHAKE" : "SHAKE TO ROLL", shakeRoll ? "ON" : "OFF", x0 + colW * .54f + 5, y0 + rh + g, colW * .46f - 5, rh)) { shakeRoll = !shakeRoll; save(); }
         if (row("SENSITIVITY", Math.round(sensitivity * 100) + "%", x0, y0 + rh + g, shakes ? colW * .54f : colW, rh)) { sensitivity = sensitivity >= 1.75f ? .5f : sensitivity + .25f; save(); }
         invertRow(true, x0, y0 + 2 * (rh + g), colW, rh);
         invertRow(false, x0, y0 + 3 * (rh + g), colW, rh);
@@ -701,7 +707,8 @@ public final class App {
         String found = us == Update.State.CHECKING ? "CHECKING" : us == Update.State.CURRENT ? "UP TO DATE" : "CHECK NOW";
         if (row("VERSION " + plat.version(), found, x0 + w3 + 8, y1, w3, rh) && us != Update.State.CHECKING) { askedByHand = true; plat.checkForUpdate(); }
         if (row("SUPPORT", "KO-FI", x0 + 2 * (w3 + 8), y1, w3, rh)) plat.openUrl("https://ko-fi.com/lionblaze55");
-        ui.text("FREE SOFTWARE, GPL-3.0. SOURCE AND HELP: GITHUB.COM/LIONBLAZE55/COBALT-WING", 14, H - 13, 6, Ui.DIM, 1, 0);
+        if (from == Screen.PAUSE) ui.text("DIFFICULTY AND CALLSIGN CHANGE FROM YOUR NEXT MISSION. THE REST CHANGES NOW.", 14, H - 13, 6, Ui.DIM, 1, 0);
+        else ui.text("FREE SOFTWARE, GPL-3.0. SOURCE AND HELP: GITHUB.COM/LIONBLAZE55/COBALT-WING", 14, H - 13, 6, Ui.DIM, 1, 0);
     }
     private boolean tilting() { return control == CTRL_TILT && plat.tilt() != null; }
 
@@ -1191,7 +1198,9 @@ public final class App {
 
     private void frameGame(float dt, boolean back) {
         boolean paused = screen == Screen.PAUSE;
-        if (back) { if (paused) resume(); else screen = Screen.PAUSE; paused = screen == Screen.PAUSE; }
+        if (!paused) pauseSettings = false;
+        boolean inSettings = paused && pauseSettings; // The settings screen handles going back itself.
+        if (back && !inSettings) { if (paused) resume(); else screen = Screen.PAUSE; paused = screen == Screen.PAUSE; }
         if (introT > 0 && !paused) { introFrame(dt); return; }
         boolean networked = host != null || client != null;
         if (!paused || networked) {
@@ -1264,8 +1273,17 @@ public final class App {
         scene.drawLensFlare(e);
         if (inside && view == 1) scene.drawCockpit(me, e);
         ui.begin();
-        if (!debugNoHud) hud(still ? 0 : dt);
-        if (screen == Screen.PAUSE) pauseMenu();
+        ArrayList<Touch> held = new ArrayList<>();
+        if (paused) { held.addAll(touches); touches.clear(); } // A tap on the menu must not reach the flight buttons behind it.
+        if (!debugNoHud && !(still && pauseSettings)) hud(still ? 0 : dt);
+        if (paused) touches.addAll(held);
+        if (screen == Screen.PAUSE && pauseSettings) {
+            boolean popup = askedByHand && updatePopupOpen(); // Only an update you asked about may interrupt.
+            if (popup) touches.clear();
+            ui.rect(0, 0, ui.w, ui.h, 0x020814, .94f);
+            settings(back && !popup);
+            if (popup) { touches.addAll(held); updatePopup(back); }
+        } else if (screen == Screen.PAUSE) pauseMenu();
         ui.end();
         blendOut();
     }
@@ -2035,7 +2053,8 @@ public final class App {
     }
 
     /** Back to flying. The phone has probably moved since, so neutral is wherever it is held now. */
-    private void resume() { screen = Screen.PLAY; plat.recenterTilt(); boostLatch = false; }
+    private boolean pauseSettings; // The pause menu is showing the settings screen.
+    private void resume() { screen = Screen.PLAY; pauseSettings = false; plat.recenterTilt(); boostLatch = false; }
 
     private void pauseMenu() {
         float W = ui.w, H = ui.h;
@@ -2043,11 +2062,13 @@ public final class App {
         ui.text("PAUSED", W / 2, 50, 20, Ui.INK, 1, 1);
         if (host != null || client != null) ui.text("THE MATCH KEEPS RUNNING", W / 2, 76, 7, Ui.AMBER, 1, 1);
         float bw = 210, x = W / 2 - bw / 2, y = 96;
-        if (button("RESUME", x, y, bw, 44, Ui.AMBER, true)) resume(); y += 50;
+        float half = Math.min(230, W / 2 - 18);
+        if (button("RESUME", W / 2 - half - 4, y, half, 44, Ui.AMBER, true)) resume();
+        if (button("SETTINGS", W / 2 + 4, y, half, 44, Ui.COBALT, false)) { pauseSettings = true; askedByHand = false; }
+        y += 50;
         fov = slider("FOV", Math.round(fov) + " DEG", fov, FOV_MIN, FOV_MAX, x, ui.h - 62, bw, 44);
         String c = control == CTRL_TILT && plat.tilt() != null ? "SWITCH TO TOUCH STICK" : "SWITCH TO GYRO TILT";
         if (plat.tilt() != null && button(c, x, y, bw, 38, Ui.COBALT, false)) { control = 1 - control; plat.recenterTilt(); save(); } y += 44;
-        float half = 230;
         invertRow(true, W / 2 - half - 4, y, half, 34); invertRow(false, W / 2 + 4, y, half, 34); y += 42;
         if (host != null || client != null) { if (button("QUIT MATCH", x, y, bw, 38, Ui.RED, false)) endToMenu(""); }
         else if (button("RESTART", W / 2 - 154, y, 150, 38, Ui.COBALT, false)) { recordWave(); restart(); }
@@ -2098,7 +2119,7 @@ public final class App {
         if (world.mission != null && resultWon) {
             int m = 1;
             if (endDeaths == 0) m = 2;
-            if (endDeaths == 0 && endHull > me.st.hull * .5f && difficulty > 0) m = 3;
+            if (endDeaths == 0 && endHull > me.st.hull * .5f && world.cfg.difficulty > 0) m = 3;
             resultMedal = m;
             int before = Data.medalPoints(medals);
             medals[missionIdx] = Math.max(medals[missionIdx], m);
@@ -2218,6 +2239,7 @@ public final class App {
         if (screen == Screen.JOIN && discovery == null) try { discovery = new Net.Discovery(); } catch (IOException e) { screen = Screen.LOCAL; }
         if (screen == Screen.LOCAL) joinError = "No answer from that phone. Its game may have started already, be full, or be a different version.";
     }
+    public boolean debugInSettings() { return screen == Screen.PAUSE && pauseSettings; }
     public void debugSettings() { screen = Screen.SETTINGS; }
     /** True if no mission on the map reaches up under the title bar or down past the bottom line. */
     public boolean debugMapClear() { for (int i = 0; i < Data.MISSIONS.length; i++) if (nodeY(i) - 13 - 12 < 50 || nodeY(i) + 13 > ui.h - 22) return false; return true; }

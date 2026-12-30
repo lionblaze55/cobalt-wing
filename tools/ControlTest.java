@@ -135,6 +135,17 @@ public class ControlTest {
         app.debugWorld().wave = 7; app.back(); frames(2);
         check(app.debugScreen().equals("PAUSE") && app.synth.engineLevel == 0 && app.synth.engineBoost == 0, "The engine is silent while paused");
         app.back(); frames(2); check(app.synth.engineLevel > 0, "And comes back with the game");
+        // The whole settings screen, in the middle of a battle
+        app.back(); frames(2); tap(W / 2 + 120, 118); check(app.debugInSettings(), "The pause menu opens the settings");
+        World.Ship held = app.debugMe(); V3 was = new V3(held.pos.x, held.pos.y, held.pos.z); float sens = app.sensitivity; int view = app.view;
+        tap(60, 110); check(app.sensitivity == sens + .25f && plat.save.contains("sens"), "Sensitivity can be changed there (" + sens + " to " + app.sensitivity + ")");
+        frames(30); check(held.pos.dist(was) == 0, "The battle waits meanwhile");
+        tap(30, 22); check(app.debugScreen().equals("PAUSE") && !app.debugInSettings() && app.view == view, "The back arrow returns to the pause menu, and no flight button behind it is pressed");
+        tap(W / 2 + 120, 118); app.back(); frames(2); check(app.debugScreen().equals("PAUSE") && !app.debugInSettings(), "So does the back button");
+        app.back(); frames(2); check(app.debugScreen().equals("PLAY"), "And from there back into the battle");
+        frames(20); plat.tiltV = new float[]{0, .1f}; frames(3); float quick = Math.abs(app.debugMe().in.roll); app.sensitivity = sens; frames(3); float slow = Math.abs(app.debugMe().in.roll); plat.tiltV = new float[]{0, 0}; check(quick > slow && slow > 0, "The new sensitivity steers at once (" + slow + " to " + quick + ")");
+        app.back(); frames(2); tap(W / 2 + 120, 118); app.back(); frames(1); app.back(); frames(2); app.back(); frames(2); check(app.debugScreen().equals("PAUSE") && !app.debugInSettings(), "Pausing again opens the pause menu, not the settings");
+        app.back(); frames(2);
         app.back(); frames(2); tap(W / 2 + 79, 246);
         check(app.debugScreen().equals("SKIRMISH") && plat.save.contains("bestwave=7"), "Quitting a survival run keeps the furthest wave and returns to its setup (" + app.debugScreen() + ")");
         app.debugSkirmish(World.MODE_TDM, 0, 3); frames(30);

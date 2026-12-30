@@ -23,4 +23,5 @@ You need Android 8.0 or newer. Later versions install over this one and keep you
 
 If a missile comes at you, press ROLL. If you need to catch someone or get away, hold BOOST.
 
-If tilting isn't for you, switch to the touch stick in Settings or from the pause menu.
+If tilting isn't for you, switch to the touch stick in Settings or from the pause menu. If steering feels too twitchy or too slow, pause and change
+the sensitivity under Settings, then try again.
