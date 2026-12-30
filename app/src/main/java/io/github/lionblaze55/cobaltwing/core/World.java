@@ -18,7 +18,7 @@ public final class World {
     /** The next mode in menus. The campaign is not one of them. */
     public static int nextMode(int m) { return m >= MODE_DUEL ? MODE_SURVIVAL : m + 1; }
     public static final float DT = 1f / 60f, SHIP_RADIUS = 6f;
-    public static final int BTN_FIRE = 1, BTN_MISSILE = 2, BTN_EVADE = 4, BTN_BOOST = 8, BTN_CLOAK = 16, BTN_BATTERY = 32, BTN_ORDER = 64;
+    public static final int BTN_FIRE = 1, BTN_MISSILE = 2, BTN_EVADE = 4, BTN_BOOST = 8, BTN_CLOAK = 16, BTN_BATTERY = 32, BTN_ORDER = 64, BTN_RESET = 128;
     public static final int RUNNING = 0, TEAM0_WON = 1, TEAM1_WON = 2, DRAW = 3;
     public static final int BODY_ID = 1000;
     /** Lock cone half-angle. StarPagga locks anything inside its big reticle ring, about a quarter of the screen height in radius. */
@@ -50,9 +50,14 @@ public final class World {
         public final V3 pos = new V3(), vel = new V3(); public final Quat rot = new Quat();
         public final V3 netPos = new V3(), netVel = new V3(); public final Quat netRot = new Quat();
         public float yaw, pitch, bank, speed, throttle = 0.7f, hull, shield;
+        /** How hot the guns are, 0 to 1, and the seconds left until cooked off guns work again. */
+        public float heat, ventT, coolT;
         public float gunCd, missileCd, evadeCd, regenDelay, cloakT, cloakCd, fuel = 1, hitFlash, respawnT, boundaryT;
         public int ammo, evades, batteries, target = -1, kills, deaths, lives = -1, side;
         public float lockT; public boolean alive, active, boosting, ace;
+        /** How its course is bending, smoothed, for leading a turning target. */
+        final V3 bend = new V3(), lastVel = new V3();
+        float overRate; public float over; // An interceptor's roll away from level, on top of its bank. Only from flying straight up or down.
         public float kickYaw, kickPitch; // What is left of the last knock
         public float crashT; // Seconds until another crash counts
         /** For a person: the one computer pilot allowed to lock on to them now, or -1, and how long until another may try. */
@@ -61,7 +66,7 @@ public final class World {
         public float rollT, rollDir = 1, evadeRegen, streakT; public int streak;
         public final Input in = new Input();
         /** Survival upgrades taken, by kind, and the last wave one was taken after. */
-        public final int[] perks = new int[Data.PERKS]; public int perkWave, twist; float reload;
+        public final int[] perks = new int[Data.PERKS]; public int perkWave, twist; public float reload; // Seconds toward the next missile
         public void refit() { st = new Stats(loadout, perks, twist); }
         // Bot brain state
         public float thinkT, aim = 1, dodgeT, dodgeX, dodgeY, extendT, jinkT, jinkX, jinkY, breakT, chasedT; public int goal = -1;
@@ -440,12 +445,12 @@ public final class World {
         for (int i = 0; i < 8 && big != null && big.alive && hullDistance(big, s.pos) < 260; i++) s.pos.y += s.pos.y >= big.pos.y || env.ground ? 70 : -70; // Clear of a dreadnought
         s.netPos.set(s.pos);
         s.yaw = side > 0 ? 0 : (float) Math.PI; // Team 0 faces -Z toward the enemy.
-        s.pitch = 0; s.bank = 0; s.kickYaw = s.kickPitch = 0;
+        s.pitch = 0; s.bank = 0; s.over = s.overRate = 0; s.kickYaw = s.kickPitch = 0;
         s.rot.set(Quat.yawPitchBank(s.yaw, 0, 0)); s.netRot.set(s.rot);
         s.speed = s.st.speed * .7f; s.vel.set(s.rot.forward().times(s.speed)); s.netVel.set(s.vel);
         s.hull = s.st.hull; s.shield = s.st.shield; s.ammo = s.st.ammo; s.evades = s.st.evades; s.batteries = s.st.batteries;
         s.alive = true; s.fuel = 1; s.cloakT = 0; s.cloakCd = 0; s.lockT = 0; s.target = -1; s.boundaryT = 0; s.throttle = .7f;
-        s.in.missileAsk = s.in.evadeAsk = 9; s.reload = 0;
+        s.in.missileAsk = s.in.evadeAsk = 9; s.reload = 0; s.heat = s.ventT = s.coolT = 0;
         s.hunter = -1; s.calmT = Data.DIFF_CALM[cfg.difficulty] * .6f; s.lockHeld = 0;
         s.rollT = 0; s.evadeRegen = 0; s.streak = 0; s.streakT = 0; s.ace = false; s.jinkT = 0; s.breakT = 0; s.chasedT = 0;
         s.in.throttle = .7f;
@@ -481,6 +486,13 @@ public final class World {
         time += DT;
         for (int i = 0; i < ships.size(); i++) {
             Ship s = ships.get(i);
+            // A knock or a respawn is not a turn.
+            float jump = s.vel.dist(s.lastVel) / DT, k = .12f;
+            if (jump < 450) { s.bend.x += ((s.vel.x - s.lastVel.x) / DT - s.bend.x) * k; s.bend.y += ((s.vel.y - s.lastVel.y) / DT - s.bend.y) * k; s.bend.z += ((s.vel.z - s.lastVel.z) / DT - s.bend.z) * k; }
+            s.lastVel.set(s.vel);
+        }
+        for (int i = 0; i < ships.size(); i++) {
+            Ship s = ships.get(i);
             if (!s.active) continue;
             if (!s.alive) {
                 if (authoritative && s.respawnT > 0) { s.respawnT -= DT; if (s.respawnT <= 0 && s.lives != 0) spawn(s, false); }
@@ -488,7 +500,7 @@ public final class World {
             }
             if (authoritative && s.bot) Bot.think(this, s, DT);
             if (authoritative || s.human) flight(s, DT);
-            if (authoritative) combat(s, DT);
+            if (authoritative) combat(s, DT); else if (s.ventT > 0) s.ventT = Math.max(0, s.ventT - DT);
             s.in.prev = s.in.buttons;
         }
         stepBodies();
@@ -529,6 +541,8 @@ public final class World {
             s.boundaryT = .4f;
             float lean = Math.min(EDGE_LEAN, .15f + deep / 150 * .5f);
             float[] st = Bot.steer(s, new V3(0, env.ground ? height(0, 0) + 200 : 0, 0));
+            float co = (float) Math.cos(s.over), so = (float) Math.sin(s.over); // It steers as if level.
+            if (s.over != 0) st = new float[]{st[0] * co + st[1] * so, st[1] * co - st[0] * so};
             inPitch = V3.clamp(inPitch, -1, 1) * (1 - lean) + st[0] * lean;
             inRoll = V3.clamp(inRoll, -1, 1) * (1 - lean) + st[1] * lean;
             s.pos.x -= ox * dt; s.pos.y -= oy * dt; s.pos.z -= oz * dt;
@@ -537,11 +551,14 @@ public final class World {
         if (!s.loadout_fighter()) {
             float want = V3.clamp(inRoll, -1, 1) * 1.05f;
             s.bank += (want - s.bank) * Math.min(1, dt * 4.5f);
+            if (!s.bot) { steerLevel(s, V3.clamp(inPitch, -1, 1) * turn * .8f * dt, (float) Math.sin(s.bank) * turn * 1.15f * dt, kick, dt); }
+            else {
             // Heading turns around the vertical, which swings the nose less the steeper the climb. Make up for it, so a
             // full turn is the same turn at any climb angle.
             s.yaw -= (float) Math.sin(s.bank) * turn * 1.15f * dt / Math.max(.45f, (float) Math.cos(s.pitch)) - s.kickYaw * kick;
             s.pitch = V3.clamp(s.pitch + V3.clamp(inPitch, -1, 1) * turn * .8f * dt + s.kickPitch * kick, -1.4f, 1.4f);
             s.rot.set(Quat.yawPitchBank(s.yaw, s.pitch, s.bank));
+            }
         } else {
             Quat r = s.rot.mul(Quat.axis(0, 1, 0, s.kickYaw * kick)).mul(Quat.axis(1, 0, 0, V3.clamp(inPitch, -1, 1) * turn * dt + s.kickPitch * kick)).mul(Quat.axis(0, 0, 1, -V3.clamp(inRoll, -1, 1) * s.st.roll * dt));
             s.rot.set(r.normalize());
@@ -563,6 +580,34 @@ public final class World {
         s.pos.addScaled(s.vel, dt);
         if (s.hitFlash > 0) s.hitFlash -= dt * 3;
         collide(s);
+    }
+
+    /**
+     * An interceptor in a person's hands. In ordinary flight it turns around the vertical, so the horizon stays level.
+     * There is no "level" straight up or down, so the steeper it gets the more it turns the way it is facing instead,
+     * and the stick always does the same thing on screen. Pull right through the vertical and it loops. Let go while
+     * upside down and it rolls itself level.
+     */
+    private static void steerLevel(Ship s, float up, float right, float kick, float dt) {
+        float c = (float) Math.cos(s.pitch), steep = V3.clamp((.45f - c) / .25f, 0, 1);
+        float co = (float) Math.cos(s.over), so = (float) Math.sin(s.over), flat = right * (1 - steep);
+        s.yaw += s.kickYaw * kick - flat * co / Math.max(.45f, c);
+        s.pitch += s.kickPitch * kick - flat * so;
+        Quat q = Quat.yawPitchBank(s.yaw, s.pitch, s.over).mul(Quat.axis(0, 1, 0, -right * steep)).mul(Quat.axis(1, 0, 0, up));
+        level(s, q);
+        boolean rollOut = s.over != 0 && (Math.abs(s.over) < 1.6f || Math.abs(s.in.pitch) < .3f);
+        float most = 4.5f * V3.clamp((float) Math.cos(s.pitch) / .45f, 0, 1);
+        s.overRate += ((rollOut ? V3.clamp(s.over * 6, -most, most) : 0) - s.overRate) * Math.min(1, dt * 12);
+        s.over -= s.overRate * dt;
+        if (rollOut && Math.abs(s.over) < .0005f && Math.abs(s.overRate) < .01f) s.over = s.overRate = 0;
+        s.rot.set(Quat.yawPitchBank(s.yaw, s.pitch, s.bank + s.over));
+    }
+    /** Reads heading, climb and roll away from level off a direction. */
+    static void level(Ship s, Quat q) {
+        V3 f = q.forward(), u = q.up();
+        s.yaw = (float) Math.atan2(-f.x, -f.z); s.pitch = (float) Math.asin(V3.clamp(f.y, -1, 1));
+        Quat flat = Quat.yawPitchBank(s.yaw, s.pitch, 0);
+        s.over = (float) Math.atan2(u.dot(flat.right()), u.dot(flat.up()));
     }
 
     private void collide(Ship s) {
@@ -649,12 +694,13 @@ public final class World {
         if (s.human) watchHunter(s, dt);
         updateLock(s, dt);
         Input in = s.in;
-        if (in.held(BTN_FIRE) && s.gunCd <= 0) fireGun(s);
+        heat(s, dt);
+        if (in.held(BTN_FIRE) && s.gunCd <= 0 && s.ventT <= 0) fireGun(s);
         // A press a moment too early, just before the lock closes or a roll comes back, is remembered and carried out.
         in.missileAsk = in.pressed(BTN_MISSILE) ? 0 : in.missileAsk + dt; in.evadeAsk = in.pressed(BTN_EVADE) ? 0 : in.evadeAsk + dt;
         if (in.missileAsk < ASK || (s.bot && in.held(BTN_MISSILE))) { if (fireSecondary(s)) in.missileAsk = 9; }
         if (in.pressed(BTN_ORDER)) giveOrder(s);
-        if (cfg.twist == Daily.MISSILES && s.ammo < s.st.ammo) { s.reload += dt; if (s.reload > (s.loadout.secondary == Data.SEC_MISSILE ? 1.2f : 5)) { s.ammo++; s.reload = 0; } }
+        if (s.ammo < s.st.ammo) { s.reload += dt; if (s.reload >= reloadTime(s)) { s.ammo++; s.reload = 0; } } else s.reload = 0;
         if (in.evadeAsk < ASK && s.evades > 0 && s.evadeCd <= 0) {
             in.evadeAsk = 9;
             // A barrel roll toward the side being steered to. It shakes off missiles and anyone locking on.
@@ -706,7 +752,11 @@ public final class World {
             if (!o.alive || o.team == s.team || o.cloaked()) continue;
             V3 to = o.pos.minus(s.pos); float d2 = to.len2();
             if (d2 > 1500 * 1500) continue;
-            float dot = to.norm().dot(f) + (o.id == s.target ? .03f : 0);
+            float dot = to.norm().dot(f);
+            // People aim ahead of a target, at the box, which can bring the nose closer to someone else. It still counts.
+            if (!s.bot && d2 < 800 * 800) { V3 at = intercept(s, o.id); if (at != null) dot = Math.max(dot, at.minus(s.pos).norm().dot(f)); }
+            if (o.id == s.target) dot += .03f;
+            if (dot > bestDot && !s.bot && hidden(s, o.id)) dot -= .08f; // Anyone in the open comes first.
             if (dot > bestDot) { bestDot = dot; best = o.id; }
         }
         for (int i = 0; i < bodies.size(); i++) {
@@ -714,6 +764,7 @@ public final class World {
             if (b.team == s.team || !b.targetable()) continue;
             V3 to = b.pos.minus(s.pos); if (to.len2() > 2000 * 2000) continue;
             float dot = to.norm().dot(f) - (b.parent >= 0 && b.kind == B_TURRET ? .015f : 0) + (BODY_ID + b.id == s.target ? .03f : 0);
+            if (dot > bestDot && !s.bot && hidden(s, BODY_ID + b.id)) dot -= .08f;
             if (dot > bestDot) { bestDot = dot; best = BODY_ID + b.id; }
         }
         if (best != s.target) s.lockT = 0;
@@ -725,7 +776,8 @@ public final class World {
             Ship prey = s.bot && best < BODY_ID && ships.get(best).human ? ships.get(best) : null;
             if (prey != null) need *= Data.DIFF_LOCK[cfg.difficulty];
             // Timed from StarPagga footage: brackets close on a target inside the ring in roughly 0.5 to 1 second.
-            if (dot > LOCK_CONE && tp.dist(s.pos) < 1300 && (prey == null || mayHunt(s, prey))) s.lockT = Math.min(1, s.lockT + dt / need);
+            if (s.lockT > 0 && hidden(s, best)) s.lockT = 0; // Something came between: the lock is gone.
+            else if (dot > LOCK_CONE && tp.dist(s.pos) < 1300 && !hidden(s, best) && (prey == null || mayHunt(s, prey))) s.lockT = Math.min(1, s.lockT + dt / need);
             else s.lockT = Math.max(0, s.lockT - dt * 3); // Brackets fall away quickly, as in the original footage.
         } else s.lockT = 0;
         s.lockHeld = s.lockT >= 1 ? s.lockHeld + dt : 0;
@@ -783,15 +835,125 @@ public final class World {
         return t < ships.size() && ships.get(t).alive;
     }
 
+    /** Guns cool when they rest. Cooked off ones sit out their time, unless their pilot hits the reset. */
+    private void heat(Ship s, float dt) {
+        int g = s.loadout.gun;
+        if (s.ventT > 0) {
+            s.ventT -= dt;
+            // The pilot's own phone times the tap, so that a slow connection can't spoil it.
+            if (s.in.pressed(BTN_RESET) && Data.GUN_VENT[g] - s.ventT > .25f) s.ventT = 0;
+            if (s.ventT <= 0) { s.ventT = 0; s.heat = 0; }
+            return;
+        }
+        s.coolT -= dt;
+        if (s.coolT <= 0) s.heat = Math.max(0, s.heat - dt / Data.GUN_COOL[g]);
+    }
+    /** Seconds since a ship's guns cooked off. */
+    public static float ventAge(Ship s) { return Data.GUN_VENT[s.loadout.gun] - s.ventT; }
+    /** Whether a tap right now would reset them. */
+    public static boolean canReset(Ship s) {
+        int g = s.loadout.gun; float t = ventAge(s) - Data.RESET_AT[g];
+        return s.ventT > 0 && t >= 0 && t <= Data.RESET_FOR[g] + Data.RESET_LATE;
+    }
+
+    /** Seconds this ship needs to put one missile back on its racks. */
+    public float reloadTime(Ship s) { return Data.SEC_RELOAD[s.loadout.secondary] * (cfg.twist == Daily.MISSILES ? .2f : 1); }
+
+    /**
+     * Where to point so that a shot fired now meets the target: a spot in space, or null if it can't catch up. Shots
+     * carry the ship's own speed, so only the difference between the two matters.
+     */
+    public V3 intercept(Ship s, int target) {
+        V3 r = targetPos(target).minus(s.pos), v = targetVel(target).minus(s.vel);
+        float sp = Data.GUN_SPEED[s.loadout.gun], a = v.dot(v) - sp * sp, b = 2 * r.dot(v), c = r.dot(r);
+        if (a > -1) return null;
+        float t = (-b - (float) Math.sqrt(b * b - 4 * a * c)) / (2 * a);
+        V3 at = r.plus(v.times(t));
+        if (target < BODY_ID) { // A turning target: follow its arc, for as long as a turn is likely to last.
+            Ship o = ships.get(target); float speed = o.vel.len();
+            if (speed > 5) {
+                V3 ahead = o.vel.times(1 / speed), side = o.bend.minus(ahead.times(o.bend.dot(ahead))); float pull = side.len(), rate = pull / speed;
+                if (rate > .05f) {
+                    side = side.times(1 / pull);
+                    for (int i = 0; i < 4; i++) {
+                        float h = Math.min(t, BEND_FOR), si = (float) Math.sin(rate * h), co = (float) Math.cos(rate * h);
+                        float along = speed * (si / rate + (t - h) * co), over = speed * ((1 - co) / rate + (t - h) * si);
+                        at = r.plus(ahead.times(along)).plus(side.times(over)).minus(s.vel.times(t)); t = at.len() / sp;
+                    }
+                }
+            }
+        }
+        return s.pos.plus(at);
+    }
+    private static final float BEND_FOR = 1;
+    /** Whether a hull, a rock or a hill stands between a ship's guns and a spot next to its target. */
+    private boolean blocked(Ship s, int target, V3 at) {
+        V3 way = at.minus(s.pos); float d = way.len(), stop = d - (target >= BODY_ID ? bodies.get(target - BODY_ID).radius : 0) - 4;
+        if (stop < 1) return false;
+        way = way.times(1 / d); V3 end = s.pos.plus(way.times(stop));
+        for (Body b : bodies) if (b.alive && b.solids != null && BODY_ID + b.id != target && V3.segDist2(s.pos, end, b.pos) < 700 * 700) for (float k = 6; k <= stop; k += 6) if (hullTouch(b, s.pos.plus(way.times(k)), 1.5f) != null) return true;
+        for (Body b : bodies) if (b.alive && b.solids == null && b.kind != B_CAPITAL && b.radius > 14 && BODY_ID + b.id != target && V3.segDist2(s.pos, end, b.pos) < b.radius * b.radius * .8f) return true;
+        for (Rock r : rocks) {
+            if (r.kind != 1) { if (V3.segDist2(s.pos, end, r.pos) < r.radius * r.radius * .8f) return true; }
+            else if (V3.segDist2(s.pos, end, r.pos) < 4 * r.radius * r.radius) { // Its beams are thin: look closely, but only near it.
+                float mid = r.pos.minus(s.pos).dot(way), reach = 2 * r.radius;
+                for (float k = Math.max(2, mid - reach); k <= Math.min(stop, mid + reach); k += 2) if (yardTouch(r, s.pos.plus(way.times(k)), 1) != null) return true;
+            }
+        }
+        if (env.ground) for (float k = 20; k < stop; k += 20) if (s.pos.y + way.y * k < height(s.pos.x + way.x * k, s.pos.z + way.z * k)) return true;
+        return false;
+    }
+    /** Whether something solid stands between a ship and its target. No lock of any kind works through that. */
+    public boolean hidden(Ship s, int target) { return blocked(s, target, targetPos(target)); }
+    /** Whether the soft lock is on: shots bend toward this target, and nothing is in the way. Missiles have no say in it. */
+    public boolean softLock(Ship s, int target) {
+        if (assist(s, target) < Data.ASSIST[s.loadout.gun] * .2f) return false;
+        return !hidden(s, target) && !blocked(s, target, intercept(s, target));
+    }
+    /** Whether a shot fired now should land, if the target keeps doing what it is doing. */
+    public boolean onTarget(Ship s, int target) {
+        if (!softLock(s, target)) return false;
+        float k = assist(s, target);
+        if (target >= BODY_ID && bodies.get(target - BODY_ID).radius >= 40) k = 0; // Shots fly straight at big ones.
+        V3 to = intercept(s, target).minus(s.pos); float d = to.len();
+        if (target < BODY_ID && d > Data.GUN_SPEED[s.loadout.gun] * 1.5f) return false; // It has too long to get out of the way.
+        float off = (float) Math.acos(V3.clamp(to.dot(s.rot.forward()) / d, -1, 1)), size = target >= BODY_ID ? bodies.get(target - BODY_ID).radius : SHIP_RADIUS + 5;
+        return off * (1 - k) * d < size;
+    }
+    /** How strongly the gun assist would pull a shot toward a target, 0 to ASSIST. */
+    public float assist(Ship s, int target) {
+        if (s.bot) return 0;
+        V3 at = intercept(s, target);
+        if (at == null) return 0;
+        V3 to = at.minus(s.pos); float d = to.len();
+        if (d < 1 || d > Data.GUN_SPEED[s.loadout.gun] * Data.GUN_LIFE[s.loadout.gun]) return 0;
+        float off = (float) Math.toDegrees(Math.acos(V3.clamp(to.dot(s.rot.forward()) / d, -1, 1)));
+        if (s.loadout.has(Data.MOD_COMPUTER)) off *= .7f;
+        return Data.ASSIST[s.loadout.gun] * V3.clamp((Data.ASSIST_FAR - off) / (Data.ASSIST_FAR - Data.ASSIST_NEAR), 0, 1);
+    }
+    /** The way a shot leaves the ship: straight ahead, or bent a little toward the enemy it nearly points at. */
+    private V3 assisted(Ship s, V3 from) {
+        V3 f = s.rot.forward();
+        if (s.bot) return f;
+        int best = -1; float pull = 0;
+        if (targetAlive(s.target) && (s.target < BODY_ID || bodies.get(s.target - BODY_ID).radius < 40)) { pull = softLock(s, s.target) ? assist(s, s.target) : 0; if (pull > 0) best = s.target; } // The one with the box comes first.
+        if (best < 0) for (Ship o : ships) if (o.alive && o.active && o.team != s.team && !o.cloaked()) { float k = assist(s, o.id); if (k > pull && softLock(s, o.id)) { pull = k; best = o.id; } }
+        if (best < 0) for (Body b : bodies) if (b.team != s.team && b.targetable() && b.radius < 40) { float k = assist(s, BODY_ID + b.id); if (k > pull && softLock(s, BODY_ID + b.id)) { pull = k; best = BODY_ID + b.id; } }
+        if (best < 0) return f;
+        return f.times(1 - pull).plus(intercept(s, best).minus(from).norm().times(pull)).norm(); // From the barrel, so both sides meet at the target.
+    }
+
     private void fireGun(Ship s) {
         int g = s.loadout.gun;
         int mounts = Data.SHIPS[s.loadout.ship].guns;
         s.gunCd = 1f / (Data.GUN_ROF[g] * Math.max(1, mounts / 2f) * s.st.gunRate); // Four mounts fire twice as fast as two.
+        s.heat += s.gunCd / Data.GUN_HEAT[g]; s.coolT = Data.COOL_WAIT;
+        if (s.heat > .999f) { s.heat = 1; s.ventT = Data.GUN_VENT[g]; }
         s.side = (s.side + 1) % Math.max(1, mounts);
         float[][] ends = Data.MUZZLES[Data.SHIPS[s.loadout.ship].shape];
         float[] end = ends[s.side % ends.length];
         V3 p = s.pos.plus(s.rot.rot(end[0], end[1], end[2]));
-        V3 f = s.rot.forward();
+        V3 f = assisted(s, p);
         float sp = Data.GUN_SPEED[g];
         int n = g == Data.GUN_SCATTER ? 3 : 1;
         for (int i = 0; i < n; i++) {
@@ -869,7 +1031,8 @@ public final class World {
             if (strikes(h, from, b.pos)) { if (authoritative) emit(EV_HIT, 0, 0, b.pos.x, b.pos.y, b.pos.z, b.owner, 0, 0); return true; }
         }
         if (!authoritative) return false; // Clients get ship hits from the host.
-        float r2 = (SHIP_RADIUS + 3f) * (SHIP_RADIUS + 3f); // Generous hit sphere: touch aiming is coarse.
+        // Generous hit sphere: touch aiming is coarse. More so for people than for the computer.
+        float reach = SHIP_RADIUS + (b.owner >= 0 && b.owner < ships.size() && ships.get(b.owner).human ? 5 : 3), r2 = reach * reach;
         for (int i = 0; i < ships.size(); i++) {
             Ship s = ships.get(i);
             if (!s.alive || s.team == b.team) continue;
@@ -915,10 +1078,10 @@ public final class World {
             killer.kills++;
             if (killer.human) points += (s.loadout.ship == Data.HUNTER ? 200 : s.loadout.ship == Data.RAIDER ? 150 : 100) + (s.ace ? 300 : 0);
             if (cfg.mode == MODE_TDM) score[killer.team]++;
-            // A kill pays: shield back, a couple of missiles, a full boost tank. Kills in a row pay more.
+            // A kill pays: shield back, a missile, a full boost tank. Kills in a row pay more.
             killer.streak++; killer.streakT = 10;
             killer.shield = Math.min(killer.st.shield, killer.shield + killer.st.shield * Math.min(.65f, .25f + .1f * killer.streak + (s.ace ? .4f : 0)));
-            killer.ammo = Math.min(killer.st.ammo, killer.ammo + (killer.loadout.secondary == Data.SEC_MISSILE ? 2 : 1));
+            killer.ammo = Math.min(killer.st.ammo, killer.ammo + 1);
             killer.fuel = 1;
             if (s.ace && authoritative) comm("VARGA: Ace down. Good shooting.");
         } else if (killer == null && cfg.mode == MODE_TDM) {
@@ -961,6 +1124,14 @@ public final class World {
         }
     }
 
+    /** Which way to fly at a given speed to meet something on a steady course. */
+    private static V3 lead(V3 from, float speed, V3 at, V3 vel) {
+        V3 r = at.minus(from); float a = vel.dot(vel) - speed * speed, b = 2 * r.dot(vel), c = r.dot(r);
+        if (a > -1) return r.norm();
+        float t = (-b - (float) Math.sqrt(b * b - 4 * a * c)) / (2 * a);
+        return r.plus(vel.times(t)).norm();
+    }
+
     private void stepMissiles() {
         for (int i = missiles.size() - 1; i >= 0; i--) {
             Missile m = missiles.get(i);
@@ -977,12 +1148,16 @@ public final class World {
                 V3 tp = targetPos(m.target), tv = targetVel(m.target);
                 float tti = tp.dist(m.pos) / maxSp;
                 V3 want = tp.plus(tv.times(Math.min(tti, 2))).minus(m.pos).norm();
-                float turn = (m.kind == Data.SEC_ANTIMATTER ? 1.15f : 1.7f) * Data.PACE * DT;
+                float turn = (m.kind == Data.SEC_ANTIMATTER ? 1.15f : 1.7f) * Data.PACE * DT, most = 9;
                 if (m.target < BODY_ID && ships.get(m.target).human && m.owner >= 0 && ships.get(m.owner).bot) {
-                    turn *= Data.DIFF_CHASE[cfg.difficulty];
+                    // It steers well but turns only so fast, and hardly at all once it is close. So flying straight is no
+                    // way out, whichever side it comes from, and out-turning it is.
+                    most = (tp.dist(m.pos) > Data.CHASE_CLOSE ? Data.CHASE_FAR : Data.DIFF_CHASE[cfg.difficulty]) * DT; turn = 1;
+                    want = lead(m.pos, maxSp, tp, tv);
                     if (dir.dot(tp.minus(m.pos).norm()) < 0) { m.target = -1; m.life = Math.min(m.life, 1.2f); } // Flown past: a person who out-turns one is rid of it.
                 }
-                dir = dir.plus(want.minus(dir).times(Math.min(1, turn * 3))).norm();
+                float angle = (float) Math.acos(V3.clamp(want.dot(dir), -1, 1));
+                dir = dir.plus(want.minus(dir).times(Math.min(Math.min(1, turn * 3), angle < 1e-4f ? 1 : most / angle))).norm();
             } else if (m.target >= 0) m.target = -1;
             float sp = Math.min(maxSp, m.vel.len() + 170 * Data.PACE * DT);
             m.vel.set(dir.times(sp));

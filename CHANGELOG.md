@@ -1,5 +1,35 @@
 # Changelog
 
+## 0.14.0
+
+- **Guns are more forgiving.** Aim within a few degrees of the box ahead of your target and your shots bend part of the
+  way toward it. The box turns green when it helps. It never turns your ship, and wild shots still miss. Computer
+  pilots don't get it.
+- **Guns overheat.** Hold the trigger too long and they cook off for a few seconds. Pulse cannons last 3.4 seconds, beam
+  lasers 3 and scatter guns 2.4, and each cools at its own pace. Computer pilots have to live with it too.
+- **Quick reset.** While your guns are out, a needle crosses a gauge under the crosshair and around the gun button. Lift
+  and tap GUN in the green and they are back at once. You get one try. Comes with its own sounds.
+- **Steering no longer dies in a steep climb or dive.** Interceptors used to stop dead at 80 degrees, and turning up there
+  mostly spun the view. Now they turn at full speed in every direction. Pull right over the top and you loop. Let go
+  while upside down and the ship rolls itself level.
+- **Touch steering no longer gets lost** when one thumb lands just as the other lifts, or when a palm or a resting finger
+  touches the screen before your thumb does. A palm at the very edge no longer pulls the ship to one side. Starting a drag near the middle or near the top of the screen now steers too.
+- **Tilt restarts itself** if the phone's motion sensor goes quiet.
+- **The box ahead of your target is exact now,** also when the target is turning or you are closing in on it. Well-aimed
+  shots land about half again as often. It is green while your shots bend, whether you have missiles or not, and its middle fills in
+  when a shot should land. It is amber when a hull or a rock is in the way.
+- **Enemy missiles steer properly.** Unless fired at you head on, they used to sail past even if you flew dead straight.
+  Now flying straight gets you hit from any side. A roll still always works, and a hard turn with BOOST beats at least half of them.
+- **Cover breaks locks.** A rock, a hull, a wreck or a hill between you and your target breaks the missile lock and the gun
+  assist at once, and BLOCKED shows under the target. Enemies can't lock on to you through cover either.
+- **Around a dreadnought,** parts on the far side no longer take the target from the ones you can hit.
+- **Out of missiles,** the time to the next one shows under your target. Without a missile there is nothing to lock.
+- **Fewer missiles, and they come back.** 4 homing missiles per pylon in place of 20, 2 anti-matter in place of 6, and 2
+  torpedoes in place of 4. Used ones return one at a time: every 10 seconds, 20 for anti-matter and 15 for torpedoes. The
+  ring on the missile button shows the next one, and a kill gives you one right away.
+- The Computer module widens the gun assist. Its "better lead marker" never did much.
+- Multiplayer needs 0.14.0 on every phone.
+
 ## 0.13.0
 
 - **A calmer pace, closer to StarPagga.** Measured against footage of the original, our ships turned almost twice as

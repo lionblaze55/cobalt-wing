@@ -44,9 +44,11 @@ public class NetTest {
         int aliceId = a.myShip;
         ia.roll = .4f; ia.pitch = 1; ia.throttle = 1; ia.buttons = World.BTN_FIRE;
         V3 startFwd = hostSideAlice.rot.forward();
-        float maxErr = 0, otherErr = 0, minDot = 1; int shots = 0, last = 0, snapAcc = 0;
+        float maxErr = 0, otherErr = 0, minDot = 1; int shots = 0, last = 0, snapAcc = 0, tapAt = 0; boolean cooked = false, reset = false; float gap = 0;
         for (int i = 0; i < 60 * 6; i++) {
             h.update(dt); hw.step(); minDot = Math.min(minDot, startFwd.dot(hostSideAlice.rot.forward()));
+            boolean tap = wa.ships.get(aliceId).ventT > 0 && World.canReset(wa.ships.get(aliceId)); if (tap) { cooked = true; tapAt = i; } if (hostSideAlice.ventT > 0) { gap = Math.max(gap, i % 60 > 5 && wa.ships.get(aliceId).ventT > 0 ? Math.abs(wa.ships.get(aliceId).ventT - hostSideAlice.ventT) : 0); }
+            ia.buttons = tap ? World.BTN_RESET : World.BTN_FIRE; if (cooked && i > tapAt && i < tapAt + 20 && hostSideAlice.ventT <= 0) reset = true;
             a.update(dt, ia); a.smooth(dt); Ship la = wa.ships.get(aliceId); la.in.pitch = ia.pitch; la.in.roll = ia.roll; la.in.throttle = ia.throttle; la.in.buttons = ia.buttons; wa.step();
             b.update(dt, ib); b.smooth(dt); b.world.step();
             if (i > 120 && hostSideAlice.alive && la.alive) { maxErr = Math.max(maxErr, la.pos.dist(hostSideAlice.pos)); }
@@ -58,6 +60,7 @@ public class NetTest {
         check(maxErr < 45, "Predicted ship stays close to the host's ship (max error " + maxErr + ")");
         check(otherErr < 70, "Other ships track the host (max error " + otherErr + ")");
         check(shots > 8, "Client saw " + shots + " shots via events");
+        check(cooked && reset && gap < .3f, "A client sees its guns cook off, and its reset reaches the host (clocks within " + gap + " s)");
         check(wa.tick > 200, "Client world advanced");
         // Disconnect: Bob vanishes, his ship becomes a bot.
         int bobId = b.myShip;

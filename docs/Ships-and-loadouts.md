@@ -13,19 +13,38 @@ Every ship, gun, missile and module is available from the start; paint is earned
 
 ## Guns
 
-| Gun | How it works |
-|---|---|
-| Pulse cannon | A fast all-rounder. Easy to land hits with. |
-| Beam laser | Slow, heavy shots that arrive almost at once. |
-| Scatter gun | Three bolts per shot, at short range. |
+| Gun | How it works | Overheats after | Cools in | Out for | Reset window |
+|---|---|---|---|---|---|
+| Pulse cannon | A fast all-rounder. Easy to land hits with. | 3.4 s | 2.6 s | 3 s | 0.4 s |
+| Beam laser | Slow, heavy shots that arrive almost at once. | 3 s | 3.2 s | 3.8 s | 0.3 s |
+| Scatter gun | Three bolts per shot, at short range. | 2.4 s | 1.7 s | 2.4 s | 0.4 s |
+
+**Gun assist:** the box ahead of your target shows where to aim. When your crosshair is within a few degrees of it,
+your shots bend part of the way toward it. The box leads a turning target too. It is green the whole time
+your shots are bending, with or without missiles left, and its middle fills in when a shot fired now should land unless
+the target dodges. It is amber if you are too far off, out of range, or a hull or a rock is in the way. The closer you aim, the more it helps. It only bends the
+shots: it never turns your ship, and wild shots fly straight. The beam laser is almost instant, so it gets less help.
+Computer pilots get none.
+
+**Heat:** holding the trigger heats your guns, and they cool once you let go. The arc under the crosshair and the ring
+around the gun button show how hot they are. If they get too hot they cook off and stop working for a few seconds.
+
+**Quick reset:** while they are out, a needle runs along the gauge. Lift your thumb and tap GUN as it crosses the green
+part, and the guns are back at once, stone cold. You get one try each time. If you miss, you wait out the rest.
+Four guns heat up no faster than two, and neither does the Rapid Fire upgrade. Computer pilots overheat too, but never
+get the quick reset.
 
 ## Missiles
 
-| Missile | Per pylon | How it works |
-|---|---|---|
-| Homing missile | 20 | Locks in under a second. |
-| Anti-matter missile | 6 | A huge hit, but takes twice as long to lock. |
-| Fusion torpedo | 4 | No lock. A big blast for frigates and stations. |
+| Missile | Per pylon | Comes back in | How it works |
+|---|---|---|---|
+| Homing missile | 4 | 10 s | Locks in under a second. |
+| Anti-matter missile | 2 | 20 s | A huge hit, but takes twice as long to lock. |
+| Fusion torpedo | 2 | 15 s | No lock. A big blast for frigates and stations. |
+
+Used missiles come back one at a time. The ring on the missile button shows how far along the next one is, and
+shooting an enemy down gives you one right away. With none left you can't lock, and the time to the next one shows under
+your target.
 
 ## Modules
 
@@ -38,7 +57,7 @@ You can fit one of each.
 | Defense matrix | Two more barrel rolls that recharge faster, and 25% less blast damage. |
 | Afterburner | Twice as much boost, and it recharges faster. |
 | Thrusters | 18% faster turning and rolling. |
-| Computer | Locks 40% faster, with a better lead marker. |
+| Computer | Locks 40% faster, and the gun assist reaches wider. |
 | Cloaking device | Six seconds hidden from radar and missile locks. |
 | Armor plate | 40% more hull. |
 

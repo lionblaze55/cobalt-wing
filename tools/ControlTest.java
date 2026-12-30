@@ -53,6 +53,21 @@ public class ControlTest {
         ev(0, 1, 150, 200); frames(1); ev(1, 1, 200, 200); frames(1); app.back(); frames(2); app.back(); frames(1);
         check(in().roll > .8f, "A thumb held through the pause menu still steers after it"); calm();
 
+        // ---- Fingers that swap, rest or start in odd places
+        ev(0, 7, W - 30, 160); frames(2); ev(2, 7, W - 30, 160); ev(0, 7, 150, 200); frames(1); ev(1, 7, 210, 200); frames(2);
+        check(in().roll > .99f, "A thumb that comes down as another lifts off the speed gauge steers"); calm();
+        ev(0, 1, 150, 200); frames(1); ev(1, 1, 210, 200); frames(1); ev(2, 1, 210, 200); ev(0, 1, W - 74, 290); frames(1);
+        check(on(World.BTN_FIRE) && in().roll == 0, "A thumb that hits GUN as the other lifts off the stick fires and doesn't steer"); calm();
+        ev(0, 5, 40, 330); frames(60); ev(0, 1, 170, 200); frames(2); ev(1, 1, 200, 200); frames(1); ev(1, 1, 235, 200); frames(2);
+        check(in().roll > .4f, "A palm resting on the screen doesn't keep the thumb from steering (" + in().roll + ")");
+        ev(1, 1, 270, 200); frames(90); check(in().roll > .95f, "And the palm doesn't take it back while the thumb holds a turn"); calm();
+        ev(0, 5, 6, 330); frames(40); check(in().roll == 0 && in().pitch == 0, "A palm at the very edge doesn't steer"); ev(0, 1, 170, 200); frames(1); ev(1, 1, 178, 200); frames(1); ev(1, 1, 226, 200); frames(1); check(in().roll > .99f, "And a thumb that lands after it steers right away"); calm();
+        ev(0, 1, 170, 60); frames(1); ev(1, 1, 170, 100); frames(1); ev(1, 1, 250, 100); frames(2); check(in().roll > .9f, "A drag that starts high on the screen steers"); calm();
+        ev(0, 1, 370, 250); frames(1); ev(1, 1, 300, 250); frames(1); check(in().roll < -.9f, "So does one that starts near the middle"); calm();
+
+        ev(0, 1, 150, 200); ev(0, 2, W - 74, 290); frames(2); ev(4, 4, 0, 0); ev(1, 2, W - 74, 290); frames(2); check(in().roll == 0 && on(World.BTN_FIRE), "A finger whose lift got lost lets go of the stick, and the other one keeps firing");
+        ev(0, 1, 170, 200); frames(1); ev(1, 1, 240, 200); frames(1); check(in().roll > .99f, "And the next thumb steers at once"); calm();
+
         // ---- Buttons
         float gx = W - 74, gy = 290;
         ev(0, 2, gx, gy); frames(1); check(on(World.BTN_FIRE), "Gun fires");
@@ -65,6 +80,23 @@ public class ControlTest {
         ev(0, 4, W - 158, 360 - 134); ev(2, 4, W - 158, 360 - 134); frames(1); check(on(World.BTN_EVADE), "A tap shorter than a frame still counts"); calm();
         ev(0, 1, 150, 200); ev(0, 2, gx, gy); frames(1); ev(1, 1, 210, 200); frames(1); boolean both = on(World.BTN_FIRE) && in().roll > .9f; ev(3, 0, 0, 0); frames(12);
         check(both && in().buttons == 0 && in().roll == 0, "When Android cancels the touches, nothing stays stuck on");
+
+        // ---- Overheating: lift and tap GUN on the green
+        for (int k = 0; k < 4; k++) {
+            app.debugMe().ventT = 0; app.debugMe().heat = 0; ev(0, 2, gx, gy); frames(2);
+            app.debugMe().heat = 1; frames(12); World.Ship me = app.debugMe(); boolean cooked = me.ventT > 0;
+            frames(60); boolean held = me.ventT > 0; // A trigger that stays down is not a tap.
+            if (k == 0) check(cooked && held, "Holding the trigger through a cook-off resets nothing");
+            ev(2, 2, gx, gy); frames(1);
+            if (k == 1) { ev(0, 2, gx, gy); frames(1); ev(2, 2, gx, gy); } // Too early: that was the one try.
+            if (k == 2) { while (!World.canReset(me)) frames(1); frames(30); } // Too late
+            while (k != 2 && !World.canReset(me)) frames(1);
+            frames(3); ev(0, 2, gx, gy); frames(4);
+            boolean back = me.ventT <= 0; ev(2, 2, gx, gy); calm();
+            if (k == 0 || k == 3) check(back, "A tap in the green resets the guns"); else check(!back, k == 1 ? "An early tap uses up the try" : "A late tap does nothing");
+        }
+        { World.Ship me = app.debugMe(); me.ventT = 0; ev(0, 2, gx, gy); frames(2); me.heat = 1; for (int i = 0; i < 20 && me.ventT <= 0; i++) frames(1); ev(2, 2, gx, gy); frames(3); ev(0, 2, gx, gy); frames(3); ev(2, 2, gx, gy);
+          while (!World.canReset(me)) frames(1); frames(3); ev(0, 2, gx, gy); frames(4); check(me.ventT <= 0, "A tap straight after the cook-off doesn't use up the try"); ev(2, 2, gx, gy); me.heat = 0; calm(); }
 
         // ---- Boost
         float bx = W - 98, by = 210; calm();

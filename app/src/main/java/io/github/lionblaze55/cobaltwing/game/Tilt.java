@@ -23,7 +23,9 @@ public final class Tilt {
         float roll = (float) Math.atan2(-sx, Math.sqrt(sy * sy + uz * uz)); // Turn the phone like a wheel. Right edge down is positive.
         float pitch = (float) Math.atan2(uz, sy); // 0 is upright facing you. Larger is lying flatter.
         // Light smoothing removes hand tremor. It works by time, so it feels the same whatever rate the sensor runs at.
-        float k = have ? 1 - (float) Math.exp(-Math.max(0, Math.min(.2f, (time - last) / 1e9f)) / .022f) : 1;
+        // A clock that jumps back, which some sensors do, must not freeze the steering.
+        float gap = time > last ? Math.min(.2f, (time - last) / 1e9f) : .01f;
+        float k = have ? 1 - (float) Math.exp(-gap / .022f) : 1;
         last = time;
         rawRoll += (roll - rawRoll) * k;
         rawPitch = wrap(rawPitch + wrap(pitch - rawPitch) * k);

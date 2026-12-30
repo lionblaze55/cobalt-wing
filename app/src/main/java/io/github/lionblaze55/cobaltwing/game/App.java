@@ -24,11 +24,13 @@ import io.github.lionblaze55.cobaltwing.render.Ui;
 /** The game: screens, input handling, HUD and the frame loop. Runs entirely on the GL thread. */
 public final class App {
     // ---- Touch input (fed from the UI thread) ----------------------------------------------
-    public static final class Touch { public int id; public float x, y, sx, sy; public boolean down, released, fresh, taken; int btn = -1; }
+    public static final class Touch { public int id, key; float mx, my, still; boolean moved; // key: never reused, unlike id. still: seconds since it last moved.
+         public float x, y, sx, sy; public boolean down, released, fresh, taken; int btn = -1; }
     private final ArrayList<Touch> touches = new ArrayList<>();
+    private int touchKeys;
     private final ArrayList<float[]> inbox = new ArrayList<>();
 
-    /** kind: 0 down, 1 move, 2 up, 3 all fingers cancelled by the system. Coordinates in pixels. Safe to call from any thread. */
+    /** kind: 0 down, 1 move, 2 up, 3 all fingers cancelled by the system, 4 only the fingers in the bit mask id are still down. Coordinates in pixels. Safe to call from any thread. */
     public void touchEvent(int kind, int id, float px, float py) {
         synchronized (inbox) { inbox.add(new float[]{kind, id, px, py}); }
     }
@@ -49,10 +51,14 @@ public final class App {
                     for (Touch c : touches) if (!c.released) { c.released = true; c.down = false; c.taken = true; }
                     continue;
                 }
+                if (e[0] == 4) { // A lift that never arrived would leave a ghost finger holding the stick or a button.
+                    for (Touch c : touches) if (!c.released && ((int) e[1] >> c.id & 1) == 0) { c.released = true; c.down = false; c.taken = true; }
+                    continue;
+                }
                 int id = (int) e[1]; float x = e[2] * sx, y = e[3] * sy;
                 Touch t = null;
                 for (Touch c : touches) if (c.id == id && !c.released) t = c;
-                if (e[0] == 0) { t = new Touch(); t.id = id; t.x = t.sx = x; t.y = t.sy = y; t.down = true; t.fresh = true; touches.add(t); }
+                if (e[0] == 0) { if (t != null) { t.released = true; t.down = false; t.taken = true; } t = new Touch(); t.id = id; t.key = ++touchKeys; t.x = t.sx = t.mx = x; t.y = t.sy = t.my = y; t.down = true; t.fresh = true; touches.add(t); }
                 else if (t != null) { t.x = x; t.y = y; if (e[0] == 2) { t.released = true; t.down = false; } }
             }
             inbox.clear();
@@ -75,6 +81,7 @@ public final class App {
     public int totalKills, awards, bestWave;
     private long dailyDay; private int dailyBest, dailyStreak;
     public boolean killCam = true, vibration = true, shakeRoll = true;
+    private int resets; // Guns reset on time so far: the first few come with instructions.
     private void buzz(int ms) { if (vibration) plat.vibrate(ms); }
     private static final int[] AWARD_KILLS = {5, 10, 25, 50, 100, 250};
     private static final int AWARD_COUNT = 8;
@@ -100,7 +107,7 @@ public final class App {
         for (String line : s.split("\n")) { int e = line.indexOf('='); if (e > 0) m.put(line.substring(0, e), line.substring(e + 1)); }
         try {
             control = ival(m, "control", control) == CTRL_TOUCH ? CTRL_TOUCH : CTRL_TILT; difficulty = Math.max(0, Math.min(2, ival(m, "difficulty", difficulty))); boolean old = !m.containsKey("save"); currentShip = old ? Data.TALON : Math.max(0, Math.min(Data.PLAYABLE_SHIPS - 1, ival(m, "ship", currentShip)));
-            totalKills = ival(m, "kills", 0); awards = ival(m, "awards", 0); bestWave = ival(m, "bestwave", 0); killCam = !"0".equals(m.get("killcam")); vibration = !"0".equals(m.get("vibration")); shakeRoll = !"0".equals(m.get("shake"));
+            totalKills = ival(m, "kills", 0); awards = ival(m, "awards", 0); bestWave = ival(m, "bestwave", 0); resets = ival(m, "resets", 0); killCam = !"0".equals(m.get("killcam")); vibration = !"0".equals(m.get("vibration")); shakeRoll = !"0".equals(m.get("shake"));
             dailyDay = ival(m, "dailyday", 0); dailyBest = ival(m, "dailybest", 0); dailyStreak = ival(m, "dailystreak", 0);
             sensitivity = V3.clamp(fval(m, "sens", sensitivity), .5f, 1.75f); volume = V3.clamp(fval(m, "vol", volume), 0, 1); musicVol = V3.clamp(fval(m, "music", musicVol), 0, 1);
             fov = V3.clamp(fval(m, "fov", fov), FOV_MIN, FOV_MAX); 
@@ -123,7 +130,7 @@ public final class App {
         s.append("save=2\nkills=").append(totalKills).append("\nawards=").append(awards).append("\ncontrol=").append(control).append("\ndifficulty=").append(difficulty).append("\nship=").append(currentShip);
         s.append("\nsens=").append(sensitivity).append("\nvol=").append(volume).append("\nmusic=").append(musicVol);
         s.append("\nfov=").append(fov).append("\ninvert=").append(tiltInvY ? 1 : 0).append("\ntiltx=").append(tiltInvX ? 1 : 0).append("\nsticky=").append(stickInvY ? 1 : 0).append("\nstickx=").append(stickInvX ? 1 : 0).append("\nview=").append(view).append("\nhz=").append(maxRefresh ? 1 : 0).append("\nautoupdate=").append(autoUpdate ? 1 : 0).append("\nnamed=").append(named ? 1 : 0).append("\nlastcheck=").append(lastCheck).append("\nname=").append(callsign).append('\n');
-        s.append("bestwave=").append(bestWave).append("\nkillcam=").append(killCam ? 1 : 0).append("\nvibration=").append(vibration ? 1 : 0).append("\nshake=").append(shakeRoll ? 1 : 0).append("\ndailyday=").append(dailyDay).append("\ndailybest=").append(dailyBest).append("\ndailystreak=").append(dailyStreak).append('\n');
+        s.append("resets=").append(resets).append("\nbestwave=").append(bestWave).append("\nkillcam=").append(killCam ? 1 : 0).append("\nvibration=").append(vibration ? 1 : 0).append("\nshake=").append(shakeRoll ? 1 : 0).append("\ndailyday=").append(dailyDay).append("\ndailybest=").append(dailyBest).append("\ndailystreak=").append(dailyStreak).append('\n');
         for (int i = 0; i < hangar.length; i++) s.append("load").append(i).append('=').append(hangar[i].encode()).append('\n');
         for (int i = 0; i < medals.length; i++) s.append("medal").append(i).append('=').append(medals[i]).append('\n');
         plat.writeSave(s.toString());
@@ -715,26 +722,26 @@ public final class App {
     private void howTo(boolean back) {
         headerBar("HOW TO FLY", Screen.TITLE);
         if (back) { goBack(Screen.TITLE); return; }
-        float W = ui.w, x = 16, w = W * .46f, y = 54;
+        float W = ui.w, x = 16, w = W * .46f, y = 54, size = W < 700 && ui.h < 400 ? 6.8f : 8; // Squatter phones need smaller print to fit it all.
         y += heading("STEERING", x, y);
-        y += ui.wrapped("Turn the phone like a steering wheel. Tip the top edge toward you to climb. Press CENTER to reset neutral. Switch to a touch stick in Settings.", x, y, w, 8, Ui.INK, 1) + 6;
+        y += ui.wrapped("Turn the phone like a steering wheel. Tip the top edge toward you to climb. CENTER resets neutral. For a touch stick, see Settings.", x, y, w, size, Ui.INK, 1) + 6;
         y += heading("INTERCEPTORS", x, y);
-        y += ui.wrapped("Bank left or right to turn. The horizon stays level, so you always know which way is up.", x, y, w, 8, Ui.INK, 1) + 6;
+        y += ui.wrapped("Bank left or right to turn. The horizon stays level. Pull right over the top to loop, and let go to roll level again.", x, y, w, size, Ui.INK, 1) + 6;
         y += heading("FIGHTERS", x, y);
-        y += ui.wrapped("Harder, with no level flight. Roll until the enemy is above you, then pull back toward them.", x, y, w, 8, Ui.INK, 1) + 6;
+        y += ui.wrapped("Harder, with no level flight. Roll until the enemy is above you, then pull back toward them.", x, y, w, size, Ui.INK, 1) + 6;
         y += heading("WINGMEN", x, y);
-        y += ui.wrapped("Tap WING, top left, to have them attack your target, cover you or form up. Tap again for the next order.", x, y, w, 8, Ui.INK, 1) + 6;
+        y += ui.wrapped("Tap WING, top left, to have them attack your target, cover you or form up. Tap again for the next order.", x, y, w, size, Ui.INK, 1) + 6;
         y += heading("SHIPS", x, y);
-        ui.wrapped("The line at the top shows how many ships you have left. Shooting an enemy down restores shield, missiles and boost.", x, y, w, 8, Ui.INK, 1);
+        ui.wrapped("The line at the top shows how many ships you have left. Shooting an enemy down restores some shield, a missile and your boost.", x, y, w, size, Ui.INK, 1);
         float x2 = W * .52f; w = W - x2 - 14; y = 54;
         y += heading("GUNS", x2, y);
-        y += ui.wrapped("Put the crosshair on the amber box ahead of the target. The box shows where your shots will land.", x2, y, w, 8, Ui.INK, 1) + 6;
+        y += ui.wrapped("Aim at the box ahead of the target. When it turns green, your shots bend toward it. Fire in bursts: guns overheat. If they do, lift and tap GUN as the needle crosses the green to reset them. You get one try.", x2, y, w, size, Ui.INK, 1) + 6;
         y += heading("MISSILES", x2, y);
-        y += ui.wrapped("Bring a target inside the ring. White brackets close on it in about a second. When they stop flashing and the missile button lights up, fire. Torpedoes need no lock.", x2, y, w, 8, Ui.INK, 1) + 6;
+        y += ui.wrapped("Keep a target in the ring until the brackets stop flashing and the missile button lights up, then fire. Torpedoes need no lock. Used missiles come back one at a time.", x2, y, w, size, Ui.INK, 1) + 6;
         y += heading("ROLL AND BOOST", x2, y);
-        y += ui.wrapped("ROLL is a barrel roll to the side you are steering. It dodges fire and shakes off missiles and locks. Blips and ENEMY LOCKING mean someone is about to have you in their sights: turn away. Turning hard with BOOST can also outrun a missile. Rolls and BOOST both recharge.", x2, y, w, 8, Ui.INK, 1) + 6;
+        y += ui.wrapped("ROLL dodges to the side you are steering and shakes off missiles and locks. Blips and ENEMY LOCKING mean you are in someone's sights: turn away. Turning hard with BOOST can outrun a missile.", x2, y, w, size, Ui.INK, 1) + 6;
         y += heading("THROTTLE", x2, y);
-        ui.wrapped("Slide on the gauge at the right edge. Slower turns tighter. Tap BOOST to keep it running, or hold it.", x2, y, w, 8, Ui.INK, 1);
+        ui.wrapped("Slide on the gauge at the right edge. Slower turns tighter. Tap BOOST to keep it running, or hold it.", x2, y, w, size, Ui.INK, 1);
     }
     private float heading(String s, float x, float y) { ui.text(s, x, y, 9, Ui.AMBER, 1, 0); return 15; }
 
@@ -1029,20 +1036,20 @@ public final class App {
         float gx = W - 44, gy = GAUGE_Y, gh = GAUGE_H;
         if (gaugeId >= 0) {
             boolean alive = false;
-            for (Touch t : touches) if (t.id == gaugeId && t.down) alive = true;
+            for (Touch t : touches) if (t.key == gaugeId && t.down) alive = true;
             if (!alive) gaugeId = -1;
         }
-        for (Touch t : touches) if (t.fresh && t.x > gx - 14 && t.y > gy - 12 && t.y < gy + gh + 6 && gaugeId < 0) gaugeId = t.id;
+        for (Touch t : touches) if (t.fresh && t.x > gx - 14 && t.y > gy - 12 && t.y < gy + gh + 6 && gaugeId < 0) gaugeId = t.key;
         // ---- Buttons. A tap that starts and ends between two frames still counts.
         int btn = 0;
         for (Touch t : touches) {
-            if (!t.down && !t.fresh || t.id == gaugeId || t.id == stickId) continue;
+            if (!t.down && !t.fresh || t.key == gaugeId || t.key == stickId) continue;
             float[] p = t.btn >= 0 ? place(t.btn) : null;
             boolean keeps = p != null && (t.x - p[0]) * (t.x - p[0]) + (t.y - p[1]) * (t.y - p[1]) < p[2] * p[2] * 2.9f;
             if (!keeps) t.btn = buttonAt(t, t.fresh ? 8 : 0);
             if (t.btn >= 0) btn |= BUTTON_BIT[t.btn];
         }
-        for (Touch t : touches) if (t.id == gaugeId && t.down) {
+        for (Touch t : touches) if (t.key == gaugeId && t.down) {
             throttleSet = V3.clamp(1 - (t.y - gy - gh * .14f) / (gh * .86f), 0, 1);
             if (t.y < gy + gh * .05f) btn |= World.BTN_BOOST; // Well past full, so full throttle doesn't burn boost by accident.
         }
@@ -1063,16 +1070,28 @@ public final class App {
             if (plat.consumeShake() && shakeRoll) btn |= World.BTN_EVADE; // Shaking the phone breaks missile locks.
         } else {
             float R = stickTravel();
+            for (Touch t : touches) { // A resting thumb trembles by a unit or so. That isn't moving.
+                t.still += dt;
+                if (Math.abs(t.x - t.mx) + Math.abs(t.y - t.my) > 4) { t.mx = t.x; t.my = t.y; t.still = 0; t.moved = true; }
+            }
+            boolean idle = false, unused = false;
             if (stickId >= 0) {
                 boolean alive = false;
-                for (Touch t : touches) if (t.id == stickId && t.down) { alive = true; stickX = t.x; stickY = t.y; }
+                for (Touch t : touches) if (t.key == stickId && t.down) { alive = true; stickX = t.x; stickY = t.y; idle = t.still > .4f; unused = !t.moved; }
                 if (!alive) stickId = -1;
             }
-            // Any finger that went down on the left part of the screen steers, even one already resting there.
-            if (stickId < 0) for (Touch t : touches) if (t.down && t.btn < 0 && t.id != gaugeId && t.sx < W * .46f && t.sy > 80 && !onCards(t.sx, t.sy)) {
-                stickId = t.id; stickX = t.x; stickY = t.y;
+            // Any finger that went down on the left part of the screen steers, even one already resting there. If a
+            // palm got there first and just lies still, the next thumb takes over. On an upgrade card, up by the
+            // buttons or right at the edge, where palms rest, only a drag steers.
+            for (Touch t : touches) if (t.down && t.btn < 0 && t.key != gaugeId && t.key != stickId && t.sx < W * .5f) {
+                boolean odd = t.sy <= 66 || onCards(t.sx, t.sy), edge = t.sx < EDGE || t.sy > H - EDGE;
+                float went = Math.abs(t.x - t.sx) + Math.abs(t.y - t.sy);
+                boolean moving = t.moved && t.still < .1f && went > (odd ? 12 : 6);
+                if (stickId >= 0 ? !(moving && (idle || unused) || t.fresh && idle && unused && !odd && !edge) : (odd || edge) && !moving) continue;
+                if (odd) t.taken = true;
+                stickId = t.key; stickX = t.x; stickY = t.y;
                 // It always starts centered under the thumb, so touching down never jerks the ship.
-                stickCX = Math.max(EDGE, t.fresh ? t.sx : t.x); stickCY = V3.clamp(t.fresh ? t.sy : t.y, EDGE, H - EDGE);
+                stickCX = Math.max(EDGE, t.fresh || moving ? t.sx : t.x); stickCY = V3.clamp(t.fresh || moving ? t.sy : t.y, EDGE, H - EDGE);
                 break;
             }
             if (stickId >= 0) {
@@ -1085,12 +1104,24 @@ public final class App {
         in.pitch = pitch; in.roll = roll; in.throttle = throttleSet;
         if (debugThrottle >= 0) { in.pitch = 0; in.roll = 0; in.throttle = Math.min(1, debugThrottle); btn = debugThrottle > 1 ? World.BTN_BOOST : 0; }
         if (orderTap) { orderTap = false; btn |= World.BTN_ORDER; }
+        // Cooked off guns: the first fresh tap is the one try at the reset. A tap straight after they quit, thumb still
+        // hammering the button, doesn't count. This phone judges it, against the needle it shows.
+        boolean fire = (btn & World.BTN_FIRE) != 0;
+        if (me.ventT <= 0 || !me.alive) resetTry = 0;
+        else if (fire && !fireDown && resetTry == 0 && World.ventAge(me) > .3f) {
+            resetTry = World.canReset(me) ? 1 : 2;
+            if (resetTry == 1) { btn |= World.BTN_RESET; resetFlash = .5f; synth.play(Synth.S_RESET, .9f); buzz(35); if (resets < 3) { resets++; save(); } }
+            else synth.play(Synth.S_DENY, .6f);
+        }
+        fireDown = fire;
         // Brief taps of edge buttons must survive until the next network send, even if a packet is lost.
-        int edge = btn & (World.BTN_MISSILE | World.BTN_EVADE | World.BTN_CLOAK | World.BTN_BATTERY | World.BTN_ORDER);
+        int edge = btn & (World.BTN_MISSILE | World.BTN_EVADE | World.BTN_CLOAK | World.BTN_BATTERY | World.BTN_ORDER | World.BTN_RESET);
         if (edge != 0) { latch |= edge; latchT = client != null ? .12f : .05f; }
         else if (latchT > 0) { latchT -= dt; if (latchT <= 0) latch = 0; }
         in.buttons = btn | latch;
     }
+
+    private boolean fireDown, heardVent; private int resetTry; private float resetFlash; // resetTry: 1 hit, 2 missed.
 
     private static final float EDGE = 18; // The closest the stick's center comes to the edge of the screen.
 
@@ -1321,6 +1352,9 @@ public final class App {
             if (heardShield > 0 && me.shield <= 0) synth.play(Synth.S_SHIELD_DOWN, .8f);
             else if (me.shield - heardShield > me.st.shield * .3f) synth.play(Synth.S_CELL, .7f); // Only a cell fills it that fast.
             else if (heardShield <= 0 && me.shield > 0) synth.play(Synth.S_SHIELD_UP, .5f);
+            if (me.ventT > 0 && !heardVent) { synth.play(Synth.S_COOKOFF, .75f); buzz(45); }
+            if (me.ventT <= 0 && heardVent && resetTry != 1 && resetFlash <= 0) synth.play(Synth.S_VENTED, .6f);
+            heardVent = me.ventT > 0;
             boolean low = me.hull < me.st.hull * .3f;
             if (low && !heardLowHull) synth.play(Synth.S_ALARM, .7f);
             heardLowHull = low;
@@ -1336,7 +1370,7 @@ public final class App {
             for (World.Bolt b : world.bolts) if (b.team != me.team && b.pos.dist2(me.pos) < 18 * 18) { near++; side = b.pos.minus(me.pos).dot(scene.camRight); }
             if (near > heardNear && time - lastWhizAt > .11f) { synth.play(Synth.S_WHIZ, .5f, V3.clamp(side / 10, -1, 1)); lastWhizAt = time; }
             heardNear = near;
-        } else { heardLowHull = false; heardNear = 0; }
+        } else { heardLowHull = false; heardNear = 0; heardVent = false; }
         heardAlive = me.alive; heardShield = me.shield; heardSpeed = me.speed; heardCloak = me.cloaked(); heardButtons = me.in.buttons;
 
         lockSoundT -= dt;
@@ -1371,7 +1405,7 @@ public final class App {
                         // A ship with four guns fires them together: that is one sound, not four on top of each other.
                         if (time - lastGunAt < .045f) break;
                         lastGunAt = time;
-                        synth.play(kind == Data.GUN_BEAM ? Synth.S_BEAM : kind == Data.GUN_SCATTER ? Synth.S_SCATTER : Synth.S_PULSE, kind == Data.GUN_PULSE ? .6f : .72f);
+                        synth.play(kind == Data.GUN_BEAM ? Synth.S_BEAM : kind == Data.GUN_SCATTER ? Synth.S_SCATTER : Synth.S_PULSE, kind == Data.GUN_PULSE ? .6f : .72f, 0, 1 + .22f * Math.max(0, me.heat - .4f)); // They strain as they heat up.
                     } else if (d < 500 && time - lastOtherShotAt > .03f) {
                         lastOtherShotAt = time;
                         if (team == me.team) synth.play(kind == Data.GUN_BEAM ? Synth.S_BEAM : kind == Data.GUN_SCATTER ? Synth.S_SCATTER : Synth.S_PULSE, g * .28f, pan);
@@ -1601,6 +1635,7 @@ public final class App {
             ui.arc(x, y, r1, a1 - seg, a1, 1.8f, i < me.evades ? Ui.INK : 0x24344C, i < me.evades ? 1 : .7f);
             if (i == me.evades) ui.arc(x, y, r1, a1 - seg * Math.min(1, me.evadeRegen / me.st.evadeRegen), a1, 1.8f, Ui.DIM, 1); // Recharging
         }
+        heatGauge(x, y, r1, r2, dt);
         float lx = (float) Math.cos(ARC) * (r2 + 4), ly = (float) Math.sin(ARC) * (r2 + 4) + 3;
             ui.text("SHIELD", x - lx, y + ly, 6, Ui.COBALT, .8f, 2); ui.text("HULL " + (int) Math.ceil(me.hull), x - lx, y + ly + 9, 6, low ? Ui.RED : Ui.DIM, .9f, 2);
             ui.text("BOOST", x + lx, y + ly, 6, Ui.AMBER, .8f, 0); ui.text("ROLL " + me.evades, x + lx, y + ly + 9, 6, Ui.DIM, .9f, 0);
@@ -1633,13 +1668,38 @@ public final class App {
         }
     }
 
+    private static final float HEAT_ARC = .46f; // Half its sweep. It sits at the bottom of the ring.
+    private static int heatColor(float h) { return h > .8f ? Ui.RED : h > .55f ? Ui.AMBER : Ui.INK; }
+
+    /** Gun heat, under the ring. Once the guns cook off it turns into the reset gauge: a needle, and a green window. */
+    private void heatGauge(float x, float y, float r1, float r2, float dt) {
+        float mid = (float) Math.PI / 2, a0 = mid + HEAT_ARC, full = 2 * HEAT_ARC; // Left to right
+        resetFlash = Math.max(0, resetFlash - dt);
+        if (resetFlash > 0) { ui.arc(x, y, r1 + 2, a0 - full, a0, 7, Ui.GREEN, resetFlash * 2); ui.text("RESET", x, y + r2 + 9, 8, Ui.GREEN, Math.min(1, resetFlash * 4), 1); return; }
+        if (me.ventT <= 0) {
+            if (me.heat < .02f) return;
+            ui.arc(x, y, r1, a0 - full, a0, 1.8f, 0x24344C, .7f);
+            ui.arc(x, y, r1, a0 - full * me.heat, a0, me.heat > .8f ? 3.2f : 2.2f, heatColor(me.heat), 1);
+            return;
+        }
+        if (resetTry == 1) return; // Done here; the host's word is on its way.
+        int g = me.loadout.gun; float all = Data.GUN_VENT[g], at = World.ventAge(me) / all;
+        boolean open = resetTry == 0, now = open && World.canReset(me);
+        ui.arc(x, y, r1 + 2, a0 - full, a0, 7, 0x3A1420, .85f);
+        ui.arc(x, y, r1 + 2, a0 - full * at, a0, 7, Ui.RED, open ? .55f : .8f);
+        if (open) ui.arc(x, y, r1 + 2, a0 - full * (Data.RESET_AT[g] + Data.RESET_FOR[g]) / all, a0 - full * Data.RESET_AT[g] / all, 7, Ui.GREEN, now ? 1 : .75f);
+        float n = a0 - full * V3.clamp(at, 0, 1), c = (float) Math.cos(n), s = (float) Math.sin(n);
+        ui.line(x + c * (r1 - 5), y + s * (r1 - 5), x + c * (r1 + 9), y + s * (r1 + 9), 2.4f, 0xFFFFFF, 1);
+        ui.text(!open ? "COOLING" : resets < 3 ? "TAP GUN ON GREEN" : "OVERHEAT", x, y + r2 + 9, 8, now ? Ui.GREEN : Ui.RED, 1, 1);
+    }
+
     /** At the left edge, clear of the ship and the reticle: what you just destroyed, and what it paid. */
     private void killBanner(float dt) {
         if (killT <= 0) return;
         killT -= dt;
         if (world.perkOpen(me)) return; // The upgrades need the room.
         float x = 10, y = 126, a = Math.min(1, killT * 2.5f);
-        String run = streak == 2 ? "DOUBLE KILL" : streak == 3 ? "TRIPLE KILL" : streak > 3 ? streak + " IN A ROW" : "", pay = "SHIELD AND MISSILES RESTORED";
+        String run = streak == 2 ? "DOUBLE KILL" : streak == 3 ? "TRIPLE KILL" : streak > 3 ? streak + " IN A ROW" : "", pay = me.st.shield > 0 ? "SHIELD RESTORED, MISSILE BACK" : "MISSILE BACK";
         float bw = Math.max(Ui.textW(killText, 9), Ui.textW(pay, 6)) + 24, bh = run.isEmpty() ? 34 : 46;
         ui.plate(x, y - 7, bw, bh, 7, 0x071226, .78f * a); ui.rect(x, y - 7, 2, bh - 7, Ui.AMBER, a);
         ui.text(killText, x + 11, y, 9, Ui.AMBER, a, 0);
@@ -1706,12 +1766,17 @@ public final class App {
             ui.rect(bx, by, 30, 1.6f, 0x24344C, .9f); ui.rect(bx, by, 30 * V3.clamp(ts.shield / Math.max(1, ts.st.shield), 0, 1), 1.6f, Ui.COBALT, 1);
             ui.rect(bx, by + 3, 30, 1.6f, 0x24344C, .9f); ui.rect(bx, by + 3, 30 * V3.clamp(ts.hull / ts.st.hull, 0, 1), 1.6f, Ui.INK, 1);
         }
+        // Out of missiles nothing can lock. Say so, where the lock brackets would be.
+        if (world.hidden(me, me.target)) ui.text("BLOCKED", x, y + r + 5, 6, Ui.DIM, .9f, 1);
+        else if (me.ammo == 0 && me.st.ammo > 0) ui.text("MISSILE IN " + (int) Math.ceil(Math.max(.1f, world.reloadTime(me) - me.reload)), x, y + r + 5, 6, Ui.AMBER, .9f, 1);
         // Lead marker: where to point so a bolt fired now meets the target.
-        float sp = Data.GUN_SPEED[me.loadout.gun];
-        float tti = d / sp;
-        V3 lead = tp.plus(tv.minus(me.vel).times(tti * (me.loadout.has(Data.MOD_COMPUTER) ? 1.02f : 1)));
+        V3 lead = world.intercept(me, me.target);
+        if (lead == null) return;
         float[] q = scene.project(lead);
-        if (q[2] > 1) { float lx = q[0] * W, ly = q[1] * H; ui.box(lx - 6, ly - 6, 12, 12, 1.2f, Ui.AMBER, 1); }
+        if (q[2] > 1) { // Green while the soft lock is on, filled when a shot fired now should land.
+            float lx = q[0] * W, ly = q[1] * H; boolean helped = world.softLock(me, me.target), sure = helped && world.onTarget(me, me.target);
+            ui.box(lx - 6, ly - 6, 12, 12, helped ? 1.8f : 1.2f, helped ? Ui.GREEN : Ui.AMBER, 1); if (sure) ui.rect(lx - 2.5f, ly - 2.5f, 5, 5, Ui.GREEN, 1);
+        }
     }
     private static int BODY_TARGET(Body b) { return World.BODY_ID + b.id; }
 
@@ -1834,10 +1899,19 @@ public final class App {
         ui.text("" + (int) me.speed, gx + gw / 2, gy + gh + 4, 7, Ui.INK, .9f, 1);
         boolean tiltMode = tilting();
         float[] pm = place(B_MSL), pr = place(B_ROLL), pb = place(B_BOOST);
-        roundButton(W - 74, H - 70, 50, "GUN", Ui.GREEN, (me.in.buttons & World.BTN_FIRE) != 0, null, -1);
+        boolean cooked = me.ventT > 0 && resetTry != 1;
+        roundButton(W - 74, H - 70, 50, "GUN", cooked && !(resetTry == 0 && World.canReset(me)) ? Ui.RED : Ui.GREEN, (me.in.buttons & World.BTN_FIRE) != 0, null, -1);
+        // Around the button, clear of the thumb: heat, or the reset with its window.
+        float up = -1.5708f, turn = 6.2832f; int gun = me.loadout.gun;
+        if (cooked) {
+            float all = Data.GUN_VENT[gun], n = up + turn * V3.clamp(World.ventAge(me) / all, 0, 1);
+            ui.arc(W - 74, H - 70, 56, up, n, 3, Ui.RED, .9f);
+            if (resetTry == 0) ui.arc(W - 74, H - 70, 56, up + turn * Data.RESET_AT[gun] / all, up + turn * (Data.RESET_AT[gun] + Data.RESET_FOR[gun]) / all, 6, Ui.GREEN, .95f);
+            ui.line(W - 74 + (float) Math.cos(n) * 51, H - 70 + (float) Math.sin(n) * 51, W - 74 + (float) Math.cos(n) * 61, H - 70 + (float) Math.sin(n) * 61, 2.2f, 0xFFFFFF, 1);
+        } else if (me.heat > .02f && resetTry != 1) ui.arc(W - 74, H - 70, 56, up, up + turn * me.heat, 3, heatColor(me.heat), .9f);
         boolean canFire = me.loadout.secondary == Data.SEC_TORPEDO ? me.ammo > 0 : me.lockT >= 1 && me.ammo > 0;
         // The missile button lights up white while a lock is held, like the original.
-        roundButton(pm[0], pm[1], pm[2], me.loadout.secondary == Data.SEC_TORPEDO ? "TORP" : "MSL", canFire ? 0xFFFFFF : Ui.DIM, canFire || (me.in.buttons & World.BTN_MISSILE) != 0, "" + me.ammo, -1);
+        roundButton(pm[0], pm[1], pm[2], me.loadout.secondary == Data.SEC_TORPEDO ? "TORP" : "MSL", canFire ? 0xFFFFFF : Ui.DIM, canFire || (me.in.buttons & World.BTN_MISSILE) != 0, "" + me.ammo, me.ammo < me.st.ammo ? me.reload / world.reloadTime(me) : -1);
         // The rings on ROLL and BOOST show how far they have recharged.
         boolean canRoll = me.evades > 0 && me.evadeCd <= 0;
         roundButton(pr[0], pr[1], pr[2], "ROLL", canRoll ? Ui.INK : Ui.DIM, (me.in.buttons & World.BTN_EVADE) != 0, "" + me.evades, me.evades >= me.st.evades ? 1 : me.evadeRegen / me.st.evadeRegen);

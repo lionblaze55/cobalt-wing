@@ -269,6 +269,31 @@ final class Sfx {
                 drive(o, 2);
                 return finish(o, 1.9f, .7f);
             }
+            case Synth.S_COOKOFF: { // Your guns giving up: a heavy clunk, then the steam coming off them.
+                float[] o = new float[len(.95f)];
+                click(o, rng, 0, 1);
+                tone(o, 0, 210 * v, 62, .04f, .09f, .9f, 3, 0);
+                crush(o, 0, .1f, 6, .4f);
+                noise(o, rng, .05f, 3000, 900, .28f, .5f, .02f, true);
+                crackle(o, rng, .1f, .55f, 60, .3f, 2000); // Hot metal ticking
+                return finish(o, 1.6f, .4f);
+            }
+            case Synth.S_RESET: { // The reset, on time: a bolt slammed home, and the charge jumping back up.
+                float[] o = new float[len(.42f)];
+                click(o, rng, 0, .9f);
+                tone(o, 0, 300 * v, 120, .02f, .035f, .8f, 3, 0);
+                click(o, rng, .07f, 1);
+                tone(o, .07f, 190 * v, 70, .03f, .07f, .9f, 2, 0);
+                crush(o, 0, .14f, 5, .4f);
+                tone(o, .09f, 392, 1174.7f, .05f, .12f, .4f, 1.5f, 0);
+                return finish(o, 1.8f, .4f);
+            }
+            case Synth.S_VENTED: { // Guns back by themselves: the same bolt, without the hurry.
+                float[] o = new float[len(.2f)];
+                click(o, rng, 0, .5f);
+                tone(o, 0, 170 * v, 80, .03f, .05f, .7f, 1.5f, 0);
+                return finish(o, 1.4f, .4f);
+            }
             case Synth.S_BOOST_END: { // And going out: the roar falls away.
                 float[] o = new float[len(.4f)];
                 noise(o, rng, 0, 2000, 300, .15f, .6f, .005f, false);

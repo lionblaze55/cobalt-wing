@@ -107,15 +107,14 @@ public final class MainActivity extends Activity implements Platform, SensorEven
         super.onResume();
         view.onResume();
         hideSystemBars();
-        if (motionSensor != null) sensors.registerListener(this, motionSensor, 10000); // 100 times a second
-        if (shakeSensor != null && shakeSensor != motionSensor) sensors.registerListener(this, shakeSensor, SensorManager.SENSOR_DELAY_GAME);
+        awake = true; felt = System.nanoTime(); listen();
         wifi.resume();
         startAudio();
         lastFrame = 0;
     }
 
     @Override protected void onPause() {
-        super.onPause();
+        super.onPause(); awake = false;
         view.queueEvent(new Runnable() { @Override public void run() { app.onPause(); } });
         view.onPause();
         if (motionSensor != null) sensors.unregisterListener(this);
@@ -188,7 +187,9 @@ public final class MainActivity extends Activity implements Platform, SensorEven
     // ---- Touch -----------------------------------------------------------------------------
     @Override public boolean onTouchEvent(MotionEvent e) {
         int action = e.getActionMasked();
-        int index = e.getActionIndex();
+        int index = e.getActionIndex(), here = 0;
+        for (int i = 0; i < e.getPointerCount(); i++) if (e.getPointerId(i) < 24) here |= 1 << e.getPointerId(i);
+        app.touchEvent(4, here, 0, 0);
         switch (action) {
             case MotionEvent.ACTION_DOWN:
             case MotionEvent.ACTION_POINTER_DOWN:
@@ -215,6 +216,7 @@ public final class MainActivity extends Activity implements Platform, SensorEven
             tilt.jolt(e.values[0], e.values[1], e.values[2], System.nanoTime());
             return;
         }
+        felt = System.nanoTime();
         float ux, uy, uz; // World up, in device coordinates.
         if (rotationVector) {
             SensorManager.getRotationMatrixFromVector(matrix, e.values);
@@ -229,7 +231,23 @@ public final class MainActivity extends Activity implements Platform, SensorEven
     }
     @Override public void onAccuracyChanged(Sensor s, int a) {}
 
-    @Override public float[] tilt() { return motionSensor == null ? null : tilt.read(); }
+    @Override public float[] tilt() {
+        if (motionSensor == null) return null;
+        // Some phones let the motion sensor fall silent. Starting it again brings the steering back.
+        if (awake && System.nanoTime() - felt > 400000000L) {
+            felt = System.nanoTime();
+            runOnUiThread(new Runnable() { @Override public void run() { listen(); } });
+        }
+        return tilt.read();
+    }
+    private volatile long felt; // When the motion sensor last spoke
+    private volatile boolean awake;
+    private void listen() {
+        if (!awake || motionSensor == null) return;
+        sensors.unregisterListener(this);
+        sensors.registerListener(this, motionSensor, 10000); // 100 times a second
+        if (shakeSensor != null && shakeSensor != motionSensor) sensors.registerListener(this, shakeSensor, SensorManager.SENSOR_DELAY_GAME);
+    }
     @Override public void recenterTilt() { tilt.center(); }
     @Override public boolean consumeShake() { return tilt.takeShake(System.nanoTime()); }
 

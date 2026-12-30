@@ -60,14 +60,29 @@ public final class Data {
     public static final int GUN_PULSE = 0, GUN_BEAM = 1, GUN_SCATTER = 2;
     public static final String[] GUN_NAMES = {"PULSE CANNON", "BEAM LASER", "SCATTER GUN"};
     public static final String[] GUN_INFO = {
-        "Fast all-rounder. Easy to land hits.", "Slow, heavy, near-instant bolts.", "Three bolts per shot. Short range."};
+        "Fast all-rounder. Slow to overheat.", "Heavy, near-instant bolts. Runs hot, tight reset.", "Three bolts per shot. Overheats and cools fast."};
     public static final float[] GUN_DMG = {9, 26, 6}, GUN_ROF = {8, 3, 5}, GUN_SPEED = {330, 680, 285}, GUN_LIFE = {2.35f, 1.4f, 1.55f};
+    /**
+     * Heat. Seconds of steady fire until a gun cooks off, seconds to cool from full once you let go, and seconds it is
+     * out for after cooking off. During those, a tap on the trigger inside the reset window (seconds after cooking off:
+     * from, and how long) clears it at once.
+     */
+    public static final float[] GUN_HEAT = {3.4f, 3, 2.4f}, GUN_COOL = {2.6f, 3.2f, 1.7f}, GUN_VENT = {3, 3.8f, 2.4f}, RESET_AT = {1.2f, 1.6f, .9f}, RESET_FOR = {.4f, .3f, .4f};
+    public static final float COOL_WAIT = .4f, RESET_LATE = .06f; // A touch screen reports a tap a little late.
 
     public static final int SEC_MISSILE = 0, SEC_ANTIMATTER = 1, SEC_TORPEDO = 2;
     public static final String[] SEC_NAMES = {"HOMING MISSILE", "ANTI-MATTER MISSILE", "FUSION TORPEDO"};
     public static final String[] SEC_INFO = {
-        "Locks in under a second inside the ring. 20 per pylon.", "Huge hit, slower lock. 6 per pylon.", "Unguided blast for big targets. 4 per pylon."};
-    public static final int[] SEC_PER_PYLON = {20, 6, 4};
+        "Locks in under a second inside the ring. 4 per pylon, 10 s to reload.", "Huge hit, slower lock. 2 per pylon, 20 s to reload.", "Unguided blast for big targets. 2 per pylon, 15 s to reload."};
+    public static final int[] SEC_PER_PYLON = {4, 2, 2};
+    /** Seconds until a used missile is back on its rack. They come back one at a time. */
+    public static final float[] SEC_RELOAD = {10, 20, 15};
+    /**
+     * Gun assist for people. A shot fired within ASSIST_NEAR degrees of where it would have to go to meet an enemy bends
+     * ASSIST of the way there, fading to nothing at ASSIST_FAR. It moves the shot, never the ship.
+     */
+    public static final float[] ASSIST = {.85f, .4f, .85f}; // The beam laser is nearly instant and needs less.
+    public static final float ASSIST_NEAR = 3.5f, ASSIST_FAR = 7.5f;
     public static final float[] SEC_DMG = {32, 110, 240}, SEC_LOCK = {.8f, 1.6f, 0}, SEC_BLAST = {0, 26, 60};
 
     public static final int MOD_NONE = 0, MOD_SHIELD = 1, MOD_BATTERY = 2, MOD_MATRIX = 3, MOD_BURNER = 4,
@@ -76,7 +91,7 @@ public final class Data {
         "THRUSTERS", "COMPUTER", "CLOAKING DEVICE", "ARMOR PLATE"};
     public static final String[] MOD_INFO = {"No module fitted.", "+45% shield, faster recharge.", "2 instant shield refills. Button in flight.",
         "+2 barrel rolls that recharge faster, 25% less blast damage.", "Twice the boost, and it recharges faster.", "+18% turn and roll rate.",
-        "Locks 40% faster. Better lead marker.", "6 seconds hidden from radar and locks.", "+40% hull."};
+        "Locks 40% faster. Gun assist reaches wider.", "6 seconds hidden from radar and locks.", "+40% hull."};
 
     // ---- Survival upgrades ----------------------------------------------------------------
     public static final int PERK_RATE = 0, PERK_DAMAGE = 1, PERK_SHIELD = 2, PERK_PLATING = 3, PERK_MAGAZINE = 4, PERK_TWIN = 5, PERK_ENGINES = 6, PERK_BOOST = 7, PERK_REGEN = 8, PERKS = 9;
@@ -276,7 +291,7 @@ public final class Data {
             .tips("Tilt or use the stick to steer. Slide the gauge on the right to change speed.", "Slower speeds turn tighter. Try both flight models from the briefing screen.",
                 "A grid marks the edge of the combat zone. Cross it and something pulls you back, so follow the arrow home."),
         new Mission("BOOT CAMP", "Welcome to Cobalt Squadron. Destroy the practice drones. They do not shoot back.", "Destroy all practice drones", E_ORBIT, OBJ_TRAINING, 0, w(4, 0, 0), 0, 0, 0, 0)
-            .tips("Steer until a drone sits inside the ring.", "Hold the laser button, bottom right, and aim at the amber box ahead of the drone.",
+            .tips("Steer until a drone sits inside the ring.", "Hold the laser button, bottom right, and aim at the box ahead of the drone. Green means your shots bend toward it.",
                 "Hold BOOST to catch a drone that is getting away. It refills when you let go.",
                 "Press ROLL while you steer to one side. You slide that way, out of the line of fire.", "The arrows at the edge of the ring point at drones you cannot see.", "Slide the speed gauge down to turn tighter."),
         new Mission("DOGFIGHTING", "These drones shoot back. Use missiles, and break their locks when they fire at you.", "Destroy the live drones", E_ORBIT, OBJ_ELIMINATE, 0, w(1, 0, 0, 2, 0, 0), 0, 0, 0, 0)
@@ -305,10 +320,12 @@ public final class Data {
     /**
      * How hard computer pilots press a person, by difficulty. Only one of them at a time may go for a missile lock.
      * After a missile, a roll or a broken lock nobody tries again for DIFF_CALM seconds. Their locks take DIFF_LOCK
-     * times as long as yours, their missiles turn DIFF_CHASE times as well (at .2 any hard turn shakes them, at .5 none
-     * does), and DIFF_GUNS of them may shoot at once.
+     * times as long as yours, their missiles turn at CHASE_FAR radians a second from afar and at DIFF_CHASE within
+     * CHASE_CLOSE meters (at .06 a hard turn often shakes them, at .15 it takes boost), and DIFF_GUNS of them may shoot
+     * at once.
      */
-    public static final float[] DIFF_CALM = {25, 16, 9}, DIFF_LOCK = {2.6f, 2, 1.4f}, DIFF_CHASE = {.29f, .32f, .37f};
+    public static final float[] DIFF_CALM = {25, 16, 9}, DIFF_LOCK = {2.6f, 2, 1.4f}, DIFF_CHASE = {.06f, .1f, .15f};
+    public static final float CHASE_FAR = .8f, CHASE_CLOSE = 200;
     public static final int[] DIFF_GUNS = {1, 2, 3};
     public static final float[] DIFF_ENEMY_AIM = {0.55f, 0.8f, 1f};
 }

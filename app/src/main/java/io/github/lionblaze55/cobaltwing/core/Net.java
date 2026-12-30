@@ -40,7 +40,7 @@ public final class Net {
 
     public static final int GAME_PORT = 47011, BEACON_PORT = 47012, MAX_HUMANS = 8, MAX_SHIPS = 16;
     private static final short MAGIC = (short) 0xC0B1;
-    private static final byte VERSION = 7;
+    private static final byte VERSION = 8;
     private static final byte T_HELLO = 1, T_LOBBY = 2, T_INPUT = 3, T_SNAP = 4, T_BEACON = 5, T_BYE = 6;
     private static final int MTU = 1300;
     private static final float TIMEOUT = 6f;
@@ -345,7 +345,7 @@ public final class Net {
             b.putShort((short) (s.rot.x * 32767)).putShort((short) (s.rot.y * 32767)).putShort((short) (s.rot.z * 32767)).putShort((short) (s.rot.w * 32767));
             b.putShort((short) s.vel.x).putShort((short) s.vel.y).putShort((short) s.vel.z);
             b.putShort((short) s.hull).putShort((short) s.shield);
-            b.put((byte) s.ammo).put((byte) s.evades).put((byte) s.batteries).put((byte) (s.fuel * 100));
+            b.put((byte) s.ammo).put((byte) s.evades).put((byte) s.batteries).put((byte) (s.fuel * 100)).put((byte) (s.reload * 5)).put((byte) (s.heat * 100)).put((byte) Math.ceil(s.ventT * 25));
             b.putShort((short) s.target).put((byte) (s.lockT * 100));
             b.putShort((short) s.kills).putShort((short) s.deaths).put((byte) (s.respawnT * 10));
             b.put((byte) Math.max(0, s.cloakCd));
@@ -493,7 +493,7 @@ public final class Net {
             Quat q = new Quat(b.getShort() / 32767f, b.getShort() / 32767f, b.getShort() / 32767f, b.getShort() / 32767f).normalize();
             float vx = b.getShort(), vy = b.getShort(), vz = b.getShort();
             float hull = b.getShort(), shield = b.getShort();
-            int ammo = b.get(), ev = b.get(), bat = b.get(); float fuel = b.get() / 100f;
+            int ammo = b.get(), ev = b.get(), bat = b.get(); float fuel = b.get() / 100f, reload = b.get() / 5f, heat = b.get() / 100f, vent = b.get() / 25f;
             int target = b.getShort(); float lock = b.get() / 100f;
             int kills = b.getShort(), deaths = b.getShort(); float respawn = (b.get() & 255) / 10f;
             float cloakCd = b.get();
@@ -503,7 +503,8 @@ public final class Net {
             s.active = true;
             s.alive = (flags & 1) != 0; s.cloakT = (flags & 2) != 0 ? 1 : 0; s.boosting = (flags & 4) != 0; s.ace = (flags & 8) != 0;
             if (hull < s.hull || shield < s.shield - 1) s.hitFlash = 1;
-            s.hull = hull; s.shield = shield; s.ammo = ammo; s.evades = ev; s.batteries = bat; s.fuel = fuel;
+            s.hull = hull; s.shield = shield; s.ammo = ammo; s.evades = ev; s.batteries = bat; s.fuel = fuel; s.reload = reload; s.heat = heat;
+            if (vent == 0 || Math.abs(vent - s.ventT) > .15f) s.ventT = vent; // It runs smoothly here in between.
             s.target = target; s.lockT = lock; s.kills = kills; s.deaths = deaths; s.respawnT = respawn; s.cloakCd = cloakCd;
             s.netPos.set(x, y, z); s.netVel.set(vx, vy, vz); s.netRot.set(q);
             if (s.alive && !wasAlive) { // Just spawned: jump there instead of sliding across the map.
@@ -519,10 +520,8 @@ public final class Net {
         }
 
         private static void syncFlightAngles(Ship s, Quat q) {
-            V3 f = q.forward();
-            s.yaw = (float) Math.atan2(-f.x, -f.z);
-            s.pitch = (float) Math.asin(V3.clamp(f.y, -1, 1));
-            s.bank = 0;
+            World.level(s, q); s.bank = 0;
+            if (Math.abs(s.over) < 1.4f) s.over = 0; // That much is only its bank.
         }
 
         /** Advance visuals between snapshots. Call at the fixed simulation rate, before world.step(). */

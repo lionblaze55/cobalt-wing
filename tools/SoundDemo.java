@@ -21,7 +21,7 @@ public class SoundDemo {
         }
     }
     static final String[] NAMES = {"pulse", "beam", "scatter", "boom", "big-boom", "hull-hit", "launch", "roll", "lock", "locked", "warn", "click", "thunder", "enemy", "boost", "tick-shield", "kill", "shield-hit",
-        "tick-hull", "pop", "torpedo", "boost-end", "deny", "confirm", "radio", "edge", "award", "shield-down", "shield-up", "cell", "cloak", "spawn", "death", "alarm", "bump", "whiz", "enemy-locking", "enemy-locked"};
+        "tick-hull", "pop", "torpedo", "boost-end", "deny", "confirm", "radio", "edge", "award", "shield-down", "shield-up", "cell", "cloak", "spawn", "death", "alarm", "bump", "whiz", "enemy-locking", "enemy-locked", "overheat", "reset", "cooled"};
 
     public static void main(String[] a) throws Exception {
         File dir = new File(a.length > 0 ? a[0] : "sounds"); dir.mkdirs();

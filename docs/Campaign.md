@@ -50,7 +50,7 @@ uploads it.
 
 ## Kills pay
 
-Destroying an enemy restores part of your shield, a couple of missiles and your boost. Kills within ten seconds of
+Destroying an enemy restores part of your shield, one missile and your boost. Kills within ten seconds of
 each other restore more.
 
 From the fifth mission on, the last wave is led by a named ace: a better shot in a tougher ship, marked in amber.

@@ -23,8 +23,8 @@ remember their own choice, so the rows show whichever one you are using.
 
 | Control | What it does |
 |---|---|
-| Gun button (bottom right) | Hold to fire. |
-| Missile button | Fires a missile. It lights up white when you have a lock. The number is what's left. |
+| Gun button (bottom right) | Hold to fire. The ring around it shows the heat. After overheating, lift and tap it in the green for a [quick reset](Ships-and-loadouts.md#guns). |
+| Missile button | Fires a missile. It lights up white when you have a lock. The number is what's left, and the ring shows the next one coming back. |
 | ROLL | A barrel roll toward the side you are steering. It slides the ship about 20 meters, shakes off missiles and breaks any lock on you. Rolls recharge. With tilt controls, shaking the phone back and forth does the same, unless you turn SHAKE TO ROLL off in Settings. |
 | BOOST | A burst of speed. Hold it, or tap it once and it runs until the tank is empty or you tap again. The tank refills afterwards. It is above the missile button with tilt, and on the right with the stick. |
 | Speed gauge (right edge) | Slide to change speed. Slower ships turn tighter. The top segment is also boost. |
@@ -46,6 +46,10 @@ Bring an enemy inside the ring and white brackets close in on it. They flash whi
 second for a homing missile, then hold steady. If the enemy slips out of the ring the lock drains away instead of
 resetting. Torpedoes don't lock: aim them.
 
+Nothing locks through solid things. If a rock, a hull, a wreck or a hill comes between you and your target, the missile
+lock breaks at once, the box ahead of the target turns amber and BLOCKED shows under it. The same goes for enemies
+locking on to you, so cover works.
+
 ## When they lock on to you
 
 Before an enemy can fire a missile at you, it has to hold you in its own ring for about a second. While it does, you
@@ -63,5 +67,6 @@ others hold off for a while: 25 seconds on Cadet, 16 on Pilot and 9 on Ace.
 
 Each ship can fly either way. Choose in the hangar or on the mission briefing.
 
-- **Interceptor:** bank to turn. The horizon stays level, so you always know which way is up.
+- **Interceptor:** bank to turn. The horizon stays level, so you always know which way is up. Pull right over the top
+  to loop. Let go and the ship rolls itself level again.
 - **Fighter:** roll until the enemy is above you, then pull back toward them. It's harder, but turns 20% faster.

@@ -116,7 +116,7 @@ public final class Bot {
         float slop = s.goal >= World.BODY_ID ? 40 : 16 + (1 - skill) * 18;
         if (isCombat && !extending && !breaking && s.jinkT <= 0 && s.dodgeT <= 0 && nose > .85f && miss < slop && dist < rangeOf(s) && skill > 0 && (s.goal < 0 || s.goal >= World.BODY_ID || !w.ships.get(s.goal).human || w.mayShoot(s, w.ships.get(s.goal)))) {
             // Skill trims trigger discipline: weak bots fire in rhythmic bursts with gaps.
-            if ((w.tick + s.id * 37) % 90 < 40 + skill * 50) btn |= World.BTN_FIRE;
+            if (s.heat < .9f && (w.tick + s.id * 37) % 90 < 40 + skill * 50) btn |= World.BTN_FIRE;
         }
         if (s.lockT >= 1 && s.ammo > 0 && dist < 1000 && s.missileCd <= 0 && (w.tick + s.id * 37) % 300 < 2 && skill > 0) btn |= World.BTN_MISSILE; // Locks are quick, so bots pace their shots.
         boolean person = s.target >= 0 && s.target < World.BODY_ID && w.ships.get(s.target).human;
