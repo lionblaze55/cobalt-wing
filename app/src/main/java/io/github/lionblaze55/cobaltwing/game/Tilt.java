@@ -12,16 +12,25 @@ public final class Tilt {
 
     /** Keeps an angle between minus and plus half a turn. Without this, playing on your back flips the controls. */
     private static float wrap(float a) {
-        while (a > Math.PI) a -= 2 * (float) Math.PI;
-        while (a < -Math.PI) a += 2 * (float) Math.PI;
+        while (a > Math.PI) {
+            a -= 2 * (float) Math.PI;
+        }
+        while (a < -Math.PI) {
+            a += 2 * (float) Math.PI;
+        }
         return a;
     }
 
-    /** ux, uy, uz: which way is up, seen from the phone. flipped: the screen is turned the other way round (rotation 270). */
+    /**
+     * ux, uy, uz: which way is up, seen from the phone. flipped: the screen is turned the other way round (rotation
+     * 270).
+     */
     public void feed(float ux, float uy, float uz, boolean flipped, long time) {
         float sx = flipped ? uy : -uy, sy = flipped ? -ux : ux;
-        float roll = (float) Math.atan2(-sx, Math.sqrt(sy * sy + uz * uz)); // Turn the phone like a wheel. Right edge down is positive.
-        float pitch = (float) Math.atan2(uz, sy); // 0 is upright facing you. Larger is lying flatter.
+        // Turn the phone like a wheel. Right edge down is positive.
+        float roll = (float) Math.atan2(-sx, Math.sqrt(sy * sy + uz * uz));
+        // 0 is upright facing you. Larger is lying flatter.
+        float pitch = (float) Math.atan2(uz, sy);
         // Light smoothing removes hand tremor. It works by time, so it feels the same whatever rate the sensor runs at.
         // A clock that jumps back, which some sensors do, must not freeze the steering.
         float gap = time > last ? Math.min(.2f, (time - last) / 1e9f) : .01f;
@@ -30,11 +39,19 @@ public final class Tilt {
         rawRoll += (roll - rawRoll) * k;
         rawPitch = wrap(rawPitch + wrap(pitch - rawPitch) * k);
         have = true;
-        if (needCenter) { // However the phone is held now is level flight. A roll beyond 23 degrees is more likely a turn.
-            neutralPitch = pitch; neutralRoll = Math.abs(roll) < .4f ? roll : 0; rawPitch = pitch; rawRoll = roll; needCenter = false;
+        if (needCenter) {
+            // However the phone is held now is level flight. A roll beyond 23 degrees is more likely a turn.
+            neutralPitch = pitch;
+            neutralRoll = Math.abs(roll) < .4f ? roll : 0;
+            rawPitch = pitch;
+            rawRoll = roll;
+            needCenter = false;
         }
     }
-    public void center() { needCenter = true; }
+
+    public void center() {
+        needCenter = true;
+    }
 
     /** {pitch, roll} away from neutral, in radians. The top edge toward you climbs. */
     public float[] read() {
@@ -44,11 +61,16 @@ public final class Tilt {
     }
 
     // ---- Shaking ---------------------------------------------------------------------------
-    private float jx, jy, jz; private long joltAt = Long.MIN_VALUE / 2, shakenAt = Long.MIN_VALUE / 2;
-    private volatile boolean shaken; private volatile long quietUntil = Long.MIN_VALUE / 2;
+    private float jx, jy, jz;
+    private long joltAt = Long.MIN_VALUE / 2, shakenAt = Long.MIN_VALUE / 2;
+    private volatile boolean shaken;
+    private volatile long quietUntil = Long.MIN_VALUE / 2;
 
     /** The game is about to vibrate the phone until then. What the sensor feels meanwhile is not a shake. */
-    public void deafUntil(long time) { quietUntil = Math.max(quietUntil, time); joltAt = Long.MIN_VALUE / 2; }
+    public void deafUntil(long time) {
+        quietUntil = Math.max(quietUntil, time);
+        joltAt = Long.MIN_VALUE / 2;
+    }
 
     /**
      * Acceleration without gravity. A shake is two sharp jolts in opposite directions within a third of a second:
@@ -56,16 +78,31 @@ public final class Tilt {
      * faster than a hand can, so a reversal within 45 ms means the motor is running and nothing counts for a while.
      */
     public void jolt(float x, float y, float z, long time) {
-        if (x * x + y * y + z * z < 15f * 15f || time < quietUntil) return;
+        if (x * x + y * y + z * z < 15f * 15f || time < quietUntil) {
+            return;
+        }
         boolean turned = x * jx + y * jy + z * jz < 0;
-        if (turned && time - joltAt < 45000000L) { quietUntil = time + 200000000L; joltAt = Long.MIN_VALUE / 2; return; }
+        if (turned && time - joltAt < 45000000L) {
+            quietUntil = time + 200000000L;
+            joltAt = Long.MIN_VALUE / 2;
+            return;
+        }
         boolean back = turned && time - joltAt < 330000000L;
-        jx = x; jy = y; jz = z; joltAt = time;
-        if (back && time - shakenAt > 900000000L) { shakenAt = time; shaken = true; }
+        jx = x;
+        jy = y;
+        jz = z;
+        joltAt = time;
+        if (back && time - shakenAt > 900000000L) {
+            shakenAt = time;
+            shaken = true;
+        }
     }
+
     /** True once after a shake. An old one, from a menu, doesn't count. */
     public boolean takeShake(long now) {
-        if (!shaken) return false;
+        if (!shaken) {
+            return false;
+        }
         shaken = false;
         return now - shakenAt < 400000000L;
     }

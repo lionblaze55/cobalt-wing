@@ -1,5 +1,6 @@
-# Runs the game and updater tests and builds the app on every push and pull request, and keeps the debug APK
-# as a downloadable artifact.
+# Runs the tests, checks the layout of the code, builds the app and looks inside it, on every push and pull request.
+# Keeps the debug APK as a downloadable artifact. It also runs once a month, so that a change in the outside world (a new
+# build machine, a tool that is gone) shows up while it is still small.
 name: Build
 
 on:
@@ -7,6 +8,8 @@ on:
     branches: [main]
     paths-ignore: ["site/**", "docs/**", "*.md"]
   pull_request:
+  schedule:
+    - cron: "17 5 3 * *"
   workflow_dispatch:
 
 permissions:
@@ -16,27 +19,34 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        # The version the game is written for, and the next one, to hear early about what will break.
+        java: [21, 25]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
-          java-version: 17
+          java-version: ${{ matrix.java }}
       # v5 on purpose: from v6 its caching isn't open source and has its own terms
       - uses: gradle/actions/setup-gradle@v5
       - name: Build and test
         run: |
           set -o pipefail
           sh tools/verify.sh 2>&1 | tee /tmp/build.log
-          ./gradlew --no-daemon testDebugUnitTest lintDebug assembleDebug 2>&1 | tee -a /tmp/build.log
+          ./gradlew --no-daemon checkFormat testDebugUnitTest lintDebug assembleDebug assembleRelease 2>&1 | tee -a /tmp/build.log
+          sh tools/check-apk.sh app/build/outputs/apk/release/app-release.apk 2>&1 | tee -a /tmp/build.log
       - name: Publish the log to the ci-logs branch
-        if: failure() && github.event_name != 'pull_request'
+        if: failure() && github.event_name != 'pull_request' && matrix.java == 21
         run: |
           mkdir -p /tmp/logs && cp /tmp/build.log /tmp/logs/ && cp -r app/build/test-results app/build/reports /tmp/logs/ 2>/dev/null || true
           cd /tmp/logs && git init -q -b ci-logs && git add -A
           git -c user.name="github-actions" -c user.email="github-actions@users.noreply.github.com" commit -q -m "Build log"
           git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" ci-logs
       - uses: actions/upload-artifact@v7
+        if: matrix.java == 21
         with:
           name: cobalt-wing-debug-apk
           path: app/build/outputs/apk/debug/*.apk

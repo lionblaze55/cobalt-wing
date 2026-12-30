@@ -12,21 +12,18 @@ import android.net.wifi.WifiManager;
 import android.net.wifi.WpsInfo;
 import android.net.wifi.p2p.WifiP2pConfig;
 import android.net.wifi.p2p.WifiP2pDevice;
-import android.net.wifi.p2p.WifiP2pInfo;
 import android.net.wifi.p2p.WifiP2pManager;
 import android.os.Handler;
 import android.os.Looper;
-
+import io.github.lionblaze55.cobaltwing.game.Platform;
 import java.net.InetAddress;
 import java.util.ArrayList;
 import java.util.List;
 
-import io.github.lionblaze55.cobaltwing.game.Platform;
-
 /**
  * Connects phones directly with Wi-Fi Direct: no router, hotspot, server or internet. The host forms a group
  * and becomes its owner, and joining phones get a link to the owner's address. After that the game's
- * ordinary UDP traffic (see Net) runs over that link.
+ * ordinary UDP traffic (see net.Protocol) runs over that link.
  */
 final class WifiDirect {
     private final Activity activity;
@@ -41,20 +38,28 @@ final class WifiDirect {
     private WifiManager.MulticastLock multicast;
 
     private final BroadcastReceiver receiver = new BroadcastReceiver() {
-        @Override public void onReceive(Context c, Intent i) {
+        @Override
+        public void onReceive(Context c, Intent i) {
             String a = i.getAction();
-            if (WifiP2pManager.WIFI_P2P_PEERS_CHANGED_ACTION.equals(a)) refreshPeers();
-            else if (WifiP2pManager.WIFI_P2P_CONNECTION_CHANGED_ACTION.equals(a)) refreshConnection();
-            else if (WifiP2pManager.WIFI_P2P_STATE_CHANGED_ACTION.equals(a)) {
+            if (WifiP2pManager.WIFI_P2P_PEERS_CHANGED_ACTION.equals(a)) {
+                refreshPeers();
+            } else if (WifiP2pManager.WIFI_P2P_CONNECTION_CHANGED_ACTION.equals(a)) {
+                refreshConnection();
+            } else if (WifiP2pManager.WIFI_P2P_STATE_CHANGED_ACTION.equals(a)) {
                 int s = i.getIntExtra(WifiP2pManager.EXTRA_WIFI_STATE, -1);
-                if (s == WifiP2pManager.WIFI_P2P_STATE_DISABLED) status = "TURN ON WI-FI TO PLAY NEARBY";
+                if (s == WifiP2pManager.WIFI_P2P_STATE_DISABLED) {
+                    status = "TURN ON WI-FI TO PLAY NEARBY";
+                }
             }
         }
     };
 
     private final Runnable rescan = new Runnable() {
-        @Override public void run() {
-            if (!active) return;
+        @Override
+        public void run() {
+            if (!active) {
+                return;
+            }
             discover();
             handler.postDelayed(this, 12000);
         }
@@ -65,17 +70,25 @@ final class WifiDirect {
         manager = (WifiP2pManager) a.getSystemService(Context.WIFI_P2P_SERVICE);
         channel = manager == null ? null : manager.initialize(a, Looper.getMainLooper(), null);
         WifiManager wm = (WifiManager) a.getApplicationContext().getSystemService(Context.WIFI_SERVICE);
-        if (wm != null) { multicast = wm.createMulticastLock("cobaltwing"); multicast.setReferenceCounted(false); }
+        if (wm != null) {
+            multicast = wm.createMulticastLock("cobaltwing");
+            multicast.setReferenceCounted(false);
+        }
     }
 
     static String neededPermission() {
         // The app targets API 32, so Android uses the location permission for Wi-Fi Direct on every version.
         return Manifest.permission.ACCESS_FINE_LOCATION;
     }
-    private boolean allowed() { return activity.checkSelfPermission(neededPermission()) == PackageManager.PERMISSION_GRANTED; }
+
+    private boolean allowed() {
+        return activity.checkSelfPermission(neededPermission()) == PackageManager.PERMISSION_GRANTED;
+    }
 
     void resume() {
-        if (registered) return;
+        if (registered) {
+            return;
+        }
         IntentFilter f = new IntentFilter();
         f.addAction(WifiP2pManager.WIFI_P2P_STATE_CHANGED_ACTION);
         f.addAction(WifiP2pManager.WIFI_P2P_PEERS_CHANGED_ACTION);
@@ -84,75 +97,140 @@ final class WifiDirect {
         activity.registerReceiver(receiver, f);
         registered = true;
     }
+
     void pause() {
-        if (registered) { activity.unregisterReceiver(receiver); registered = false; }
+        if (registered) {
+            activity.unregisterReceiver(receiver);
+            registered = false;
+        }
     }
 
     @SuppressLint("MissingPermission")
     void startHost() {
-        active = true; hosting = true; owner = null;
+        active = true;
+        hosting = true;
+        owner = null;
         takeMulticast();
-        handler.post(new Runnable() { @Override public void run() {
-            if (manager == null) { status = "SHARED WI-FI ONLY: THIS PHONE HAS NO WI-FI DIRECT"; return; }
-            if (!allowed()) { status = "ALLOW LOCATION FOR WI-FI DIRECT. SHARED WI-FI STILL WORKS."; return; }
+        handler.post(() -> {
+            if (manager == null) {
+                status = "SHARED WI-FI ONLY: THIS PHONE HAS NO WI-FI DIRECT";
+                return;
+            }
+            if (!allowed()) {
+                status = "ALLOW LOCATION FOR WI-FI DIRECT. SHARED WI-FI STILL WORKS.";
+                return;
+            }
             status = "STARTING WI-FI DIRECT";
             // Clear any stale group first, then form a new one with this phone as owner.
             manager.removeGroup(channel, new WifiP2pManager.ActionListener() {
-                @Override public void onSuccess() { createGroup(); }
-                @Override public void onFailure(int reason) { createGroup(); }
+                @Override
+                public void onSuccess() {
+                    createGroup();
+                }
+
+                @Override
+                public void onFailure(int reason) {
+                    createGroup();
+                }
             });
-        } });
+        });
     }
 
     @SuppressLint("MissingPermission")
     private void createGroup() {
         try {
             manager.createGroup(channel, new WifiP2pManager.ActionListener() {
-                @Override public void onSuccess() {
+                @Override
+                public void onSuccess() {
                     status = "WI-FI DIRECT READY. WAITING FOR PILOTS.";
-                    handler.removeCallbacks(rescan); handler.post(rescan); // Staying in discovery keeps this phone visible.
+                    // Staying in discovery keeps this phone visible.
+                    handler.removeCallbacks(rescan);
+                    handler.post(rescan);
                 }
-                @Override public void onFailure(int reason) { status = "WI-FI DIRECT FAILED (" + reason + "). SHARED WI-FI STILL WORKS."; }
+
+                @Override
+                public void onFailure(int reason) {
+                    status = "WI-FI DIRECT FAILED (" + reason + "). SHARED WI-FI STILL WORKS.";
+                }
             });
-        } catch (SecurityException e) { status = "ALLOW LOCATION FOR WI-FI DIRECT"; }
+        } catch (SecurityException e) {
+            status = "ALLOW LOCATION FOR WI-FI DIRECT";
+        }
     }
 
     void startScan() {
-        active = true; hosting = false; owner = null;
+        active = true;
+        hosting = false;
+        owner = null;
         takeMulticast();
-        synchronized (lock) { peers.clear(); }
-        handler.post(new Runnable() { @Override public void run() {
-            if (manager == null) { status = "SHARED WI-FI ONLY: THIS PHONE HAS NO WI-FI DIRECT"; return; }
-            if (!allowed()) { status = "ALLOW LOCATION TO FIND PHONES. SHARED WI-FI STILL WORKS."; return; }
+        synchronized (lock) {
+            peers.clear();
+        }
+        handler.post(() -> {
+            if (manager == null) {
+                status = "SHARED WI-FI ONLY: THIS PHONE HAS NO WI-FI DIRECT";
+                return;
+            }
+            if (!allowed()) {
+                status = "ALLOW LOCATION TO FIND PHONES. SHARED WI-FI STILL WORKS.";
+                return;
+            }
             status = "SEARCHING. KEEP LOCATION AND WI-FI ON.";
-            handler.removeCallbacks(rescan); handler.post(rescan);
-        } });
+            handler.removeCallbacks(rescan);
+            handler.post(rescan);
+        });
     }
 
     @SuppressLint("MissingPermission")
     private void discover() {
-        if (manager == null || !allowed()) return;
+        if (manager == null || !allowed()) {
+            return;
+        }
         try {
             scanning = true;
             manager.discoverPeers(channel, new WifiP2pManager.ActionListener() {
-                @Override public void onSuccess() {}
-                @Override public void onFailure(int reason) { if (!hosting) status = "SEARCH BUSY (" + reason + "). RETRYING."; }
+                @Override
+                public void onSuccess() {}
+
+                @Override
+                public void onFailure(int reason) {
+                    if (!hosting) {
+                        status = "SEARCH BUSY (" + reason + "). RETRYING.";
+                    }
+                }
             });
-        } catch (SecurityException e) { status = "ALLOW LOCATION TO FIND PHONES"; }
+        } catch (SecurityException e) {
+            status = "ALLOW LOCATION TO FIND PHONES";
+        }
     }
 
     @SuppressLint("MissingPermission")
     private void refreshPeers() {
-        if (manager == null || !allowed()) return;
+        if (manager == null || !allowed()) {
+            return;
+        }
         try {
-            manager.requestPeers(channel, new WifiP2pManager.PeerListListener() { @Override public void onPeersAvailable(android.net.wifi.p2p.WifiP2pDeviceList list) {
+            manager.requestPeers(channel, (WifiP2pManager.PeerListListener) list -> {
                 ArrayList<Platform.Peer> next = new ArrayList<>();
                 // Group owners first: those are the phones that are hosting.
-                for (WifiP2pDevice d : list.getDeviceList()) if (d.isGroupOwner()) next.add(new Platform.Peer(clean(d.deviceName), d.deviceAddress, true));
-                for (WifiP2pDevice d : list.getDeviceList()) if (!d.isGroupOwner()) next.add(new Platform.Peer(clean(d.deviceName), d.deviceAddress, false));
-                synchronized (lock) { peers.clear(); peers.addAll(next); }
-            } });
-        } catch (SecurityException e) { /* Permission was revoked; the status line already asks. */ }
+                for (WifiP2pDevice d : list.getDeviceList()) {
+                    if (d.isGroupOwner()) {
+                        next.add(new Platform.Peer(clean(d.deviceName), d.deviceAddress, true));
+                    }
+                }
+                for (WifiP2pDevice d : list.getDeviceList()) {
+                    if (!d.isGroupOwner()) {
+                        next.add(new Platform.Peer(clean(d.deviceName), d.deviceAddress, false));
+                    }
+                }
+                synchronized (lock) {
+                    peers.clear();
+                    peers.addAll(next);
+                }
+            });
+        } catch (SecurityException e) {
+            /* Permission was revoked; the status line already asks. */
+        }
     }
 
     private static String clean(String s) {
@@ -160,56 +238,102 @@ final class WifiDirect {
         return t.length() > 24 ? t.substring(0, 24) : t;
     }
 
-    List<Platform.Peer> peers() { synchronized (lock) { return new ArrayList<>(peers); } }
+    List<Platform.Peer> peers() {
+        synchronized (lock) {
+            return new ArrayList<>(peers);
+        }
+    }
 
     @SuppressLint("MissingPermission")
     void connect(final String address) {
-        handler.post(new Runnable() { @Override public void run() {
-            if (manager == null || !allowed()) return;
+        handler.post(() -> {
+            if (manager == null || !allowed()) {
+                return;
+            }
             WifiP2pConfig c = new WifiP2pConfig();
             c.deviceAddress = address;
             c.wps.setup = WpsInfo.PBC;
-            c.groupOwnerIntent = 0; // The host owns the group, and owner address is where the game runs.
+            // The host owns the group, and owner address is where the game runs.
+            c.groupOwnerIntent = 0;
             status = "CONNECTING. THE HOST MAY NEED TO ACCEPT.";
             try {
                 manager.connect(channel, c, new WifiP2pManager.ActionListener() {
-                    @Override public void onSuccess() {}
-                    @Override public void onFailure(int reason) { status = "CONNECTION FAILED (" + reason + "). TAP THE PHONE TO RETRY."; }
+                    @Override
+                    public void onSuccess() {}
+
+                    @Override
+                    public void onFailure(int reason) {
+                        status = "CONNECTION FAILED (" + reason + "). TAP THE PHONE TO RETRY.";
+                    }
                 });
-            } catch (SecurityException e) { status = "ALLOW LOCATION TO CONNECT"; }
-        } });
+            } catch (SecurityException e) {
+                status = "ALLOW LOCATION TO CONNECT";
+            }
+        });
     }
 
     private void refreshConnection() {
-        if (manager == null) return;
-        manager.requestConnectionInfo(channel, new WifiP2pManager.ConnectionInfoListener() { @Override public void onConnectionInfoAvailable(WifiP2pInfo info) {
-            if (info == null || !info.groupFormed) { owner = null; return; }
-            if (info.isGroupOwner) { if (hosting) status = "WI-FI DIRECT READY. WAITING FOR PILOTS."; }
-            else { owner = info.groupOwnerAddress; status = "CONNECTED WITH WI-FI DIRECT"; }
-        } });
+        if (manager == null) {
+            return;
+        }
+        manager.requestConnectionInfo(channel, info -> {
+            if (info == null || !info.groupFormed) {
+                owner = null;
+                return;
+            }
+            if (info.isGroupOwner) {
+                if (hosting) {
+                    status = "WI-FI DIRECT READY. WAITING FOR PILOTS.";
+                }
+            } else {
+                owner = info.groupOwnerAddress;
+                status = "CONNECTED WITH WI-FI DIRECT";
+            }
+        });
     }
 
-    InetAddress ownerAddress() { return owner; }
-    String status() { return status; }
+    InetAddress ownerAddress() {
+        return owner;
+    }
 
-    private void takeMulticast() { if (multicast != null && !multicast.isHeld()) multicast.acquire(); }
+    String status() {
+        return status;
+    }
+
+    private void takeMulticast() {
+        if (multicast != null && !multicast.isHeld()) {
+            multicast.acquire();
+        }
+    }
 
     void stop() {
         boolean was = active;
-        active = false; hosting = false; owner = null; scanning = false;
+        active = false;
+        hosting = false;
+        owner = null;
+        scanning = false;
         handler.removeCallbacks(rescan);
-        if (multicast != null && multicast.isHeld()) multicast.release();
-        synchronized (lock) { peers.clear(); }
+        if (multicast != null && multicast.isHeld()) {
+            multicast.release();
+        }
+        synchronized (lock) {
+            peers.clear();
+        }
         status = "";
-        if (!was || manager == null) return;
-        handler.post(new Runnable() { @Override public void run() {
+        if (!was || manager == null) {
+            return;
+        }
+        handler.post(() -> {
             WifiP2pManager.ActionListener quiet = new WifiP2pManager.ActionListener() {
-                @Override public void onSuccess() {}
-                @Override public void onFailure(int reason) {}
+                @Override
+                public void onSuccess() {}
+
+                @Override
+                public void onFailure(int reason) {}
             };
             manager.stopPeerDiscovery(channel, quiet);
             manager.cancelConnect(channel, quiet);
             manager.removeGroup(channel, quiet);
-        } });
+        });
     }
 }

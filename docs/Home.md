@@ -18,6 +18,7 @@ connect phones directly and play with friends nearby.
 - [Architecture](Architecture.md): how the code is laid out.
 - [Building and testing](Building-and-testing.md)
 - [Releasing](Releasing.md)
+- [Upkeep](Upkeep.md): what to check and update once a year.
 
 Cobalt Wing is free software under the GPL-3.0. The source is on
 [GitHub](https://github.com/lionblaze55/cobalt-wing).

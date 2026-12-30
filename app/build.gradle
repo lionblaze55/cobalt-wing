@@ -1,3 +1,6 @@
+import javax.inject.Inject
+import org.gradle.process.ExecOperations
+
 plugins {
     id "com.android.application"
 }
@@ -7,44 +10,93 @@ plugins {
 def keystore = System.getenv("COBALTWING_KEYSTORE")
 
 android {
-    namespace "io.github.lionblaze55.cobaltwing"
-    compileSdk 35
+    namespace = "io.github.lionblaze55.cobaltwing"
+    compileSdk = 37
 
     defaultConfig {
-        applicationId "io.github.lionblaze55.cobaltwing"
-        minSdk 26
+        applicationId = "io.github.lionblaze55.cobaltwing"
+        minSdk = 26
         // From 33 on, Wi-Fi Direct needs a different permission and has to be tested again on real phones first.
-        targetSdk 32
-        versionCode 19
-        versionName "0.15.0"
+        targetSdk = 32
+        versionCode = 20
+        versionName = "0.16.0"
     }
 
     signingConfigs {
         if (keystore) release {
-            storeFile file(keystore)
-            storePassword System.getenv("COBALTWING_KEYSTORE_PASSWORD")
-            keyAlias System.getenv("COBALTWING_KEY_ALIAS")
-            keyPassword System.getenv("COBALTWING_KEY_PASSWORD")
+            storeFile = file(keystore)
+            storePassword = System.getenv("COBALTWING_KEYSTORE_PASSWORD")
+            keyAlias = System.getenv("COBALTWING_KEY_ALIAS")
+            keyPassword = System.getenv("COBALTWING_KEY_PASSWORD")
         }
     }
 
     buildTypes {
         release {
-            minifyEnabled false
-            signingConfig keystore ? signingConfigs.release : signingConfigs.debug
+            minifyEnabled = false
+            signingConfig = keystore ? signingConfigs.release : signingConfigs.debug
         }
     }
 
     compileOptions {
-        sourceCompatibility JavaVersion.VERSION_1_8
-        targetCompatibility JavaVersion.VERSION_1_8
+        sourceCompatibility = JavaVersion.VERSION_21
+        targetCompatibility = JavaVersion.VERSION_21
     }
 
     lint { disable "ExpiredTargetSdkVersion" } // Google Play's rule; the game is not on Google Play.
 }
 
-// The game itself has no dependencies on purpose: nothing but the Android framework. These are for the unit tests.
+// ---- Sound effects ----
+// They are made by code (tools/sounds) when the app is built, so that the phone only has to load them.
+def recipes = tasks.register("compileSounds", JavaCompile) {
+    source = files("../tools/sounds", "src/main/java/io/github/lionblaze55/cobaltwing/sound",
+            "src/main/java/io/github/lionblaze55/cobaltwing/core").asFileTree.matching { include "**/*.java" }
+    classpath = files()
+    destinationDirectory = layout.buildDirectory.dir("sounds/classes")
+    options.release = 21
+}
+
+abstract class MakeSounds extends DefaultTask {
+    @Classpath abstract ConfigurableFileCollection getClasses()
+    @OutputDirectory abstract DirectoryProperty getOutput()
+    @Inject abstract ExecOperations getExec()
+
+    @TaskAction void run() {
+        exec.javaexec {
+            classpath = classes
+            mainClass = "io.github.lionblaze55.cobaltwing.sound.MakeSounds"
+            args output.get().asFile
+        }
+    }
+}
+
+def makeSounds = tasks.register("makeSounds", MakeSounds) { classes.from(recipes) }
+androidComponents.onVariants(androidComponents.selector().all()) { variant ->
+    variant.sources.resources.addGeneratedSourceDirectory(makeSounds) { it.output }
+}
+
+// ---- One way to lay out code ----
+// ./gradlew format rewrites the Java files, and checkFormat (part of check) fails if one is out of line.
+configurations { formatter }
+["format": ["--replace"], "checkFormat": ["--dry-run", "--set-exit-if-changed"]].each { name, options ->
+    tasks.register(name, JavaExec) {
+        def sources = fileTree("src") { include "**/*.java" } + fileTree("../tools") { include "**/*.java" }
+        inputs.files(sources)
+        classpath = configurations.formatter
+        mainClass = "com.palantir.javaformat.java.Main"
+        jvmArgs = ["api", "code", "file", "parser", "tree", "util"].collect {
+            "--add-exports=jdk.compiler/com.sun.tools.javac.$it=ALL-UNNAMED"
+        }
+        args "--palantir", *options
+        args sources.files.sort()
+    }
+}
+tasks.named("check") { dependsOn "checkFormat" }
+
+// The game itself has no dependencies on purpose: nothing but the Android framework. These are for the unit tests and
+// the formatter above, and none of them end up in the app.
 dependencies {
+    formatter "com.palantir.javaformat:palantir-java-format:2.103.0"
     testImplementation "junit:junit:4.13.2"
-    testImplementation "org.json:json:20240303"
+    testImplementation "org.json:json:20261213"
 }

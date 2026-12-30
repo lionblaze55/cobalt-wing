@@ -1,5 +1,6 @@
 package io.github.lionblaze55.cobaltwing.android;
 
+import io.github.lionblaze55.cobaltwing.game.Update;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
@@ -10,12 +11,9 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
-
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
-
-import io.github.lionblaze55.cobaltwing.game.Update;
 
 /** Finds the latest release on GitHub and downloads its APK. Blocking: call it off the main thread. */
 final class Releases {
@@ -25,7 +23,9 @@ final class Releases {
     private String apkUrl;
     private long apkSize;
 
-    Releases(String latestUrl) { latest = latestUrl; }
+    Releases(String latestUrl) {
+        latest = latestUrl;
+    }
 
     /** Sets u to AVAILABLE if there is a release newer than installed, otherwise to CURRENT. */
     void check(String installed, Update u) throws IOException {
@@ -35,7 +35,9 @@ final class Releases {
             JSONArray assets = r.getJSONArray("assets");
             for (int i = 0; i < assets.length() && Update.isNewer(version, installed); i++) {
                 JSONObject a = assets.getJSONObject(i);
-                if (!a.getString("name").endsWith(".apk")) continue;
+                if (!a.getString("name").endsWith(".apk")) {
+                    continue;
+                }
                 apkUrl = a.getString("browser_download_url");
                 apkSize = a.optLong("size");
                 u.version = version;
@@ -44,24 +46,39 @@ final class Releases {
                 return;
             }
             u.state = Update.State.CURRENT;
-        } catch (JSONException e) { throw new IOException("GitHub's answer could not be read", e); }
+        } catch (JSONException e) {
+            throw new IOException("GitHub's answer could not be read", e);
+        }
     }
 
     /** Downloads the APK that check() found and compares it with the checksum published next to it. */
     void download(File to, Update u) throws IOException {
         MessageDigest sha;
-        try { sha = MessageDigest.getInstance("SHA-256"); } catch (NoSuchAlgorithmException e) { throw new IOException(e); }
+        try {
+            sha = MessageDigest.getInstance("SHA-256");
+        } catch (NoSuchAlgorithmException e) {
+            throw new IOException(e);
+        }
         HttpURLConnection c = open(apkUrl);
-        try (InputStream in = c.getInputStream(); OutputStream out = new FileOutputStream(to)) {
+        try (InputStream in = c.getInputStream();
+                OutputStream out = new FileOutputStream(to)) {
             long total = c.getContentLengthLong() > 0 ? c.getContentLengthLong() : apkSize, done = 0;
             byte[] buf = new byte[32 * 1024];
             for (int n; (n = in.read(buf)) >= 0; ) {
-                out.write(buf, 0, n); sha.update(buf, 0, n); done += n;
-                if (total > 0) u.progress = Math.min(1, done / (float) total);
+                out.write(buf, 0, n);
+                sha.update(buf, 0, n);
+                done += n;
+                if (total > 0) {
+                    u.progress = Math.min(1, done / (float) total);
+                }
             }
-        } finally { c.disconnect(); }
+        } finally {
+            c.disconnect();
+        }
         StringBuilder got = new StringBuilder();
-        for (byte b : sha.digest()) got.append(String.format("%02x", b));
+        for (byte b : sha.digest()) {
+            got.append(String.format("%02x", b));
+        }
         if (!text(apkUrl + ".sha256").trim().split("\\s+")[0].equals(got.toString())) {
             to.delete();
             throw new IOException("The download does not match its checksum");
@@ -73,9 +90,13 @@ final class Releases {
         try (InputStream in = c.getInputStream()) {
             ByteArrayOutputStream out = new ByteArrayOutputStream();
             byte[] buf = new byte[8192];
-            for (int n; (n = in.read(buf)) >= 0; ) out.write(buf, 0, n);
+            for (int n; (n = in.read(buf)) >= 0; ) {
+                out.write(buf, 0, n);
+            }
             return out.toString("UTF-8");
-        } finally { c.disconnect(); }
+        } finally {
+            c.disconnect();
+        }
     }
 
     private static HttpURLConnection open(String url) throws IOException {
@@ -83,7 +104,11 @@ final class Releases {
         c.setConnectTimeout(15000);
         c.setReadTimeout(30000);
         c.setRequestProperty("User-Agent", "CobaltWing (github.com/lionblaze55/cobalt-wing)");
-        if (c.getResponseCode() / 100 != 2) { int code = c.getResponseCode(); c.disconnect(); throw new IOException("HTTP " + code); }
+        if (c.getResponseCode() / 100 != 2) {
+            int code = c.getResponseCode();
+            c.disconnect();
+            throw new IOException("HTTP " + code);
+        }
         return c;
     }
 }

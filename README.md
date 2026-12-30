@@ -43,10 +43,10 @@ Android 8.0 or newer.
 ```
 ./gradlew assembleDebug        # the APK
 sh tools/verify.sh             # the game and network tests
-./gradlew testDebugUnitTest    # the updater tests
+./gradlew testDebugUnitTest    # the updater and sound tests
 ```
 
-It's plain Java and OpenGL ES with no libraries. See [Building and testing](docs/Building-and-testing.md) and
+It's plain Java 21 and OpenGL ES with no libraries, and needs JDK 21 or newer to build. See [Building and testing](docs/Building-and-testing.md) and
 [Architecture](docs/Architecture.md). The whole wiki is in [docs/](docs/Home.md).
 
 ## Support

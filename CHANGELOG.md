@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.16.0
+
+- **The touch stick stays put.** It still appears wherever your thumb lands, but it no longer slides along when you push past
+  its edge, so center and full turn stay in the same place until you let go. If a palm rests on the screen too, the finger
+  that moves most steers.
+- **Faster start.** The sound effects come ready-made with the app. Before, the phone made them all again every time you
+  opened the game, and the first ones could be missing. The app is about 5 MB for it.
+- **The code was reorganized** to make it easier to keep going for years: a current Java and current build tools, one
+  layout for all of it, files split by topic, and more checks before a release. Flying, fighting and looks are the same.
+- 0.16.0 and 0.15.0 can play together.
+
 ## 0.15.0
 
 - **A proper leaderboard after every match:** kills, ships lost, damage, how many shots hit and best streak for every pilot,

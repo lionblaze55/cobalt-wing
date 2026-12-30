@@ -1,45 +1,64 @@
 package io.github.lionblaze55.cobaltwing.game;
 
-import java.util.ArrayList;
-
 import io.github.lionblaze55.cobaltwing.core.Daily;
-import io.github.lionblaze55.cobaltwing.core.Data;
-import io.github.lionblaze55.cobaltwing.core.Net;
+import io.github.lionblaze55.cobaltwing.core.Mission;
+import io.github.lionblaze55.cobaltwing.core.PaintJob;
+import io.github.lionblaze55.cobaltwing.core.Ship;
+import io.github.lionblaze55.cobaltwing.core.ShipClass;
 import io.github.lionblaze55.cobaltwing.core.V3;
 import io.github.lionblaze55.cobaltwing.core.World;
-import io.github.lionblaze55.cobaltwing.core.World.Ship;
 import io.github.lionblaze55.cobaltwing.game.Touches.Touch;
+import io.github.lionblaze55.cobaltwing.net.Host;
 import io.github.lionblaze55.cobaltwing.render.Ui;
+import java.util.ArrayList;
 
 /** The score sheet after a match. */
 final class EndScreen extends Part {
-    EndScreen(App a) { super(a); }
+    EndScreen(App a) {
+        super(a);
+    }
 
     int resultMedal;
     boolean resultWon;
 
     /** Keeps the furthest wave, however the run ended. */
     boolean recordWave() {
-        if (world == null || world.cfg.mode != World.MODE_SURVIVAL || world.wave <= prefs.bestWave) return false;
+        if (world == null || world.cfg.mode != World.MODE_SURVIVAL || world.wave <= prefs.bestWave) {
+            return false;
+        }
         boolean had = prefs.bestWave > 0;
-        prefs.bestWave = world.wave; save();
+        prefs.bestWave = world.wave;
+        save();
         return had;
     }
+
     private boolean newBest, drawn;
-    private float resultT; private String newPaint = "";
+    private float resultT;
+    private String newPaint = "";
+
     void endMatch() {
-        app.screen = App.Screen.RESULT; app.settings.pauseSettings = false; resultT = 0; newPaint = "";
+        app.screen = App.Screen.RESULT;
+        app.settings.pauseSettings = false;
+        resultT = 0;
+        newPaint = "";
         save(); // Keeps the kill count.
         synth.engineLevel = 0;
         drawn = world.state == World.DRAW;
         resultWon = !drawn && (world.state == World.TEAM0_WON) == (me.team == 0);
         newBest = false;
-        if (world.cfg.mode == World.MODE_SURVIVAL) { resultWon = false; newBest = recordWave(); }
+        if (world.cfg.mode == World.MODE_SURVIVAL) {
+            resultWon = false;
+            newBest = recordWave();
+        }
         if (app.menus.inDaily) {
             resultMedal = 0;
             long day = app.menus.patrol.day;
             app.menus.dailyScore = Daily.score(world, me, resultWon);
-            if (prefs.dailyDay != day) { prefs.dailyStreak = prefs.dailyDay == day - 1 ? prefs.dailyStreak + 1 : 1; prefs.dailyDay = day; prefs.dailyBest = -1; }
+            if (prefs.dailyDay != day) {
+                prefs.dailyStreak = prefs.dailyDay == day - 1 ? prefs.dailyStreak + 1 : 1;
+                prefs.dailyDay = day;
+                prefs.dailyBest = -1;
+            }
             app.menus.dailyRecord = app.menus.dailyScore > prefs.dailyBest;
             prefs.dailyBest = Math.max(prefs.dailyBest, app.menus.dailyScore);
             save();
@@ -47,32 +66,70 @@ final class EndScreen extends Part {
         }
         if (world.mission != null && resultWon) {
             int m = 1;
-            if (app.cams.endDeaths == 0) m = 2;
-            if (app.cams.endDeaths == 0 && app.cams.endHull > me.st.hull * .5f && world.cfg.difficulty > 0) m = 3;
+            if (app.cams.endDeaths == 0) {
+                m = 2;
+            }
+            if (app.cams.endDeaths == 0 && app.cams.endHull > me.st.hull * .5f && world.cfg.difficulty > 0) {
+                m = 3;
+            }
             resultMedal = m;
-            int before = Data.medalPoints(prefs.medals);
+            int before = PaintJob.medalPoints(prefs.medals);
             prefs.medals[app.missionIdx] = Math.max(prefs.medals[app.missionIdx], m);
-            int after = Data.medalPoints(prefs.medals);
-            for (Data.PaintJob p : Data.PAINTS) if (p.points > before && p.points <= after) newPaint = p.name;
-            if (app.missionIdx >= Data.FIRST_MISSION) app.hud.unlock(6, "FIRST MISSION COMPLETE");
+            int after = PaintJob.medalPoints(prefs.medals);
+            for (PaintJob p : PaintJob.ALL) {
+                if (p.points() > before && p.points() <= after) {
+                    newPaint = p.name();
+                }
+            }
+            if (app.missionIdx >= Mission.FIRST) {
+                app.hud.awards.unlock(6, "FIRST MISSION COMPLETE");
+            }
             boolean all = true;
-            for (int i = Data.FIRST_MISSION; i < prefs.medals.length; i++) if (prefs.medals[i] == 0) all = false;
-            if (all) app.hud.unlock(7, "CAMPAIGN COMPLETE");
+            for (int i = Mission.FIRST; i < prefs.medals.length; i++) {
+                if (prefs.medals[i] == 0) {
+                    all = false;
+                }
+            }
+            if (all) {
+                app.hud.awards.unlock(7, "CAMPAIGN COMPLETE");
+            }
             save();
-        } else resultMedal = 0;
+        } else {
+            resultMedal = 0;
+        }
     }
 
     void frameResult(float dt, boolean back) {
         resultT += dt;
-        if (resultT < .45f) { back = false; for (Touch t : touches) t.taken = true; } // Thumbs are still flying: don't let them press anything yet.
-        if (!app.net.tendMatch(dt, app.net.idleInput)) return;
-        scene.stepParticles(dt);
+        // Thumbs are still flying: don't let them press anything yet.
+        if (resultT < .45f) {
+            back = false;
+            for (Touch t : touches) {
+                t.taken = true;
+            }
+        }
+        if (!app.net.tendMatch(dt, app.net.idleInput)) {
+            return;
+        }
+        scene.particles.step(dt);
         // Keep the battle moving behind the score sheet.
-        if (app.net.client == null) { app.acc += dt; int n = 0; while (app.acc >= World.DT && n++ < 6) { app.smoother.rememberShips(world); world.step(); app.acc -= World.DT; } if (n > 6) app.acc = 0; }
+        if (app.net.client == null) {
+            app.acc += dt;
+            int n = 0;
+            while (app.acc >= World.DT && n++ < 6) {
+                app.smoother.rememberShips(world);
+                world.step();
+                app.acc -= World.DT;
+            }
+            if (n > 6) {
+                app.acc = 0;
+            }
+        }
         scene.consumeEvents(world, me.id);
         app.smoother.blendIn(world, app.net.client == null ? 1 - V3.clamp(app.acc / World.DT, 0, 1) : 0);
-        V3 orbit = me.pos.plus(new V3((float) Math.sin(app.time * .25f) * 70, 26, (float) Math.cos(app.time * .25f) * 70));
-        scene.lookAt(orbit, me.pos);
+        V3 orbit =
+                me.pos.plus(new V3((float) Math.sin(app.time * .25f) * 70, 26, (float) Math.cos(app.time * .25f) * 70));
+        scene.camera.lookAt(orbit, me.pos);
         scene.drawBackdrop(world.env);
         scene.drawWorld(world);
         scene.drawEffects(world, null);
@@ -80,36 +137,54 @@ final class EndScreen extends Part {
         ui.begin();
         int pick = sheet(dt, back);
         ui.end();
-        if (pick >= 0) leave(pick);
+        if (pick >= 0) {
+            leave(pick);
+        }
     }
 
     /** Draws it all. Returns which of the buttons along the bottom was pressed, or -1. */
     private int sheet(float dt, boolean back) {
         float W = ui.w;
         ui.rect(0, 0, W, ui.h, 0x020814, Math.min(.55f, resultT));
-        boolean survival = world.cfg.mode == World.MODE_SURVIVAL, shared = shared(); Data.Mission m = world.mission;
-        String head = survival ? "WAVE " + world.wave : resultWon ? (m != null ? "MISSION COMPLETE" : "VICTORY") : drawn ? "DRAW" : (m != null ? "MISSION FAILED" : "DEFEAT");
+        boolean survival = world.cfg.mode == World.MODE_SURVIVAL, shared = shared();
+        Mission m = world.mission;
+        String head = survival
+                ? "WAVE " + world.wave
+                : resultWon
+                        ? (m != null ? "MISSION COMPLETE" : "VICTORY")
+                        : drawn ? "DRAW" : (m != null ? "MISSION FAILED" : "DEFEAT");
         ui.text(head, W / 2, 14, 18, resultWon || survival ? Ui.GREEN : drawn ? Ui.AMBER : Ui.RED, 1, 1);
-        String line = app.menus.inDaily ? app.menus.dailyScore + " POINTS   " + (app.menus.dailyRecord ? "YOUR BEST TODAY" : "BEST TODAY: " + prefs.dailyBest)
-            : survival ? (newBest ? "NEW BEST" : "YOUR BEST: WAVE " + prefs.bestWave) + "   KILLS " + world.score[0]
-            : m != null ? m.name : "BLUE " + world.score[0] + "   RED " + world.score[1];
+        String line = app.menus.inDaily
+                ? app.menus.dailyScore + " POINTS   "
+                        + (app.menus.dailyRecord ? "YOUR BEST TODAY" : "BEST TODAY: " + prefs.dailyBest)
+                : survival
+                        ? (newBest ? "NEW BEST" : "YOUR BEST: WAVE " + prefs.bestWave) + "   KILLS " + world.score[0]
+                        : m != null ? m.name : "BLUE " + world.score[0] + "   RED " + world.score[1];
         ui.text(line + "   " + clock(endTime), W / 2, 42, 9, Ui.INK, 1, 1);
-        app.hud.awardPopup(dt);
+        app.hud.awards.draw(dt);
         float side = m != null && !app.menus.inDaily ? 206 : 0;
         // On long phones it all stays clear of the camera hole, and the numbers stay near the names.
         float wide = Math.min(W - 28, side > 0 ? 720 : 660), left = (W - wide) / 2;
         leaderboard(left, 64, wide - side, barY() - (shared ? 22 : 8) - 64);
-        if (side > 0) missionPanel(left + wide - side + 10, 64, side - 10);
+        if (side > 0) {
+            missionPanel(left + wide - side + 10, 64, side - 10);
+        }
         if (app.menus.inDaily) {
-            if (button("SHARE", W - edge() - 82, 10, 82, 30, Ui.COBALT, false)) plat.share(app.menus.shareText());
+            if (button("SHARE", W - edge() - 82, 10, 82, 30, Ui.COBALT, false)) {
+                plat.share(app.menus.shareText());
+            }
             return buttons(back, "MENU", "FLY AGAIN");
         }
         if (shared) {
             ui.text(voteLine(), W / 2, barY() - 15, 8, Ui.AMBER, 1, 1);
             String away = app.net.host != null ? "BACK TO LOBBY" : "LEAVE";
-            return app.net.hostCounts() ? buttons(back, away, app.net.voted() ? "CANCEL VOTE" : "REMATCH") : buttons(back, away);
+            return app.net.hostCounts()
+                    ? buttons(back, away, app.net.voted() ? "CANCEL VOTE" : "REMATCH")
+                    : buttons(back, away);
         }
-        return m != null && resultWon && app.missionIdx + 1 < Data.MISSIONS.length ? buttons(back, "MENU", "PLAY AGAIN", "NEXT MISSION") : buttons(back, "MENU", "PLAY AGAIN");
+        return m != null && resultWon && app.missionIdx + 1 < Mission.ALL.length
+                ? buttons(back, "MENU", "PLAY AGAIN", "NEXT MISSION")
+                : buttons(back, "MENU", "PLAY AGAIN");
     }
 
     /** The first button leads out, the second to another go, the third to the next mission. */
@@ -118,70 +193,143 @@ final class EndScreen extends Part {
         if (app.menus.inDaily) {
             boolean sameDay = app.menus.patrol.day == app.menus.today();
             app.leaveMatch(again ? App.Screen.DAILY : App.Screen.TITLE);
-            if (again && sameDay) app.menus.startDaily();
+            if (again && sameDay) {
+                app.menus.startDaily();
+            }
         } else if (world.mission != null) {
-            if (again) { app.startMission(app.missionIdx); return; }
-            if (pick == 2) app.missionIdx++;
+            if (again) {
+                app.startMission(app.missionIdx);
+                return;
+            }
+            if (pick == 2) {
+                app.missionIdx++;
+            }
             app.leaveMatch(pick == 2 ? App.Screen.BRIEFING : App.Screen.CAMPAIGN);
         } else if (shared()) {
-            if (again) app.net.vote(!app.net.voted());
-            else if (app.net.host == null) app.endToMenu("");
-            else { app.net.host.backToLobby(); app.leaveMatch(App.Screen.LOBBY); }
-        } else if (again) app.startSkirmish();
-        else app.leaveMatch(App.Screen.SKIRMISH);
+            if (again) {
+                app.net.vote(!app.net.voted());
+            } else if (app.net.host == null) {
+                app.endToMenu("");
+            } else {
+                app.net.host.backToLobby();
+                app.leaveMatch(App.Screen.LOBBY);
+            }
+        } else if (again) {
+            app.startSkirmish();
+        } else {
+            app.leaveMatch(App.Screen.SKIRMISH);
+        }
     }
+
     float endTime;
 
     /** Everyone's match, best first. Columns the mode has no use for are left out. */
     private void leaderboard(float x, float y, float w, float h) {
         ArrayList<Ship> list = world.standings();
-        int mode = world.cfg.mode; boolean shared = shared(), told = app.net.hostCounts();
+        int mode = world.cfg.mode;
+        boolean shared = shared(), told = app.net.hostCounts();
         String goal = mode == World.MODE_CTF ? "FLAGS" : mode == World.MODE_KOTH ? "HILL" : null;
         float c = w < 470 ? 46 : 58, hs = c < 50 ? 6.6f : 7.5f, right = x + w - 8;
-        float again = right, goalX = shared ? again - 62 : right, streakX = goal != null ? goalX - c : goalX, hitX = streakX - c, dealtX = hitX - c, lostX = dealtX - c, killX = lostX - c;
+        float again = right,
+                goalX = shared ? again - 62 : right,
+                streakX = goal != null ? goalX - c : goalX,
+                hitX = streakX - c,
+                dealtX = hitX - c,
+                lostX = dealtX - c,
+                killX = lostX - c;
         ui.text("PILOT", x + 26, y, hs, Ui.DIM, 1, 0);
-        if (killX - x > 240) ui.text("SHIP", x + 142, y, hs, Ui.DIM, 1, 0);
-        ui.text("KILLS", killX, y, hs, Ui.DIM, 1, 2); ui.text("LOST", lostX, y, hs, Ui.DIM, 1, 2); ui.text("DAMAGE", dealtX, y, hs, Ui.DIM, 1, 2);
-        ui.text("HITS", hitX, y, hs, Ui.DIM, 1, 2); ui.text("STREAK", streakX, y, hs, Ui.DIM, 1, 2);
-        if (goal != null) ui.text(goal, goalX, y, hs, Ui.DIM, 1, 2);
-        if (shared) ui.text("REMATCH", again, y, hs, Ui.DIM, 1, 2);
-        y += 13; h -= 13;
+        if (killX - x > 240) {
+            ui.text("SHIP", x + 142, y, hs, Ui.DIM, 1, 0);
+        }
+        ui.text("KILLS", killX, y, hs, Ui.DIM, 1, 2);
+        ui.text("LOST", lostX, y, hs, Ui.DIM, 1, 2);
+        ui.text("DAMAGE", dealtX, y, hs, Ui.DIM, 1, 2);
+        ui.text("HITS", hitX, y, hs, Ui.DIM, 1, 2);
+        ui.text("STREAK", streakX, y, hs, Ui.DIM, 1, 2);
+        if (goal != null) {
+            ui.text(goal, goalX, y, hs, Ui.DIM, 1, 2);
+        }
+        if (shared) {
+            ui.text("REMATCH", again, y, hs, Ui.DIM, 1, 2);
+        }
+        y += 13;
+        h -= 13;
         float rh = Math.min(25, h / Math.max(1, list.size())), size = Math.min(9.5f, rh * .64f);
         int votes = app.net.votes();
         for (int i = 0; i < list.size(); i++, y += rh) {
-            Ship s = list.get(i); float ty = y + (rh - size) / 2 - .5f; int team = TEAM_COLOR[s.team], col = s == me ? Ui.AMBER : Ui.INK;
-            ui.rect(x, y, w, rh - 1.5f, s == me ? 0x3A2A0C : 0x0A1830, .72f); ui.rect(x, y, 2.5f, rh - 1.5f, team, 1);
+            Ship s = list.get(i);
+            float ty = y + (rh - size) / 2 - .5f;
+            int team = TEAM_COLOR[s.team], col = s == me ? Ui.AMBER : Ui.INK;
+            ui.rect(x, y, w, rh - 1.5f, s == me ? 0x3A2A0C : 0x0A1830, .72f);
+            ui.rect(x, y, 2.5f, rh - 1.5f, team, 1);
             ui.text("" + (i + 1), x + 18, ty, size, i == 0 ? Ui.AMBER : Ui.DIM, 1, 2);
             ui.text(s.name, x + 26, ty, size, s == me ? Ui.AMBER : team, 1, 0);
-            if (killX - x > 240) ui.text(Data.SHIPS[s.loadout.ship].name, x + 142, ty, size * .85f, Ui.DIM, 1, 0);
-            ui.text("" + s.kills, killX, ty, size, col, 1, 2); ui.text("" + s.deaths, lostX, ty, size, col, 1, 2);
+            if (killX - x > 240) {
+                ui.text(ShipClass.ALL[s.loadout.ship].name, x + 142, ty, size * .85f, Ui.DIM, 1, 0);
+            }
+            ui.text("" + s.kills, killX, ty, size, col, 1, 2);
+            ui.text("" + s.deaths, lostX, ty, size, col, 1, 2);
             ui.text(told ? "" + Math.round(s.dealt) : "-", dealtX, ty, size, col, 1, 2);
-            ui.text(told && s.shots > 0 ? Math.min(100, Math.round(100f * s.hits / s.shots)) + "%" : "-", hitX, ty, size, col, 1, 2);
+            ui.text(
+                    told && s.shots > 0 ? Math.min(100, Math.round(100f * s.hits / s.shots)) + "%" : "-",
+                    hitX,
+                    ty,
+                    size,
+                    col,
+                    1,
+                    2);
             ui.text(told ? "" + s.bestStreak : "-", streakX, ty, size, col, 1, 2);
-            if (goal != null) ui.text(!told ? "-" : mode == World.MODE_KOTH ? clock(s.goals) : "" + (int) s.goals, goalX, ty, size, col, 1, 2);
-            if (shared && !(app.net.host != null ? s.bot : app.net.client.lobby.roster.get(s.id).bot)) { boolean yes = (votes >> s.id & 1) != 0; ui.text(yes ? "YES" : "-", again, ty, size, yes ? Ui.GREEN : Ui.DIM, 1, 2); }
+            if (goal != null) {
+                ui.text(
+                        !told ? "-" : mode == World.MODE_KOTH ? clock(s.goals) : "" + (int) s.goals,
+                        goalX,
+                        ty,
+                        size,
+                        col,
+                        1,
+                        2);
+            }
+            if (shared && !(app.net.host != null ? s.bot : app.net.client.lobby.roster.get(s.id).bot)) {
+                boolean yes = (votes >> s.id & 1) != 0;
+                ui.text(yes ? "YES" : "-", again, ty, size, yes ? Ui.GREEN : Ui.DIM, 1, 2);
+            }
         }
     }
 
     /** Where the vote stands. */
     private String voteLine() {
-        if (!app.net.hostCounts()) return "WAITING FOR THE HOST";
-        int all = app.net.voters(), yes = Integer.bitCount(app.net.votes()); float in = app.net.rematchIn();
-        if (in >= 0) return "REMATCH IN " + (int) Math.ceil(in);
-        if (all == 1) return "EVERYONE ELSE HAS LEFT";
-        return "REMATCH VOTES: " + yes + " OF " + all + ". IT TAKES " + Net.votesNeeded(all) + ".";
+        if (!app.net.hostCounts()) {
+            return "WAITING FOR THE HOST";
+        }
+        int all = app.net.voters(), yes = Integer.bitCount(app.net.votes());
+        float in = app.net.rematchIn();
+        if (in >= 0) {
+            return "REMATCH IN " + (int) Math.ceil(in);
+        }
+        if (all == 1) {
+            return "EVERYONE ELSE HAS LEFT";
+        }
+        return "REMATCH VOTES: " + yes + " OF " + all + ". IT TAKES " + Host.votesNeeded(all) + ".";
     }
 
     /** Beside the table after a mission: what each medal takes, and what comes next. */
     private void missionPanel(float x, float y, float w) {
         ui.text("MEDALS", x, y, 7.5f, Ui.DIM, 1, 0);
         y = medalList(resultMedal, x, y + 14, w);
-        if (!newPaint.isEmpty()) y += ui.wrapped("New paint: " + newPaint + ". Fit it in the Hangar.", x, y, w, 7, Ui.AMBER, 1) + 6;
+        if (!newPaint.isEmpty()) {
+            y += ui.wrapped("New paint: " + newPaint + ". Fit it in the Hangar.", x, y, w, 7, Ui.AMBER, 1) + 6;
+        }
         y += 4;
-        if (!resultWon) { ui.text("GOAL", x, y, 7.5f, Ui.DIM, 1, 0); ui.wrapped(world.mission.goal + ".", x, y + 12, w, 8, Ui.INK, 1); }
-        else if (app.missionIdx + 1 < Data.MISSIONS.length) {
-            Data.Mission n = Data.MISSIONS[app.missionIdx + 1];
-            ui.text("NEXT", x, y, 7.5f, Ui.DIM, 1, 0); ui.text(n.name, x, y + 12, 9, Ui.AMBER, 1, 0); ui.wrapped(n.goal + ".", x, y + 27, w, 7.5f, Ui.INK, 1);
-        } else ui.wrapped("That was the last mission. The Daily Patrol is new every day.", x, y, w, 7.5f, Ui.INK, 1);
+        if (!resultWon) {
+            ui.text("GOAL", x, y, 7.5f, Ui.DIM, 1, 0);
+            ui.wrapped(world.mission.goal + ".", x, y + 12, w, 8, Ui.INK, 1);
+        } else if (app.missionIdx + 1 < Mission.ALL.length) {
+            Mission n = Mission.ALL[app.missionIdx + 1];
+            ui.text("NEXT", x, y, 7.5f, Ui.DIM, 1, 0);
+            ui.text(n.name, x, y + 12, 9, Ui.AMBER, 1, 0);
+            ui.wrapped(n.goal + ".", x, y + 27, w, 7.5f, Ui.INK, 1);
+        } else {
+            ui.wrapped("That was the last mission. The Daily Patrol is new every day.", x, y, w, 7.5f, Ui.INK, 1);
+        }
     }
 }

@@ -49,6 +49,7 @@ WIKI = [
     ("Architecture", "Architecture"),
     ("Building-and-testing", "Building and testing"),
     ("Releasing", "Releasing"),
+    ("Upkeep", "Upkeep"),
 ]
 
 

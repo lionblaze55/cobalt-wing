@@ -1,32 +1,32 @@
 package io.github.lionblaze55.cobaltwing.core;
 
-import io.github.lionblaze55.cobaltwing.core.World.Body;
-import io.github.lionblaze55.cobaltwing.core.World.Input;
-import io.github.lionblaze55.cobaltwing.core.World.Rock;
-import io.github.lionblaze55.cobaltwing.core.World.Ship;
-
 /** AI pilot. It only touches a ship's Input, so bots obey the same flight model as players. */
 public final class Bot {
     private Bot() {}
 
     /** Returns {pitch, roll} that turn the ship toward a world point, for either flight model. */
     public static float[] steer(Ship s, V3 p) {
-        if (!s.loadout_fighter()) {
+        if (!s.loadout.fighter) {
             // Interceptors fly on heading and climb angle, so steer on those directly.
             V3 d = p.minus(s.pos).norm();
             float wantYaw = (float) Math.atan2(-d.x, -d.z);
             float err = wantYaw - s.yaw;
-            while (err > Math.PI) err -= 2 * Math.PI;
-            while (err < -Math.PI) err += 2 * Math.PI;
+            while (err > Math.PI) {
+                err -= 2 * Math.PI;
+            }
+            while (err < -Math.PI) {
+                err += 2 * Math.PI;
+            }
             float wantPitch = (float) Math.asin(V3.clamp(d.y, -1, 1));
-            return new float[]{V3.clamp((wantPitch - s.pitch) * 3.5f, -1, 1), V3.clamp(-err * 2.4f, -1, 1)};
+            return new float[] {V3.clamp((wantPitch - s.pitch) * 3.5f, -1, 1), V3.clamp(-err * 2.4f, -1, 1)};
         }
         // Fighter: roll the target onto the vertical axis, then pull.
         V3 d = s.rot.conj().rot(p.minus(s.pos)).norm();
         float ang = (float) Math.acos(V3.clamp(-d.z, -1, 1));
         float rollErr = (float) Math.atan2(d.x, d.y);
         float roll, pitch;
-        if (Math.abs(rollErr) > 2.3f && ang < .5f) { // Target is just below the nose: push instead of rolling over.
+        if (Math.abs(rollErr) > 2.3f && ang < .5f) {
+            // Target is just below the nose: push instead of rolling over.
             roll = V3.clamp((rollErr > 0 ? rollErr - (float) Math.PI : rollErr + (float) Math.PI) * 2, -1, 1);
             pitch = V3.clamp(-ang * 3f, -1, 1);
         } else {
@@ -34,13 +34,13 @@ public final class Bot {
             pitch = V3.clamp(ang * 3f, 0, 1) * (Math.abs(rollErr) < 1.0f ? 1 : .3f);
         }
         roll *= Math.min(1, ang * 5); // Stop the wobble when the target is almost centered.
-        return new float[]{pitch, roll};
+        return new float[] {pitch, roll};
     }
 
     static void think(World w, Ship s, float dt) {
         Input in = s.in;
         s.thinkT -= dt;
-        if (s.thinkT <= 0 || !w.targetAlive(s.goal)) {
+        if (s.thinkT <= 0 || !w.targeting.alive(s.goal)) {
             s.thinkT = .8f + (s.id % 5) * .1f;
             s.goal = chooseGoal(w, s);
         }
@@ -48,11 +48,20 @@ public final class Bot {
         in.throttle = .85f;
         V3 aimAt;
         boolean isCombat = false;
-        if (w.cfg.mode == World.MODE_CTF && ctfWaypoint(w, s) != null) aimAt = ctfWaypoint(w, s);
-        else if (w.cfg.mode == World.MODE_KOTH && s.pos.dist(w.hillPos) > World.HILL_RADIUS * .7f && !(w.targetAlive(s.goal) && w.targetPos(s.goal).dist(s.pos) < 260)) aimAt = new V3(w.hillPos);
-        else if (w.targetAlive(s.goal)) { aimAt = lead(w, s, s.goal, dt); isCombat = true; }
-        else if (escort(w, s) != null) aimAt = station(w, s, escort(w, s));
-        else aimAt = new V3(0, w.env.ground ? w.height(0, 0) + 220 : 0, 0);
+        if (w.cfg.mode == World.MODE_CTF && ctfWaypoint(w, s) != null) {
+            aimAt = ctfWaypoint(w, s);
+        } else if (w.cfg.mode == World.MODE_KOTH
+                && s.pos.dist(w.hill.pos) > Hill.RADIUS * .7f
+                && !(w.targeting.alive(s.goal) && w.targeting.pos(s.goal).dist(s.pos) < 260)) {
+            aimAt = new V3(w.hill.pos);
+        } else if (w.targeting.alive(s.goal)) {
+            aimAt = lead(w, s, s.goal, dt);
+            isCombat = true;
+        } else if (escort(w, s) != null) {
+            aimAt = station(w, s, escort(w, s));
+        } else {
+            aimAt = new V3(0, w.env.ground ? w.height(0, 0) + 220 : 0, 0);
+        }
 
         // Fight in passes: after a close approach, extend away, then turn back in for a new gun run.
         // Without this, two bots of equal turn rate circle each other forever at knife range.
@@ -61,47 +70,94 @@ public final class Bot {
         s.extendT -= dt;
         if (isCombat && s.extendT < -1.5f && (dist < 130 || (dist < 280 && noseNow < .55f))) {
             s.extendT = 3.2f + (s.id % 4) * .35f;
-            s.extendDir.set(s.rot.forward().plus(s.rot.right().times(s.id % 2 == 0 ? .5f : -.5f)).plus(s.rot.up().times(.25f)).norm());
+            s.extendDir.set(s.rot.forward()
+                    .plus(s.rot.right().times(s.id % 2 == 0 ? .5f : -.5f))
+                    .plus(s.rot.up().times(.25f))
+                    .norm());
         }
         Ship boss = isCombat ? null : escort(w, s);
-        if (boss != null) in.throttle = dist > 160 ? 1 : V3.clamp((boss.speed + (dist - 40) * .6f) / s.st.speed, .1f, 1); // Keep station instead of overshooting.
+        // Keep station instead of overshooting.
+        if (boss != null) {
+            in.throttle = dist > 160 ? 1 : V3.clamp((boss.speed + (dist - 40) * .6f) / s.st.speed, .1f, 1);
+        }
         boolean extending = isCombat && s.extendT > 0;
-        if (extending) aimAt = s.pos.plus(s.extendDir.times(600));
+        if (extending) {
+            aimAt = s.pos.plus(s.extendDir.times(600));
+        }
 
         // Someone close behind with their nose on us: after a moment (shorter for better pilots), break hard
         // across their path instead of flying straight and taking it.
-        boolean drone = w.mission != null && w.mission.objective == Data.OBJ_TRAINING && s.team == 1;
+        boolean drone = w.mission != null && w.mission.objective == Mission.TRAINING && s.team == 1;
         float skill = s.aim;
-        s.breakT -= dt; s.jinkT -= dt;
+        s.breakT -= dt;
+        s.jinkT -= dt;
         s.chasedT = !drone && chased(w, s) ? s.chasedT + dt : 0;
-        if (s.chasedT > 2.2f - skill * 1.2f && s.breakT < -5) { // At most one break every few seconds, or nobody ever gets shot down.
-            s.breakT = 1.3f; s.extendT = 0;
+        if (s.chasedT > 2.2f - skill * 1.2f && s.breakT < -5) {
+            // At most one break every few seconds, or nobody ever gets shot down.
+            s.breakT = 1.3f;
+            s.extendT = 0;
             float side = ((w.tick / 60 + s.id) & 1) == 0 ? 1 : -1;
-            s.breakDir.set(s.rot.right().times(side * .9f).plus(s.rot.up().times(.35f)).plus(s.rot.forward().times(-.2f)).norm());
+            s.breakDir.set(s.rot.right()
+                    .times(side * .9f)
+                    .plus(s.rot.up().times(.35f))
+                    .plus(s.rot.forward().times(-.2f))
+                    .norm());
         }
         boolean breaking = s.breakT > 0;
-        if (breaking) { aimAt = s.pos.plus(s.breakDir.times(500)); extending = false; }
-        if (!isCombat) { float[] lim = w.zone(); aimAt = new V3(V3.clamp(aimAt.x, 30 - lim[0], lim[0] - 30), V3.clamp(aimAt.y, 30 - lim[1], lim[1] - 30), V3.clamp(aimAt.z, 30 - lim[2], lim[2] - 30)); } // A place in formation can lie behind a wall.
+        if (breaking) {
+            aimAt = s.pos.plus(s.breakDir.times(500));
+            extending = false;
+        }
+        // A place in formation can lie behind a wall.
+        if (!isCombat) {
+            float[] lim = w.collisions.zone();
+            aimAt = new V3(
+                    V3.clamp(aimAt.x, 30 - lim[0], lim[0] - 30),
+                    V3.clamp(aimAt.y, 30 - lim[1], lim[1] - 30),
+                    V3.clamp(aimAt.z, 30 - lim[2], lim[2] - 30));
+        }
         float[] st = steer(s, aimAt);
         float pitch = st[0], roll = st[1];
         V3 toAim = aimAt.minus(s.pos).norm();
         float nose = toAim.dot(s.rot.forward());
-        if (isCombat && dist > 300 && nose > .9f) in.throttle = 1;
-        if (isCombat && !extending && nose < .6f && dist > 280) in.throttle = .4f; // Slow down to bring the nose around.
-        if (isCombat && !extending && dist < 220 && nose > .9f) in.throttle = .6f;
-        if (extending || breaking) in.throttle = 1;
+        if (isCombat && dist > 300 && nose > .9f) {
+            in.throttle = 1;
+        }
+        // Slow down to bring the nose around.
+        if (isCombat && !extending && nose < .6f && dist > 280) {
+            in.throttle = .4f;
+        }
+        if (isCombat && !extending && dist < 220 && nose > .9f) {
+            in.throttle = .6f;
+        }
+        if (extending || breaking) {
+            in.throttle = 1;
+        }
 
         // Obstacle avoidance beats everything else.
         s.dodgeT -= dt;
         if (s.dodgeT <= 0) {
             float[] av = avoid(w, s);
-            if (av != null) { s.dodgeX = av[0]; s.dodgeY = av[1]; s.dodgeT = .45f; }
+            if (av != null) {
+                s.dodgeX = av[0];
+                s.dodgeY = av[1];
+                s.dodgeT = .45f;
+            }
         }
-        if (s.dodgeT > 0) { pitch = s.dodgeX; roll = s.dodgeY; in.throttle = .75f; }
+        if (s.dodgeT > 0) {
+            pitch = s.dodgeX;
+            roll = s.dodgeY;
+            in.throttle = .75f;
+        }
 
-        if (w.mission != null && w.mission.objective == Data.OBJ_TRAINING && s.team == 1) {
+        if (w.mission != null && w.mission.objective == Mission.TRAINING && s.team == 1) {
             // Practice drones drift in big lazy circles.
-            pitch = 0; roll = .35f; in.throttle = .4f; in.pitch = pitch; in.roll = roll; in.buttons = 0;
+            pitch = 0;
+            roll = .35f;
+            in.throttle = .4f;
+            in.pitch = pitch;
+            in.roll = roll;
+            in.buttons = 0;
             return;
         }
 
@@ -109,42 +165,109 @@ public final class Bot {
         boolean rollNow = false;
         if (s.hitFlash > .95f && s.jinkT < -2 && (w.tick + s.id * 13) % 100 < skill * 33) {
             s.jinkT = .7f;
-            s.jinkX = (w.tick & 1) == 0 ? 1 : -1; s.jinkY = (w.tick & 2) == 0 ? 1 : -1;
+            s.jinkX = (w.tick & 1) == 0 ? 1 : -1;
+            s.jinkY = (w.tick & 2) == 0 ? 1 : -1;
             rollNow = (w.tick & 4) == 0;
         }
-        if (s.jinkT > 0 && s.dodgeT <= 0) { pitch = s.jinkX; roll = s.jinkY; in.throttle = 1; }
-        float miss = dist * (float) Math.sqrt(Math.max(0, 1 - nose * nose)); // How far the shot would pass from the aim point.
-        float slop = s.goal >= World.BODY_ID ? 40 : 16 + (1 - skill) * 18;
-        if (isCombat && !extending && !breaking && s.jinkT <= 0 && s.dodgeT <= 0 && nose > .85f && miss < slop && dist < rangeOf(s) && skill > 0 && (s.goal < 0 || s.goal >= World.BODY_ID || !w.ships.get(s.goal).human || w.mayShoot(s, w.ships.get(s.goal)))) {
-            // Skill trims trigger discipline: weak bots fire in rhythmic bursts with gaps.
-            if (s.heat < .9f && (w.tick + s.id * 37) % 90 < 40 + skill * 50) btn |= World.BTN_FIRE;
+        if (s.jinkT > 0 && s.dodgeT <= 0) {
+            pitch = s.jinkX;
+            roll = s.jinkY;
+            in.throttle = 1;
         }
-        if (s.lockT >= 1 && s.ammo > 0 && dist < 1000 && s.missileCd <= 0 && (w.tick + s.id * 37) % 300 < 2 && skill > 0) btn |= World.BTN_MISSILE; // Locks are quick, so bots pace their shots.
+        // How far the shot would pass from the aim point.
+        float miss = dist * (float) Math.sqrt(Math.max(0, 1 - nose * nose));
+        float slop = s.goal >= World.BODY_ID ? 40 : 16 + (1 - skill) * 18;
+        if (isCombat
+                && !extending
+                && !breaking
+                && s.jinkT <= 0
+                && s.dodgeT <= 0
+                && nose > .85f
+                && miss < slop
+                && dist < rangeOf(s)
+                && skill > 0
+                && (s.goal < 0
+                        || s.goal >= World.BODY_ID
+                        || !w.ships.get(s.goal).human
+                        || w.targeting.mayShoot(s, w.ships.get(s.goal)))) {
+            // Skill trims trigger discipline: weak bots fire in rhythmic bursts with gaps.
+            if (s.heat < .9f && (w.tick + s.id * 37) % 90 < 40 + skill * 50) {
+                btn |= Input.FIRE;
+            }
+        }
+        // Locks are quick, so bots pace their shots.
+        if (s.lockT >= 1
+                && s.ammo > 0
+                && dist < 1000
+                && s.missileCd <= 0
+                && (w.tick + s.id * 37) % 300 < 2
+                && skill > 0) {
+            btn |= Input.MISSILE;
+        }
         boolean person = s.target >= 0 && s.target < World.BODY_ID && w.ships.get(s.target).human;
-        if (person) { btn &= ~World.BTN_MISSILE; if (s.lockHeld > .4f && s.missileCd <= 0 && skill > 0 && s.pos.dist(w.ships.get(s.target).pos) < 1000) btn |= World.BTN_MISSILE; } // World paces these.
-        if (s.loadout.secondary == Data.SEC_TORPEDO && isCombat && s.goal >= World.BODY_ID && nose > .99f && dist < 700) btn |= World.BTN_MISSILE;
-        if (s.evades > 0 && s.evadeCd <= 0 && (rollNow || missileInbound(w, s) && (w.tick / 120 + s.id * 7) % 100 < skill * 28)) btn |= World.BTN_EVADE; // Bots only see some missiles coming.
-        if ((breaking || extending || dist > 600 && nose > .9f) && (s.boosting ? s.fuel > .03f : s.fuel > .5f)) btn |= World.BTN_BOOST;
-        if (boss != null && dist > 420 && nose > .9f && (s.boosting ? s.fuel > .03f : s.fuel > .5f)) btn |= World.BTN_BOOST;
-        if (s.batteries > 0 && s.shield < s.st.shield * .2f) btn |= World.BTN_BATTERY;
-        if (s.st.cloak && s.hull < s.st.hull * .5f) btn |= World.BTN_CLOAK;
+        // World paces these.
+        if (person) {
+            btn &= ~Input.MISSILE;
+            if (s.lockHeld > .4f && s.missileCd <= 0 && skill > 0 && s.pos.dist(w.ships.get(s.target).pos) < 1000) {
+                btn |= Input.MISSILE;
+            }
+        }
+        if (s.loadout.secondary == Secondary.TORPEDO
+                && isCombat
+                && s.goal >= World.BODY_ID
+                && nose > .99f
+                && dist < 700) {
+            btn |= Input.MISSILE;
+        }
+        // Bots only see some missiles coming.
+        if (s.evades > 0
+                && s.evadeCd <= 0
+                && (rollNow || missileInbound(w, s) && (w.tick / 120 + s.id * 7) % 100 < skill * 28)) {
+            btn |= Input.ROLL;
+        }
+        if ((breaking || extending || dist > 600 && nose > .9f) && (s.boosting ? s.fuel > .03f : s.fuel > .5f)) {
+            btn |= Input.BOOST;
+        }
+        if (boss != null && dist > 420 && nose > .9f && (s.boosting ? s.fuel > .03f : s.fuel > .5f)) {
+            btn |= Input.BOOST;
+        }
+        if (s.batteries > 0 && s.shield < s.st.shield * .2f) {
+            btn |= Input.BATTERY;
+        }
+        if (s.st.cloak && s.hull < s.st.hull * .5f) {
+            btn |= Input.CLOAK;
+        }
 
-        in.pitch = pitch; in.roll = roll; in.buttons = btn;
+        in.pitch = pitch;
+        in.roll = roll;
+        in.buttons = btn;
     }
 
-    private static float rangeOf(Ship s) { int g = s.loadout.gun; return Data.GUN_SPEED[g] * Data.GUN_LIFE[g] * .85f; }
+    private static float rangeOf(Ship s) {
+        int g = s.loadout.gun;
+        return Gun.ALL[g].speed * Gun.ALL[g].life * .85f;
+    }
 
     /**
      * Where a computer pilot thinks it has to aim. Like a person, it notices a change of course a moment late, so a
      * turn throws it off, and its hand is never quite still. Better pilots are quicker and steadier.
      */
     private static V3 lead(World w, Ship s, int t, float dt) {
-        V3 p = w.targetPos(t), v = w.targetVel(t); float d = p.dist(s.pos), tti = d / Data.GUN_SPEED[s.loadout.gun];
-        if (t >= World.BODY_ID) return p.plus(v.minus(s.vel).times(tti));
-        if (s.watched != t) { s.watched = t; s.seenVel.set(v); }
+        V3 p = w.targeting.pos(t), v = w.targeting.vel(t);
+        float d = p.dist(s.pos), tti = d / Gun.ALL[s.loadout.gun].speed;
+        if (t >= World.BODY_ID) {
+            return p.plus(v.minus(s.vel).times(tti));
+        }
+        if (s.watched != t) {
+            s.watched = t;
+            s.seenVel.set(v);
+        }
         s.seenVel.set(s.seenVel.plus(v.minus(s.seenVel).times(Math.min(1, dt / (1.2f - .2f * s.aim)))));
-        double at = w.tick / 60.0 + s.id * 7.3; float off = d * (float) Math.toRadians(3.2f - 1f * s.aim);
-        V3 hand = s.rot.right().times((float) (Math.sin(at * 1.9) + Math.sin(at * 3.1)) * off * .5f).plus(s.rot.up().times((float) (Math.sin(at * 1.6 + 2) + Math.sin(at * 2.7)) * off * .5f));
+        double at = w.tick / 60.0 + s.id * 7.3;
+        float off = d * (float) Math.toRadians(3.2f - 1f * s.aim);
+        V3 hand = s.rot.right()
+                .times((float) (Math.sin(at * 1.9) + Math.sin(at * 3.1)) * off * .5f)
+                .plus(s.rot.up().times((float) (Math.sin(at * 1.6 + 2) + Math.sin(at * 2.7)) * off * .5f));
         return p.plus(s.seenVel.minus(s.vel).times(tti)).plus(hand);
     }
 
@@ -152,134 +275,252 @@ public final class Bot {
     private static boolean chased(World w, Ship s) {
         V3 f = s.rot.forward();
         for (Ship o : w.ships) {
-            if (!o.alive || !o.active || o.team == s.team) continue;
+            if (!o.alive || !o.active || o.team == s.team) {
+                continue;
+            }
             float d2 = s.pos.dist2(o.pos);
-            if (d2 > 420 * 420 || d2 < 1) continue;
+            if (d2 > 420 * 420 || d2 < 1) {
+                continue;
+            }
             V3 to = s.pos.minus(o.pos);
-            if (to.dot(f) > 0 && to.norm().dot(o.rot.forward()) > .93f) return true;
+            if (to.dot(f) > 0 && to.norm().dot(o.rot.forward()) > .93f) {
+                return true;
+            }
         }
         return false;
     }
 
     /** The pilot a bot has been told to stay with, or null. */
     private static Ship escort(World w, Ship s) {
-        if (w.order[s.team] < World.ORD_COVER) return null;
-        int by = w.orderBy[s.team];
+        if (w.orders.given[s.team] < Orders.COVER) {
+            return null;
+        }
+        int by = w.orders.by[s.team];
         Ship o = by >= 0 && by < w.ships.size() ? w.ships.get(by) : null;
         return o != null && o.alive && o != s ? o : null;
     }
+
     /** A bot's place in formation: behind its leader, on alternate sides. */
     private static V3 station(World w, Ship s, Ship boss) {
         int rank = 1;
-        for (Ship o : w.ships) { if (o == s) break; if (o.team == s.team && o.bot && o.active && o.alive) rank++; }
+        for (Ship o : w.ships) {
+            if (o == s) {
+                break;
+            }
+            if (o.team == s.team && o.bot && o.active && o.alive) {
+                rank++;
+            }
+        }
         float side = (rank & 1) == 1 ? 1 : -1;
-        return boss.pos.plus(boss.rot.rot(side * (26 + rank * 9), 4 * rank, 18 + rank * 8)).plus(boss.vel.times(1.1f));
+        return boss.pos
+                .plus(boss.rot.rot(side * (26 + rank * 9), 4 * rank, 18 + rank * 8))
+                .plus(boss.vel.times(1.1f));
     }
 
     /** Bots fly in pairs. Every second one on a team follows the one before it. */
     private static Ship leader(World w, Ship s) {
-        int rank = 0; Ship prev = null;
+        int rank = 0;
+        Ship prev = null;
         for (Ship o : w.ships) {
-            if (o == s) break;
-            if (o.team == s.team && o.bot && o.active && o.alive) { rank++; prev = o; }
+            if (o == s) {
+                break;
+            }
+            if (o.team == s.team && o.bot && o.active && o.alive) {
+                rank++;
+                prev = o;
+            }
         }
         return (rank & 1) == 1 ? prev : null;
     }
 
     private static int chooseGoal(World w, Ship s) {
-        int best = -1; float bd = Float.MAX_VALUE;
+        int best = -1;
+        float bd = Float.MAX_VALUE;
         Ship lead = leader(w, s), boss = escort(w, s);
-        if (w.order[s.team] == World.ORD_ATTACK && w.targetAlive(w.orderTarget[s.team])) return w.orderTarget[s.team];
+        if (w.orders.given[s.team] == Orders.ATTACK && w.targeting.alive(w.orders.target[s.team])) {
+            return w.orders.target[s.team];
+        }
         // Covering or in formation, only what is close to the leader counts.
-        float leash = boss == null ? Float.MAX_VALUE : w.order[s.team] == World.ORD_REGROUP ? 240 : 700;
+        float leash = boss == null ? Float.MAX_VALUE : w.orders.given[s.team] == Orders.REGROUP ? 240 : 700;
         for (Ship o : w.ships) {
-            if (!o.alive || o.team == s.team || o.cloaked()) continue;
+            if (!o.alive || o.team == s.team || o.cloaked()) {
+                continue;
+            }
             float d = o.pos.dist(s.pos);
-            if (boss != null) { d = o.pos.dist(boss.pos); if (d > leash) continue; if (o.target == boss.id) d *= .4f; }
-            if (w.cfg.mode == World.MODE_KOTH) d = (d + o.pos.dist(w.hillPos)) / 2;
-            if (o.id == s.goal) d *= .7f; // Sticky targets look less twitchy.
-            if (lead != null && lead.goal == o.id) d *= .55f; // Wingmen go after their leader's target.
+            if (boss != null) {
+                d = o.pos.dist(boss.pos);
+                if (d > leash) {
+                    continue;
+                }
+                if (o.target == boss.id) {
+                    d *= .4f;
+                }
+            }
+            if (w.cfg.mode == World.MODE_KOTH) {
+                d = (d + o.pos.dist(w.hill.pos)) / 2;
+            }
+            // Sticky targets look less twitchy.
+            if (o.id == s.goal) {
+                d *= .7f;
+            }
+            // Wingmen go after their leader's target.
+            if (lead != null && lead.goal == o.id) {
+                d *= .55f;
+            }
             if (o.human && s.goal != o.id) { // Enough of them on one person: look for someone else first.
                 int on = 0;
-                for (Ship q : w.ships) if (q != s && q.bot && q.alive && q.active && q.team == s.team && q.goal == o.id) on++;
-                if (on >= Data.DIFF_GUNS[w.level(s)]) d *= 3;
+                for (Ship q : w.ships) {
+                    if (q != s && q.bot && q.alive && q.active && q.team == s.team && q.goal == o.id) {
+                        on++;
+                    }
+                }
+                if (on >= Difficulty.ALL[w.skill(s)].guns) {
+                    d *= 3;
+                }
             }
-            if (d < bd) { bd = d; best = o.id; }
+            if (d < bd) {
+                bd = d;
+                best = o.id;
+            }
         }
         for (Body b : w.bodies) {
-            if (b.team == s.team || !b.targetable() || boss != null && b.pos.dist(boss.pos) > leash) continue;
+            if (b.team == s.team || !b.targetable() || boss != null && b.pos.dist(boss.pos) > leash) {
+                continue;
+            }
             // Enemies go for transports; wingmen help with generators and frigates.
-            float bias = b.kind == World.B_TRANSPORT ? .8f : b.kind == World.B_TURRET ? 1.6f : b.kind == World.B_REACTOR ? .4f : b.kind == World.B_ENGINE ? .65f : .8f;
+            float bias = b.kind == Body.TRANSPORT
+                    ? .8f
+                    : b.kind == Body.TURRET ? 1.6f : b.kind == Body.REACTOR ? .4f : b.kind == Body.ENGINE ? .65f : .8f;
             float d = b.pos.dist(s.pos) * bias;
-            if (d < bd) { bd = d; best = World.BODY_ID + b.id; }
+            if (d < bd) {
+                bd = d;
+                best = World.BODY_ID + b.id;
+            }
         }
         return best;
     }
 
     private static V3 ctfWaypoint(World w, Ship s) {
         int enemy = 1 - s.team;
-        if (w.flagCarrier[enemy] == s.id) return w.flagBase[s.team];
+        if (w.flags.carrier[enemy] == s.id) {
+            return w.flags.base[s.team];
+        }
         boolean runner = s.id % 2 == 0;
-        if (runner && w.flagCarrier[enemy] < 0) return w.flagPos[enemy];
-        if (w.flagCarrier[s.team] >= 0) { s.goal = w.flagCarrier[s.team]; return null; }
+        if (runner && w.flags.carrier[enemy] < 0) {
+            return w.flags.pos[enemy];
+        }
+        if (w.flags.carrier[s.team] >= 0) {
+            s.goal = w.flags.carrier[s.team];
+            return null;
+        }
         return null;
     }
 
-    private static final float SEES = .4f; // Seconds ahead a perfect pilot sees a ram by a person coming.
+    // Seconds ahead a perfect pilot sees a ram by a person coming.
+    private static final float SEES = .4f;
+
     private static float[] avoid(World w, Ship s) {
         V3 f = s.vel.norm();
         float look = Math.max(120, s.speed * 1.6f);
         V3 ahead = s.pos.plus(f.times(look));
-        V3 hazard = null; float hazardR = 0;
+        V3 hazard = null;
+        float hazardR = 0;
         for (int i = 0; i < w.rocks.size(); i++) {
             Rock r = w.rocks.get(i);
             float rad = r.kind == 1 ? r.radius * 1.5f + 14 : r.radius + 22;
-            if (V3.segDist2(s.pos, ahead, r.pos) < rad * rad) { hazard = r.pos; hazardR = rad; break; }
+            if (V3.segDist2(s.pos, ahead, r.pos) < rad * rad) {
+                hazard = r.pos;
+                hazardR = rad;
+                break;
+            }
         }
         if (hazard == null) {
             for (Body b : w.bodies) {
-                if (!b.alive || b.kind == World.B_CAPITAL) continue;
+                if (!b.alive || b.kind == Body.CAPITAL) {
+                    continue;
+                }
                 float rad = b.radius + 26;
-                if (V3.segDist2(s.pos, ahead, b.pos) < rad * rad) { hazard = b.pos; hazardR = rad; break; }
+                if (V3.segDist2(s.pos, ahead, b.pos) < rad * rad) {
+                    hazard = b.pos;
+                    hazardR = rad;
+                    break;
+                }
             }
         }
-        if (hazard == null) for (Body b : w.bodies) {
-            if (b.kind != World.B_CAPITAL || !b.alive) continue;
-            for (float k = .35f; k < 1.05f && hazard == null; k += .325f) if (w.hullTouch(b, s.pos.plus(f.times(look * k)), 26) != null) {
-                // Steer away from the nearest point on the hull's long axis.
-                V3 q = b.rot.conj().rot(s.pos.minus(b.pos));
-                hazard = b.pos.plus(b.rot.rot(0, 0, V3.clamp(q.z, -190 * World.CAP_SCALE, 190 * World.CAP_SCALE))); hazardR = 60 * World.CAP_SCALE;
+        if (hazard == null) {
+            for (Body b : w.bodies) {
+                if (b.kind != Body.CAPITAL || !b.alive) {
+                    continue;
+                }
+                for (float k = .35f; k < 1.05f && hazard == null; k += .325f) {
+                    if (w.collisions.hullTouch(b, s.pos.plus(f.times(look * k)), 26) != null) {
+                        // Steer away from the nearest point on the hull's long axis.
+                        V3 q = b.rot.conj().rot(s.pos.minus(b.pos));
+                        hazard = b.pos.plus(
+                                b.rot.rot(0, 0, V3.clamp(q.z, -190 * Dreadnought.SCALE, 190 * Dreadnought.SCALE)));
+                        hazardR = 60 * Dreadnought.SCALE;
+                    }
+                }
             }
         }
         if (w.env.ground) {
             float h = Math.max(w.height(s.pos.x, s.pos.z), w.height(ahead.x, ahead.z));
             float clear = s.pos.y - h;
-            if (ahead.y < h + 30 || clear < 40) return steer(s, s.pos.plus(s.rot.forward().times(120)).plus(new V3(0, 160, 0)));
+            if (ahead.y < h + 30 || clear < 40) {
+                return steer(s, s.pos.plus(s.rot.forward().times(120)).plus(new V3(0, 160, 0)));
+            }
         }
-        if (hazard == null) for (Ship o : w.ships) { // Another ship about to cross our nose. Head on, both pass on their own right.
-            if (o == s || !o.alive || !o.active || o.pos.dist2(s.pos) > 400 * 400) continue; // Too far to meet within a second.
-            V3 off = o.pos.minus(s.pos), rel = o.vel.minus(s.vel); float sp2 = rel.dot(rel), soon = sp2 < 1 ? -1 : -off.dot(rel) / sp2;
-            if (soon <= 0 || soon > (o.team == s.team ? .6f : o.human ? SEES * s.aim : .9f)) continue; // A person who means to ram can catch them out.
-            V3 miss = off.plus(rel.times(soon)); float m = miss.len();
-            if (m > (o.team == s.team ? 14 : 24)) continue;
-            V3 side = m > 5 ? miss.times(-1 / m) : s.rot.right();
-            return steer(s, s.pos.plus(f.times(80)).plus(side.times(160)));
+        if (hazard == null) {
+            for (Ship o : w.ships) {
+                // Another ship about to cross our nose. Head on, both pass on their own right.
+                // Too far to meet within a second.
+                if (o == s || !o.alive || !o.active || o.pos.dist2(s.pos) > 400 * 400) {
+                    continue;
+                }
+                V3 off = o.pos.minus(s.pos), rel = o.vel.minus(s.vel);
+                float sp2 = rel.dot(rel), soon = sp2 < 1 ? -1 : -off.dot(rel) / sp2;
+                // A person who means to ram can catch them out.
+                if (soon <= 0 || soon > (o.team == s.team ? .6f : o.human ? SEES * s.aim : .9f)) {
+                    continue;
+                }
+                V3 miss = off.plus(rel.times(soon));
+                float m = miss.len();
+                if (m > (o.team == s.team ? 14 : 24)) {
+                    continue;
+                }
+                V3 side = m > 5 ? miss.times(-1 / m) : s.rot.right();
+                return steer(s, s.pos.plus(f.times(80)).plus(side.times(160)));
+            }
         }
         if (hazard == null) { // The walls of the zone. Turn along them in time, and back in.
-            float[] lim = w.zone(), p = {s.pos.x, s.pos.y, s.pos.z}, v = {f.x, f.y, f.z}; float far = 40 + s.speed * 1.1f; boolean wall = false;
-            for (int i = 0; i < 3; i++) if (Math.abs(p[i] + v[i] * far) > lim[i] - 15 && p[i] * v[i] > 0) { wall = true; v[i] = (p[i] > 0 ? -1 : 1) * (.1f + .6f * Math.abs(v[i])); }
+            float[] lim = w.collisions.zone(), p = {s.pos.x, s.pos.y, s.pos.z}, v = {f.x, f.y, f.z};
+            float far = 40 + s.speed * 1.1f;
+            boolean wall = false;
+            for (int i = 0; i < 3; i++) {
+                if (Math.abs(p[i] + v[i] * far) > lim[i] - 15 && p[i] * v[i] > 0) {
+                    wall = true;
+                    v[i] = (p[i] > 0 ? -1 : 1) * (.1f + .6f * Math.abs(v[i]));
+                }
+            }
             return wall ? steer(s, s.pos.plus(new V3(v[0], v[1], v[2]).times(300))) : null;
         }
-        V3 away = s.pos.minus(hazard); away.addScaled(s.rot.up(), hazardR * .02f);
+        V3 away = s.pos.minus(hazard);
+        away.addScaled(s.rot.up(), hazardR * .02f);
         V3 local = s.rot.conj().rot(away);
         float len = (float) Math.sqrt(local.x * local.x + local.y * local.y);
         float lx = len > 1 ? local.x / len : 0, ly = len > 1 ? local.y / len : 1;
-        if (s.loadout_fighter()) return new float[]{1, V3.clamp((float) Math.atan2(lx, ly) * 2, -1, 1)};
-        return new float[]{V3.clamp(ly * 1.5f, -1, 1), V3.clamp(lx * 1.5f, -1, 1)};
+        if (s.loadout.fighter) {
+            return new float[] {1, V3.clamp((float) Math.atan2(lx, ly) * 2, -1, 1)};
+        }
+        return new float[] {V3.clamp(ly * 1.5f, -1, 1), V3.clamp(lx * 1.5f, -1, 1)};
     }
 
     private static boolean missileInbound(World w, Ship s) {
-        for (World.Missile m : w.missiles) if (m.target == s.id && m.pos.dist(s.pos) < 260) return true;
+        for (Missile m : w.missiles) {
+            if (m.target == s.id && m.pos.dist(s.pos) < 260) {
+                return true;
+            }
+        }
         return false;
     }
 }

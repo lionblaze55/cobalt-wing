@@ -30,7 +30,7 @@ jobs:
       - name: Read version
         id: version
         run: |
-          version=$(sed -n 's/^ *versionName "\(.*\)"/\1/p' app/build.gradle)
+          version=$(sed -n 's/^ *versionName = "\(.*\)"/\1/p' app/build.gradle)
           echo "version=$version" >> "$GITHUB_OUTPUT"
           if git rev-parse -q --verify "refs/tags/v$version" >/dev/null; then
             echo "v$version is already released; nothing to do."
@@ -56,7 +56,7 @@ jobs:
         if: steps.version.outputs.exists != 'true' && steps.secrets.outputs.skip != 'true'
         with:
           distribution: temurin
-          java-version: 17
+          java-version: 21
 
       # v5 on purpose: from v6 its caching isn't open source and has its own terms
       - uses: gradle/actions/setup-gradle@v5
@@ -71,6 +71,7 @@ jobs:
           COBALTWING_KEY_PASSWORD: ${{ secrets.COBALTWING_KEY_PASSWORD }}
         run: |
           ./gradlew --no-daemon assembleRelease
+          sh tools/check-apk.sh app/build/outputs/apk/release/app-release.apk
           v=${{ steps.version.outputs.version }}
           cp app/build/outputs/apk/release/app-release.apk "CobaltWing-$v.apk"
           sha256sum "CobaltWing-$v.apk" > "CobaltWing-$v.apk.sha256"

@@ -2,7 +2,8 @@
 
 ## Building
 
-You need JDK 17 or newer and the Android SDK (Android Studio installs both).
+You need JDK 21 or newer and the Android SDK (Android Studio installs both). Debian 13 has the right Java:
+`apt install default-jdk-headless`.
 
 ```
 ./gradlew assembleDebug
@@ -14,7 +15,10 @@ The APK ends up in `app/build/outputs/apk/debug/`. In Android Studio, open the f
 
 ```
 sh tools/verify.sh             # the game, on any computer with a JDK
-./gradlew testDebugUnitTest    # the updater
+./gradlew testDebugUnitTest    # the updater, the sound effects and the music
+./gradlew lintDebug            # calls to things Android 8 doesn't have, among others
+./gradlew format               # lays out the code. checkFormat only looks.
+sh tools/check-apk.sh app/build/outputs/apk/release/app-release.apk    # what ended up in the app
 ```
 
 `verify.sh` runs five programs:
@@ -26,7 +30,10 @@ sh tools/verify.sh             # the game, on any computer with a JDK
 - `SmoothTest` checks that ships move evenly at 60, 90, 120 and 144 Hz.
 - `ControlTest` puts fingers on the real game's stick, buttons and gauge, and tilts and shakes a pretend phone.
 
-GitHub runs all of this on every push.
+GitHub runs all of this on every push, and once a month. See [Upkeep](Upkeep.md).
+
+`tools/run.sh` compiles the game for a computer and runs one of the programs in `tools`, such as `sh tools/run.sh SimTest`.
+It needs nothing but a JDK.
 
 ## Screenshots without a phone
 
@@ -35,14 +42,12 @@ GitHub runs all of this on every push.
 Playwright.
 
 ```
-J=app/src/main/java/io/github/lionblaze55/cobaltwing
-javac -d /tmp/shots tools/gl/GLES30.java $J/core/*.java $J/render/*.java $J/game/*.java tools/ShotRec.java
-java -cp /tmp/shots ShotRec /tmp/frames          # add "site" or "menus" for the website's pictures, "ships" for the models
+sh tools/run.sh ShotRec /tmp/frames          # add "site" or "menus" for the website's pictures, "ships" for the models
 node tools/replay.js /tmp/frames /tmp/png
 ```
 
-`audit` records every screen, to look for text that collides. For another screen shape, add `-Dw=960 -Dh=800` to the
-`java` command and set `W=960 H=800` for `replay.js`.
+`audit` records every screen, to look for text that collides. For another screen shape, set `JAVA_OPTS="-Dw=960 -Dh=800"`
+for `run.sh` and `W=960 H=800` for `replay.js`.
 
 ## The trailer
 
@@ -64,9 +69,7 @@ Every cut falls on a bar of the music, so shots are measured in bars. Shots with
 lights it, and writes a PNG per ship. It takes a few seconds, so it is the quick way to check a change to a model.
 
 ```
-J=app/src/main/java/io/github/lionblaze55/cobaltwing
-javac -d /tmp/show tools/gl/GLES30.java $J/core/*.java $J/render/*.java tools/render/Showroom.java
-java -cp /tmp/show io.github.lionblaze55.cobaltwing.render.Showroom /tmp/models 0 3 5 2 8 9 10 cap
+sh tools/run.sh Showroom /tmp/models 0 3 5 2 8 9 10 cap
 ```
 
 The numbers are ship shapes (see `Ships.build`), `cap` is the dreadnought with its engines, reactor and guns, and `works` is everything in `Structures`.
@@ -77,15 +80,12 @@ The numbers are ship shapes (see `Ships.build`), `cap` is the dreadnought with i
 pieces are played the way a fight goes: quiet, then heating up, then with an ace about.
 
 ```
-J=app/src/main/java/io/github/lionblaze55/cobaltwing
-javac -d /tmp/music $J/core/*.java tools/MusicDemo.java
-java -cp /tmp/music MusicDemo /tmp/wav
+sh tools/run.sh MusicDemo /tmp/wav
 ```
 
 `tools/SoundDemo.java` does the same for the sound effects: one WAV per sound, and `scenes.wav`, which plays them in
 the order and rhythm of a fight.
 
 ```
-javac -d /tmp/music $J/core/*.java tools/SoundDemo.java
-java -cp /tmp/music SoundDemo /tmp/sounds
+sh tools/run.sh SoundDemo /tmp/sounds
 ```

@@ -1,7 +1,7 @@
 # Architecture
 
-The game is plain Java 8 on the Android framework, with no libraries. All ships, sound and music are made by code,
-so there are no art files to manage.
+The game is plain Java 21 on the Android framework, with no libraries. All ships, sound and music are made by code, so
+there are no art files to manage.
 
 ## Packages
 
@@ -9,12 +9,29 @@ Everything is under `app/src/main/java/io/github/lionblaze55/cobaltwing`.
 
 | Package | What's in it |
 |---|---|
-| `core` | The rules and content: `World` (simulation), `Bot`, `Data` (ships, weapons, arenas, missions), `Daily` (the mission of the day), `MatchSetup` (who flies on which side, for Bot Battle and the lobby alike), `Net`, the sound (`Synth` mixes, `Sfx` holds the recipe for each effect, `Score` holds the music as text and `Music` plays it), and the vector math. No Android imports. |
-| `render` | OpenGL ES 3: `Scene` (camera, world and effects), `Ships` (the ship models), `Capital` (the dreadnought; its solid parts must match `World.CAP_BOXES`), `Structures` (freighters, frigates, generators, the citadel and the shipyard), `Planets` (paints each planet once into a texture), `Meshes` (rocks, sky, terrain and small things), `Gfx` (shaders and buffers), `Ui` (menus and the line font). |
+| `core` | The rules and content. `World` is a match, and hands the work to one class per topic (below). `Bot` flies. The tables are in `ShipClass`, `Gun`, `Secondary`, `ShipModule`, `Perk`, `PaintJob`, `Env`, `Mission` and `Difficulty`. `Daily` is the mission of the day, and `MatchSetup` says who flies on which side. |
+| `net` | Multiplayer: `Host`, `Client`, `Discovery`, and what they send each other (`Protocol`, `Lobby`, `Snapshot`, `Link`). |
+| `sound` | `Synth` mixes, `Sound` lists the effects, `Score` holds the music as text and `Music` plays it. |
+| `render` | OpenGL ES 3. `Scene` draws the world with the help of `Camera`, `LitShader`, `Glow`, `Particles`, `Fence` and `DreadnoughtView`. The models are in `Ships`, `HollowShips`, `Cockpit`, `Capital` and `Structures`, all built with the parts in `Kit`. `Planets` paints each planet once into a texture. `Ui` draws the menus and the line font. |
 | `game` | The screens, the flight display and the controls. See below. |
 | `android` | `MainActivity` (window, touch, sensors, audio, saves), `WifiDirect`, and the updater: `Releases` talks to GitHub, `Installer` hands the APK to Android. |
 
-`core`, `render` and `game` also run on a desktop JVM, which is how the tests and screenshots work.
+The shaders are files in `app/src/main/resources/shaders`. The sound effects are rendered when the app is built, by the
+recipes in `tools/sounds`.
+
+Everything but `android` also runs on a desktop JVM, which is how the tests and screenshots work.
+
+## The world
+
+Each part of a match keeps its own rules and its own state:
+
+| Class | What it does |
+|---|---|
+| `Builder`, `Spawner` | Fill the arena before the match, and bring ships into it. |
+| `Flight`, `Collisions` | How ships fly, and what they fly into. |
+| `Targeting`, `Weapons`, `Damage` | Locks and aim, guns and missiles, and what a hit does. |
+| `Dreadnought`, `Orders` | The big ship, and what you tell your wingmen. |
+| `Campaign`, `Survival`, `Hill`, `Duel`, `Flags` | The rules of each mode. |
 
 ## The game package
 
@@ -26,7 +43,8 @@ it the match, the settings, the drawing tools, and the buttons, rows and headers
 | `Menus`, `MissionMap`, `Hangar`, `Settings` | The title, briefing, daily patrol and instructions, the map, fitting ships, and the settings with the update popup. |
 | `SetupScreen` | Setting up a match. Bot Battle and the host's lobby are the same screen. |
 | `Multiplayer` | Hosting, joining, the connection during a match, and the rematch vote. |
-| `Hud`, `Controls`, `Sounds` | What you see, touch and hear while flying. |
+| `Hud` | What you see while flying. Each piece is a class of its own: `Crosshair`, `Markers`, `Gauges`, `Radar`, `Comms`, `KillBanner`, `UpgradeCards`, `ZoneWarning`, `Awards`. |
+| `Controls`, `Stick`, `Sounds` | What you touch and hear while flying. |
 | `KillCam`, `Replay` | The slow look at a kill, and the clip of how you got shot down. |
 | `EndScreen` | The leaderboard, medals and what comes next. |
 | `Prefs` | Settings and progress, and the save file. |
@@ -53,23 +71,29 @@ numbers or a vector that is kept around, and check the distance before anything 
 The host runs the real simulation. Clients send their controls 30 times a second and get snapshots 20 times a
 second, over UDP. Each client predicts its own ship and smooths the others. Events such as shots and kills are sent
 several times and counted once, so a lost packet doesn't matter. If you change what's in a packet, raise
-`Net.VERSION`.
+`Protocol.VERSION`.
 
 ## Adding things
 
-- **A mission:** add it to `Data.MISSIONS`. Medals are saved by position, so only add at the end.
-- **A survival upgrade:** add it to the `PERK_` lists in `Data`, and its effect in `Data.Stats`.
-- **A daily twist:** add it to `Daily`, and its effect where `World` checks `cfg.twist`.
-- **A module or gun:** add its name, description and numbers in `Data`, and its effect in `Data.Stats` or `World`.
-- **A ship:** add it to `Data.SHIPS`, build its model in `Ships` from the parts kit there, and list its engines in `Ships.NOZZLES` and the ends of its gun barrels in `Data.MUZZLES`. The kit has skins with sharp edges (`shell`), rounded ones (`body`), wings and claws (`blade`), plates, rings, guns and engine bells. `tools/render/Showroom.java` draws a model from six sides in a few seconds.
-- **A sound:** give it a number in `Synth`, add its recipe to `Sfx.render` and play it from `Sounds` (`reactToEvents`
+- **A mission:** add it to `Mission.ALL`. Medals are saved by position, so only add at the end.
+- **A survival upgrade:** add it to `Perk`, and its effect in `Stats`.
+- **A daily twist:** add it to `Daily`, and its effect where the code checks `twist`.
+- **A module:** add it to `ShipModule`, and its effect in `Stats`.
+- **A gun or missile:** add it to `Gun` or `Secondary`. Most of what they do is in the numbers there; the rest is in `Weapons`.
+- **An arena:** add it to `Env.ALL`.
+- **A ship:** add it to `ShipClass.ALL`, with the ends of its gun barrels. Build its model in `Ships` from the parts in
+  `Kit`, and list its engines in `Ships.NOZZLES`. The kit has skins with sharp edges (`shell`), rounded ones (`body`),
+  wings and claws (`blade`), plates, rings, guns and engine bells. `tools/render/Showroom.java` draws a model from six
+  sides in a few seconds.
+- **A sound:** add it to `Sound`, give it a recipe in `tools/sounds/SoundRecipes.java` and play it from `Sounds` (`reactToEvents`
   for things that happen in the world, `updateAudio` for what your own ship is doing). Build it the way the action
   happens: a hard start, a body, a tail. Crunch comes from short doses of squared-off tones, `crush`, `crackle` and a
   hard final squeeze. Keep it out of anything long or steady, which is what made the old sound harsh, and keep most
-  of the energy above 150 Hz, because a phone speaker plays nothing below that. `java SoundDemo <folder>` writes every
+  of the energy above 150 Hz, because a phone speaker plays nothing below that. `sh tools/run.sh SoundDemo <folder>` writes every
   sound, and a mock fight, to WAV files.
 - **A piece of music:** add a track to `Score`: a chord per bar, a melody, and bass, arpeggio and drum patterns, all
   written as text. The notes at the top of that file explain the format. Give it a number in `Score` and `Synth`,
-  and choose where it plays in `Sounds.updateMusic`. `java MusicDemo <folder>` writes every piece to a WAV file.
+  and choose where it plays in `Sounds.updateMusic`. `sh tools/run.sh MusicDemo <folder>` writes every piece to a WAV file.
 
-Run `sh tools/verify.sh` afterwards: it plays bot matches in every arena and the whole campaign.
+Run `sh tools/verify.sh` afterwards: it plays bot matches in every arena and the whole campaign. Then run
+`./gradlew format`, which lays out the code.

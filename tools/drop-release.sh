@@ -12,9 +12,10 @@
 # Run it after the version bump is pushed to main. A version that already has a release is skipped.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-version=$(sed -n 's/^ *versionName "\(.*\)"/\1/p' app/build.gradle)
+version=$(sed -n 's/^ *versionName = "\(.*\)"/\1/p' app/build.gradle)
 commit=$(git rev-parse HEAD)
 ./gradlew -q assembleRelease
+sh tools/check-apk.sh app/build/outputs/apk/release/app-release.apk
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 mkdir -p "$work/release" "$work/.github/workflows"

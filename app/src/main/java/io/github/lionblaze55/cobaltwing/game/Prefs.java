@@ -1,11 +1,15 @@
 package io.github.lionblaze55.cobaltwing.game;
 
-import java.util.HashMap;
-
-import io.github.lionblaze55.cobaltwing.core.Data;
-import io.github.lionblaze55.cobaltwing.core.Data.Loadout;
+import io.github.lionblaze55.cobaltwing.core.Gun;
+import io.github.lionblaze55.cobaltwing.core.Loadout;
+import io.github.lionblaze55.cobaltwing.core.Mission;
+import io.github.lionblaze55.cobaltwing.core.PaintJob;
+import io.github.lionblaze55.cobaltwing.core.Secondary;
+import io.github.lionblaze55.cobaltwing.core.ShipClass;
+import io.github.lionblaze55.cobaltwing.core.ShipModule;
 import io.github.lionblaze55.cobaltwing.core.V3;
-import io.github.lionblaze55.cobaltwing.render.Scene;
+import io.github.lionblaze55.cobaltwing.render.Camera;
+import java.util.HashMap;
 
 /** Settings and progress, and how they are written to the save: a line each, name=value. */
 public final class Prefs {
@@ -16,9 +20,10 @@ public final class Prefs {
     public boolean tiltInvY, tiltInvX, stickInvY, stickInvX, shakeRoll = true;
     // Picture, sound and the rest of the settings
     public static final float FOV_MIN = 40, FOV_MAX = 90;
-    public float fov = Scene.DEFAULT_FOV, volume = .8f, musicVol = .5f;
+    public float fov = Camera.DEFAULT_FOV, volume = .8f, musicVol = .5f;
     /** 0 first person with a clear view (how StarPagga played), 1 cockpit, 2 chase. */
     public int view = 0;
+
     public boolean killCam = true, vibration = true, maxRefresh = true, autoUpdate = true;
     long lastCheck; // For updates, in milliseconds
     public String callsign = "PILOT";
@@ -26,20 +31,26 @@ public final class Prefs {
     public int difficulty = 0;
     // Ships and progress
     public int currentShip = 1;
-    public final Loadout[] hangar = new Loadout[Data.PLAYABLE_SHIPS];
-    public final int[] medals = new int[Data.MISSIONS.length]; // 0 none, 1 bronze, 2 silver, 3 gold
+    public final Loadout[] hangar = new Loadout[ShipClass.PLAYABLE];
+    public final int[] medals = new int[Mission.ALL.length]; // 0 none, 1 bronze, 2 silver, 3 gold
     public int totalKills, awards, bestWave;
-    long dailyDay; int dailyBest, dailyStreak;
+    long dailyDay;
+    int dailyBest, dailyStreak;
     int resets; // Guns reset on time so far: the first few come with instructions.
     static final int AWARD_COUNT = 8;
-    int awardsHeld() { return Integer.bitCount(awards & ((1 << AWARD_COUNT) - 1)); }
+
+    int awardsHeld() {
+        return Integer.bitCount(awards & ((1 << AWARD_COUNT) - 1));
+    }
 
     void read(String text) {
         for (int i = 0; i < hangar.length; i++) {
-            hangar[i] = new Loadout(i, Data.GUN_PULSE, Data.SEC_MISSILE, Data.MOD_SHIELD, Data.MOD_BURNER);
+            hangar[i] = new Loadout(i, Gun.PULSE, Secondary.MISSILE, ShipModule.SHIELD, ShipModule.BURNER);
             hangar[i].sanitize();
         }
-        if (text == null) return;
+        if (text == null) {
+            return;
+        }
         Lines s = new Lines(text);
         boolean old = !s.has("save"); // From before the mission map and today's ships.
         control = s.number("control", control, CTRL_TILT, CTRL_TOUCH);
@@ -57,11 +68,15 @@ public final class Prefs {
         vibration = s.on("vibration", true);
         maxRefresh = s.on("hz", true);
         autoUpdate = s.on("autoupdate", true);
-        try { lastCheck = Long.parseLong(s.get("lastcheck", "0")); } catch (NumberFormatException e) { lastCheck = 0; }
+        try {
+            lastCheck = Long.parseLong(s.get("lastcheck", "0"));
+        } catch (NumberFormatException e) {
+            lastCheck = 0;
+        }
         callsign = s.get("name", callsign);
         named = s.on("named", false);
         difficulty = s.number("difficulty", difficulty, 0, 2);
-        currentShip = old ? Data.TALON : s.number("ship", currentShip, 0, Data.PLAYABLE_SHIPS - 1);
+        currentShip = old ? ShipClass.TALON : s.number("ship", currentShip, 0, ShipClass.PLAYABLE - 1);
         totalKills = s.number("kills", 0, 0, Integer.MAX_VALUE);
         awards = s.number("awards", 0, 0, Integer.MAX_VALUE);
         bestWave = s.number("bestwave", 0, 0, Integer.MAX_VALUE);
@@ -69,16 +84,32 @@ public final class Prefs {
         dailyDay = s.number("dailyday", 0, 0, Integer.MAX_VALUE);
         dailyBest = s.number("dailybest", 0, 0, Integer.MAX_VALUE);
         dailyStreak = s.number("dailystreak", 0, 0, Integer.MAX_VALUE);
-        for (int i = 0; i < hangar.length && !old; i++) if (s.has("load" + i)) try {
-            Loadout l = Loadout.decode(s.get("load" + i, ""));
-            l.ship = i; l.sanitize();
-            hangar[i] = l;
-        } catch (RuntimeException e) { /* Damaged: it keeps the standard fit. */ }
-        for (int i = 0; i < medals.length; i++) medals[i] = s.number("medal" + (old ? oldPlace(i) : i), 0, 0, 3);
-        for (Loadout l : hangar) if (Data.PAINTS[l.paint].points > Data.medalPoints(medals)) l.paint = 0;
+        for (int i = 0; i < hangar.length && !old; i++) {
+            if (s.has("load" + i)) {
+                try {
+                    Loadout l = Loadout.decode(s.get("load" + i, ""));
+                    l.ship = i;
+                    l.sanitize();
+                    hangar[i] = l;
+                } catch (RuntimeException e) {
+                    /* Damaged: it keeps the standard fit. */
+                }
+            }
+        }
+        for (int i = 0; i < medals.length; i++) {
+            medals[i] = s.number("medal" + (old ? oldPlace(i) : i), 0, 0, 3);
+        }
+        for (Loadout l : hangar) {
+            if (PaintJob.ALL[l.paint].points() > PaintJob.medalPoints(medals)) {
+                l.paint = 0;
+            }
+        }
     }
+
     /** Old saves had no free flight and no second tutorial, so their medals sit two places earlier. */
-    private static int oldPlace(int mission) { return mission == 1 ? 0 : mission >= Data.FIRST_MISSION ? mission - 2 : -1; }
+    private static int oldPlace(int mission) {
+        return mission == 1 ? 0 : mission >= Mission.FIRST ? mission - 2 : -1;
+    }
 
     String write() {
         StringBuilder s = new StringBuilder();
@@ -110,20 +141,68 @@ public final class Prefs {
         put(s, "dailyday", dailyDay);
         put(s, "dailybest", dailyBest);
         put(s, "dailystreak", dailyStreak);
-        for (int i = 0; i < hangar.length; i++) put(s, "load" + i, hangar[i].encode());
-        for (int i = 0; i < medals.length; i++) put(s, "medal" + i, medals[i]);
+        for (int i = 0; i < hangar.length; i++) {
+            put(s, "load" + i, hangar[i].encode());
+        }
+        for (int i = 0; i < medals.length; i++) {
+            put(s, "medal" + i, medals[i]);
+        }
         return s.toString();
     }
-    private static void put(StringBuilder s, String name, Object value) { s.append(name).append('=').append(value instanceof Boolean ? (Boolean) value ? 1 : 0 : value).append('\n'); }
 
-    /** The lines of a save. A value that can't be read falls back to its default on its own, so one bad line never costs the rest. */
+    private static void put(StringBuilder s, String name, Object value) {
+        s.append(name)
+                .append('=')
+                .append(value instanceof Boolean ? (Boolean) value ? 1 : 0 : value)
+                .append('\n');
+    }
+
+    /**
+     * The lines of a save. A value that can't be read falls back to its default on its own, so one bad line never costs
+     * the rest.
+     */
     private static final class Lines {
         private final HashMap<String, String> map = new HashMap<>();
-        Lines(String text) { for (String line : text.split("\n")) { int e = line.indexOf('='); if (e > 0) map.put(line.substring(0, e), line.substring(e + 1)); } }
-        boolean has(String name) { return map.containsKey(name); }
-        String get(String name, String other) { String v = map.get(name); return v == null ? other : v; }
-        boolean on(String name, boolean other) { String v = map.get(name); return "1".equals(v) || other && !"0".equals(v); }
-        int number(String name, int other, int min, int max) { try { return Math.max(min, Math.min(max, Integer.parseInt(get(name, "").trim()))); } catch (NumberFormatException e) { return other; } }
-        float number(String name, float other, float min, float max) { try { float v = Float.parseFloat(get(name, "").trim()); return Float.isNaN(v) ? other : V3.clamp(v, min, max); } catch (NumberFormatException e) { return other; } }
+
+        Lines(String text) {
+            for (String line : text.split("\n")) {
+                int e = line.indexOf('=');
+                if (e > 0) {
+                    map.put(line.substring(0, e), line.substring(e + 1));
+                }
+            }
+        }
+
+        boolean has(String name) {
+            return map.containsKey(name);
+        }
+
+        String get(String name, String other) {
+            String v = map.get(name);
+            return v == null ? other : v;
+        }
+
+        boolean on(String name, boolean other) {
+            String v = map.get(name);
+            return "1".equals(v) || other && !"0".equals(v);
+        }
+
+        int number(String name, int other, int min, int max) {
+            try {
+                return Math.max(
+                        min, Math.min(max, Integer.parseInt(get(name, "").trim())));
+            } catch (NumberFormatException e) {
+                return other;
+            }
+        }
+
+        float number(String name, float other, float min, float max) {
+            try {
+                float v = Float.parseFloat(get(name, "").trim());
+                return Float.isNaN(v) ? other : V3.clamp(v, min, max);
+            } catch (NumberFormatException e) {
+                return other;
+            }
+        }
     }
 }

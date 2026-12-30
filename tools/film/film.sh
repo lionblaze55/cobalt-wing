@@ -7,10 +7,9 @@
 #   tools/film/film.sh draft lock       a small sheet of pictures of a shot, build/film/lock-draft.jpg
 set -euo pipefail
 cd "$(dirname "$0")/../.."
-J=app/src/main/java/io/github/lionblaze55/cobaltwing; D=build/film; OUT=site/assets/video
-mkdir -p $D/classes $OUT
-javac -nowarn -Xlint:-options -d $D/classes tools/gl/GLES30.java $(find $J/core $J/render $J/game -name '*.java') tools/film/*.java
-film() { java -Xmx2g -cp $D/classes io.github.lionblaze55.cobaltwing.game.Film "$@"; }
+D=build/film; OUT=site/assets/video
+mkdir -p $D $OUT
+film() { JAVA_OPTS=-Xmx2g sh tools/run.sh Film "$@"; }
 export NODE_PATH="${NODE_PATH:-$(npm root -g)}"
 W=1920 H=1080 HOW=film
 if [ "${1:-}" = draft ]; then W=640 H=360 HOW=draft; shift; fi
