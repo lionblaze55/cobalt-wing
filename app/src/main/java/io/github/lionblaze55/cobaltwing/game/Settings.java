@@ -188,6 +188,7 @@ final class Settings extends Part {
     int musicTest = -1;
     float musicTestAt;
 
+    /** The settings screen: two columns, and a row of buttons under them. */
     void settings(boolean back) {
         // Opened from the pause menu, it goes back there.
         boolean paused = app.screen == App.Screen.PAUSE;
@@ -198,123 +199,133 @@ final class Settings extends Part {
         if (paused && shared()) {
             headerNote("THE MATCH KEEPS RUNNING", Ui.AMBER);
         }
-        // Two columns, some rows of which are split again: a is the wider part, b the rest.
-        float left = edge(), w = (ui.w - 2 * left - 8) / 2, right = left + w + 8, a = w * .56f, b = w - a - 5, y = 50;
+        float x = edge(), w = (ui.w - 2 * x - 8) / 2;
+        flying(x, 50, w);
+        soundAndScreen(x + w + 8, 50, w);
+        bottomRow(x, 50 + 5 * STEP + 49, paused);
+        String note = paused
+                ? "DIFFICULTY AND CALLSIGN CHANGE FROM YOUR NEXT MISSION. THE REST CHANGES NOW."
+                : "FREE SOFTWARE, GPL-3.0. SOURCE AND HELP: GITHUB.COM/LIONBLAZE55/COBALT-WING";
+        ui.text(note, x, ui.h - 13, 6, Ui.DIM, 1, 0);
+        // The new size, for a moment, since the stick itself only shows while flying.
+        if (app.time - sizeShown < 1.5f) {
+            float r = 52 * prefs.stickSize + 8, sx = Math.min(ui.w * .75f, ui.w - r - 4);
+            ui.disc(sx, ui.h / 2, r, Ui.BOX, .94f);
+            app.controls.stick.drawAt(sx, ui.h / 2, 0, 0);
+        }
+        saveIfDirty();
+    }
+
+    /** The left column: steering and the view. Some rows are split in two: a is the wider part, b the rest. */
+    private void flying(float x, float y, float w) {
+        float a = w * .56f, b = w - a - 5;
         boolean sensor = plat.tilt() != null, tilt = tilting();
-        if (row("CONTROLS", !sensor ? "TOUCH (NO SENSOR)" : tilt ? "GYRO TILT" : "TOUCH STICK", left, y, w, ROW)) {
+        String now = tilt ? "GYRO TILT" : "TOUCH STICK";
+        if (row("CONTROLS", sensor ? now : "TOUCH (NO SENSOR)", x, y, w, ROW)) {
             prefs.control = tilt || !sensor ? Prefs.CTRL_TOUCH : Prefs.CTRL_TILT;
             save();
         }
-        if (row("CALLSIGN", prefs.callsign, right, y, w, ROW)) {
-            askCallsign("Callsign", prefs.callsign);
-        }
         y += STEP;
-        if (row("SENSITIVITY", percent(prefs.sensitivity), left, y, a, ROW)) {
+        if (row("SENSITIVITY", percent(prefs.sensitivity), x, y, a, ROW)) {
             prefs.sensitivity = prefs.sensitivity >= 1.75f ? .5f : prefs.sensitivity + .25f;
             save();
         }
         // Only a phone held to steer is shaken to roll.
         if (tilt) {
-            prefs.shakeRoll = toggle(w < 340 ? "SHAKE" : "SHAKE TO ROLL", prefs.shakeRoll, left + a + 5, y, b);
-        } else if (row(w < 340 ? "SIZE" : "STICK SIZE", percent(prefs.stickSize), left + a + 5, y, b, ROW)) {
+            prefs.shakeRoll = toggle(w < 340 ? "SHAKE" : "SHAKE TO ROLL", prefs.shakeRoll, x + a + 5, y, b);
+        } else if (row(w < 340 ? "SIZE" : "STICK SIZE", percent(prefs.stickSize), x + a + 5, y, b, ROW)) {
             prefs.stickSize = prefs.stickSize >= 2 ? .5f : prefs.stickSize + .25f;
             sizeShown = app.time;
             save();
         }
-        if (row("SOUND", percent(prefs.volume), right, y, w, ROW)) {
+        y += STEP;
+        invertRow(true, x, y, w);
+        y += STEP;
+        invertRow(false, x, y, w);
+        y += STEP;
+        if (row("VIEW", VIEW_NAMES[prefs.view], x, y, w, ROW)) {
+            prefs.view = (prefs.view + 1) % 3;
+            save();
+        }
+        y += STEP;
+        String fov = Math.round(prefs.fov) + " DEG";
+        prefs.fov = slider("VERTICAL FIELD OF VIEW", fov, prefs.fov, Prefs.FOV_MIN, Prefs.FOV_MAX, x, y, w, 44);
+    }
+
+    /** The right column: you, sound, difficulty and the screen. */
+    private void soundAndScreen(float x, float y, float w) {
+        float a = w * .56f, b = w - a - 5;
+        if (row("CALLSIGN", prefs.callsign, x, y, w, ROW)) {
+            askCallsign("Callsign", prefs.callsign);
+        }
+        y += STEP;
+        if (row("SOUND", percent(prefs.volume), x, y, w, ROW)) {
             prefs.volume = prefs.volume >= .95f ? 0 : prefs.volume + .2f;
             applyAudio();
             save();
         }
         y += STEP;
-        invertRow(true, left, y, w);
-        if (row("MUSIC", percent(prefs.musicVol), right, y, w, ROW)) {
+        if (row("MUSIC", percent(prefs.musicVol), x, y, w, ROW)) {
             prefs.musicVol = prefs.musicVol >= .95f ? 0 : prefs.musicVol + .25f;
             applyAudio();
             save();
         }
         y += STEP;
-        invertRow(false, left, y, w);
-        difficultyRow(right, y, a);
-        prefs.killCam = toggle("KILL CAM", prefs.killCam, right + a + 5, y, b);
+        difficultyRow(x, y, a);
+        prefs.killCam = toggle("KILL CAM", prefs.killCam, x + a + 5, y, b);
         y += STEP;
-        if (row("VIEW", VIEW_NAMES[prefs.view], left, y, w, ROW)) {
-            prefs.view = (prefs.view + 1) % 3;
-            save();
-        }
         boolean fast = prefs.maxRefresh, buzzes = prefs.vibration;
-        prefs.maxRefresh = toggle("FRAME RATE", fast, "HIGHEST", "60", right, y, a);
+        prefs.maxRefresh = toggle("FRAME RATE", fast, "HIGHEST", "60", x, y, a);
         if (prefs.maxRefresh != fast) {
             plat.setMaxRefresh(!fast);
         }
-        prefs.vibration = toggle("VIBRATION", buzzes, right + a + 5, y, b);
+        prefs.vibration = toggle("VIBRATION", buzzes, x + a + 5, y, b);
         if (prefs.vibration && !buzzes) {
             buzz(60);
         }
         y += STEP;
-        prefs.fov = slider(
-                "VERTICAL FIELD OF VIEW",
-                Math.round(prefs.fov) + " DEG",
-                prefs.fov,
-                Prefs.FOV_MIN,
-                Prefs.FOV_MAX,
-                left,
-                y,
-                w,
-                44);
-        if (row(
-                        "MUSIC TEST",
-                        prefs.musicVol <= 0
-                                ? "MUSIC IS OFF"
-                                : musicTest < 0
-                                        ? "PLAY"
-                                        : (musicTest + 1) + "/" + Synth.M_COUNT + "  "
-                                                + Synth.trackName(musicTest).toUpperCase(Locale.ROOT),
-                        right,
-                        y,
-                        w,
-                        44)
-                && prefs.musicVol > 0) {
+        musicTestRow(x, y, w);
+    }
+
+    /** Plays the pieces of music one after another. */
+    private void musicTestRow(float x, float y, float w) {
+        String now = "PLAY";
+        if (prefs.musicVol <= 0) {
+            now = "MUSIC IS OFF";
+        } else if (musicTest >= 0) {
+            String name = Synth.trackName(musicTest).toUpperCase(Locale.ROOT);
+            now = (musicTest + 1) + "/" + Synth.M_COUNT + "  " + name;
+        }
+        if (row("MUSIC TEST", now, x, y, w, 44) && prefs.musicVol > 0) {
             musicTest = musicTest + 1 >= Synth.M_COUNT ? -1 : musicTest + 1;
             musicTestAt = app.time;
             synth.intensity = 0;
         }
-        y += 49;
+    }
+
+    /** Updates, the save file and support. */
+    private void bottomRow(float x, float y, boolean paused) {
         // In the middle of a battle is no time to swap the save.
         int cells = paused ? 3 : 4;
-        w = (ui.w - 2 * left - 8 * (cells - 1)) / cells;
-        prefs.autoUpdate = toggle("UPDATES", prefs.autoUpdate, "ON OPENING", "OFF", left, y, w);
-        Update.State us = plat.update().state;
-        String found =
-                us == Update.State.CHECKING ? "CHECKING" : us == Update.State.CURRENT ? "UP TO DATE" : "CHECK NOW";
-        if (row(plat.version(), found, left + w + 8, y, w, ROW) && us != Update.State.CHECKING) {
+        float w = (ui.w - 2 * x - 8 * (cells - 1)) / cells, step = w + 8;
+        prefs.autoUpdate = toggle("UPDATES", prefs.autoUpdate, "ON OPENING", "OFF", x, y, w);
+        Update.State state = plat.update().state;
+        String found = switch (state) {
+            case CHECKING -> "CHECKING";
+            case CURRENT -> "UP TO DATE";
+            default -> "CHECK NOW";
+        };
+        if (row(plat.version(), found, x + step, y, w, ROW) && state != Update.State.CHECKING) {
             askedByHand = true;
             plat.checkForUpdate();
         }
-        if (!paused && row("SAVE FILE", "BACK UP", left + 2 * (w + 8), y, w, ROW)) {
+        if (!paused && row("SAVE FILE", "BACK UP", x + 2 * step, y, w, ROW)) {
             filesOpen = true;
             fileNote = "";
         }
-        if (row("SUPPORT", "KO-FI", left + (cells - 1) * (w + 8), y, w, ROW)) {
+        if (row("SUPPORT", "KO-FI", x + (cells - 1) * step, y, w, ROW)) {
             plat.openUrl("https://ko-fi.com/lionblaze55");
         }
-        ui.text(
-                paused
-                        ? "DIFFICULTY AND CALLSIGN CHANGE FROM YOUR NEXT MISSION. THE REST CHANGES NOW."
-                        : "FREE SOFTWARE, GPL-3.0. SOURCE AND HELP: GITHUB.COM/LIONBLAZE55/COBALT-WING",
-                left,
-                ui.h - 13,
-                6,
-                Ui.DIM,
-                1,
-                0);
-        // The new size, for a moment, since the stick itself only shows while flying.
-        if (app.time - sizeShown < 1.5f) {
-            float r = 52 * prefs.stickSize + 8, x = Math.min(ui.w * .75f, ui.w - r - 4);
-            ui.disc(x, ui.h / 2, r, Ui.BOX, .94f);
-            app.controls.stick.drawAt(x, ui.h / 2, 0, 0);
-        }
-        saveIfDirty();
     }
 
     private static String percent(float v) {
