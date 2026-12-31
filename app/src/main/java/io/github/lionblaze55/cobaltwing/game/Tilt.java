@@ -25,11 +25,30 @@ public final class Tilt {
     }
 
     /**
-     * ux, uy, uz: which way is up, seen from the phone. flipped: the screen is turned the other way round (rotation
-     * 270).
+     * ux, uy, uz: which way is up, seen from the phone. turns: how many quarter turns the picture is away from how the
+     * phone counts its sides, which are the numbers of Surface.ROTATION. Phones say 1 or 3 in landscape, and tablets that
+     * are wider than tall say 0 or 2.
      */
-    public void feed(float ux, float uy, float uz, boolean flipped, long time) {
-        float sx = flipped ? uy : -uy, sy = flipped ? -ux : ux;
+    public void feed(float ux, float uy, float uz, int turns, long time) {
+        float sx, sy; // The same, seen from the screen: to the right, and up.
+        switch (turns) {
+            case 0 -> {
+                sx = ux;
+                sy = uy;
+            }
+            case 1 -> {
+                sx = -uy;
+                sy = ux;
+            }
+            case 2 -> {
+                sx = -ux;
+                sy = -uy;
+            }
+            default -> {
+                sx = uy;
+                sy = -ux;
+            }
+        }
         // Turn the phone like a wheel. Right edge down is positive.
         float roll = (float) Math.atan2(-sx, Math.sqrt(sy * sy + uz * uz));
         // 0 is upright facing you. Larger is lying flatter.

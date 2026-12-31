@@ -6,7 +6,6 @@ import android.hardware.Sensor;
 import android.hardware.SensorEvent;
 import android.hardware.SensorEventListener;
 import android.hardware.SensorManager;
-import android.view.Surface;
 import io.github.lionblaze55.cobaltwing.game.Tilt;
 
 /** Listens to the phone's motion sensors and hands Tilt which way is up, and any shaking. */
@@ -80,13 +79,7 @@ final class MotionSensor implements SensorEventListener {
             uy = e.values[1] / l;
             uz = e.values[2] / l;
         }
-        // The game is locked to landscape, but either long edge may be down.
-        tilt.feed(
-                ux,
-                uy,
-                uz,
-                activity.getWindowManager().getDefaultDisplay().getRotation() == Surface.ROTATION_270,
-                e.timestamp);
+        tilt.feed(ux, uy, uz, activity.getWindowManager().getDefaultDisplay().getRotation(), e.timestamp);
     }
 
     @Override

@@ -911,11 +911,12 @@ public class ControlTest {
     }
 
     /** Holds a make-believe phone: lean back from upright, then turned like a wheel. Degrees. */
-    static void hold(Tilt t, double lean, double wheel, boolean flipped, long ms) {
+    static void hold(Tilt t, double lean, double wheel, int turns, long ms) {
         double l = Math.toRadians(lean), w = Math.toRadians(wheel);
         // Screen axes: right, up, out of the screen. World up seen from them.
         double sx = -Math.sin(w), sy = Math.cos(w) * Math.cos(l), sz = Math.cos(w) * Math.sin(l);
-        t.feed((float) (flipped ? -sy : sy), (float) (flipped ? sx : -sx), (float) sz, flipped, ms * 1000000L);
+        double[] x = {sx, sy, -sx, -sy}, y = {sy, -sx, -sy, sx}; // The same from the phone, by quarter turns.
+        t.feed((float) x[turns], (float) y[turns], (float) sz, turns, ms * 1000000L);
     }
 
     static float deg(float r) {
@@ -924,41 +925,41 @@ public class ControlTest {
 
     static void tiltMaths() {
         for (double lean : new double[] {0, 40, 85, 120, 170, 179, -175}) {
-            for (int f = 0; f < 2; f++) { // Upright, in the lap, flat, and lying back with the phone overhead.
+            for (int f = 0; f < 4; f++) { // Upright, in the lap, flat, and lying back with the phone overhead.
                 Tilt t = new Tilt();
                 boolean ok = true;
                 for (int i = 0; i < 10; i++) {
-                    hold(t, lean, 0, f == 1, i * 10);
+                    hold(t, lean, 0, f, i * 10);
                 }
                 for (int i = 10; i < 60; i++) {
-                    hold(t, lean - 12, 0, f == 1, i * 10);
+                    hold(t, lean - 12, 0, f, i * 10);
                 }
                 float up = deg(t.read()[0]), r0 = deg(t.read()[1]);
                 for (int i = 60; i < 110; i++) {
-                    hold(t, lean, 14, f == 1, i * 10);
+                    hold(t, lean, 14, f, i * 10);
                 }
                 float p1 = deg(t.read()[0]), right = deg(t.read()[1]);
                 ok = Math.abs(up - 12) < .5f && Math.abs(r0) < .5f && Math.abs(p1) < .5f && Math.abs(right - 14) < .5f;
                 if (!ok || f == 0) {
                     check(
                             ok,
-                            "Tilt held at " + (int) lean + " degrees: 12 up reads " + Math.round(up)
+                            "Tilt held at " + (int) lean + " degrees, turned " + f + ": 12 up reads " + Math.round(up)
                                     + ", 14 right reads " + Math.round(right));
                 }
             }
         }
         Tilt t = new Tilt();
         for (int i = 0; i < 10; i++) {
-            hold(t, 40, 6, false, i * 10);
+            hold(t, 40, 6, 1, i * 10);
         }
         check(Math.abs(deg(t.read()[1])) < .1f, "Held slightly crooked, CENTER still means straight ahead");
         float[] at = new float[2];
         int n = 0;
         for (int step : new int[] {5, 20}) {
             t = new Tilt();
-            hold(t, 40, 0, false, 0);
+            hold(t, 40, 0, 1, 0);
             for (int ms = step; ms <= 40; ms += step) {
-                hold(t, 40, 18, false, ms);
+                hold(t, 40, 18, 1, ms);
             }
             at[n++] = deg(t.read()[1]);
         }

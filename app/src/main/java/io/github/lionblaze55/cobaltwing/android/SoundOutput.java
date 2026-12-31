@@ -8,8 +8,8 @@ import io.github.lionblaze55.cobaltwing.sound.Synth;
 /** Plays what the synth mixes, on a thread of its own. */
 final class SoundOutput {
     private final Synth synth;
-    private volatile boolean running;
-    private Thread thread;
+    /** The thread that plays, or null. One that is no longer this one ends by itself. */
+    private volatile Thread thread;
 
     SoundOutput(Synth synth) {
         this.synth = synth;
@@ -17,10 +17,9 @@ final class SoundOutput {
 
     /** Starts playing. Nothing happens if it already is. */
     void start() {
-        if (running) {
+        if (thread != null) {
             return;
         }
-        running = true;
         thread = new Thread(this::loop, "cw-audio");
         thread.setPriority(Thread.MAX_PRIORITY);
         thread.start();
@@ -28,22 +27,26 @@ final class SoundOutput {
 
     /** Stops playing, and waits a moment for the thread to end. */
     void stop() {
-        running = false;
-        if (thread != null) {
+        Thread old = thread;
+        thread = null;
+        if (old != null) {
             try {
-                thread.join(300);
+                old.join(300);
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
             }
-            thread = null;
         }
     }
 
+    private boolean running() {
+        return thread == Thread.currentThread();
+    }
+
     private void loop() {
-        while (running) {
+        while (running()) {
             play();
             // The output went away, as when headphones disconnect. Open it again instead of staying silent.
-            if (running) {
+            if (running()) {
                 try {
                     Thread.sleep(300);
                 } catch (InterruptedException e) {
@@ -58,7 +61,7 @@ final class SoundOutput {
         int min =
                 AudioTrack.getMinBufferSize(Synth.RATE, AudioFormat.CHANNEL_OUT_STEREO, AudioFormat.ENCODING_PCM_16BIT);
         int bytes = Math.max(min, 2048 * 4);
-        AudioTrack track;
+        AudioTrack track = null;
         try {
             track = new AudioTrack.Builder()
                     .setAudioAttributes(new AudioAttributes.Builder()
@@ -75,10 +78,13 @@ final class SoundOutput {
                     .build();
             track.play();
         } catch (RuntimeException e) {
+            if (track != null) {
+                track.release();
+            }
             return; // No audio device: the game still plays.
         }
         short[] buf = new short[1024]; // 512 frames, left and right
-        while (running) {
+        while (running()) {
             synth.fill(buf, buf.length / 2);
             if (track.write(buf, 0, buf.length) < 0) {
                 break;

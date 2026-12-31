@@ -10,6 +10,7 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 /**
  * Saves text to a file the player picks, and reads one back. Android's own file screen does the picking, so the game
@@ -23,11 +24,14 @@ final class FilePicker {
     private Consumer<String> imported;
 
     private final Activity activity;
+    /** The save as it was last stored. */
+    private final Supplier<String> stored;
     /** Runs something on the game's thread. */
     private final Consumer<Runnable> gameThread;
 
-    FilePicker(Activity activity, Consumer<Runnable> gameThread) {
+    FilePicker(Activity activity, Supplier<String> stored, Consumer<Runnable> gameThread) {
         this.activity = activity;
+        this.stored = stored;
         this.gameThread = gameThread;
     }
 
@@ -70,6 +74,12 @@ final class FilePicker {
             exported = null;
             exporting = null;
             gameThread.accept(() -> done.accept(ok));
+        } else if (request == EXPORT && file != null) {
+            // Android closed the game while the file screen was up, and has just started it again.
+            String save = stored.get();
+            if (save != null) {
+                writeFile(file, save);
+            }
         } else if (request == IMPORT && imported != null) {
             final Consumer<String> done = imported;
             final String text = file == null ? null : readFile(file);

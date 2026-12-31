@@ -283,6 +283,7 @@ final class Settings extends Part {
                 "REPLACE",
                 () -> {
                     prefs.read(text);
+                    save();
                     fileNote = "IMPORTED.";
                     applyAudio();
                     plat.setMaxRefresh(prefs.maxRefresh);

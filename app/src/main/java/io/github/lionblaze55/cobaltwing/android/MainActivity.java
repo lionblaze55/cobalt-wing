@@ -64,7 +64,7 @@ public final class MainActivity extends Activity implements Platform, GLSurfaceV
         installer.register();
         view = new GLSurfaceView(this);
         refresh = new RefreshRate(this, view);
-        files = new FilePicker(this, view::queueEvent);
+        files = new FilePicker(this, this::loadSave, view::queueEvent);
         app = new App(this); // It asks for the save and the refresh rate right away.
         sound = new SoundOutput(app.synth);
         view.setEGLContextClientVersion(3);

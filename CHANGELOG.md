@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.17.2
+
+- **Tilt steering works on tablets.** Many tablets count landscape as upright, and the game took that for a hard turn to
+  the side. Phones steer as before.
+- Sound no longer risks playing twice at once when you leave the game and come straight back while headphones disconnect.
+- An exported save is no longer empty if Android closes the game while you pick where to put it.
+- An imported save is stored right away.
+
 ## 0.17.1
 
 - **Pick parts from a list:** tap a gun, pylon, bay or paint to see everything that fits there, with what it does. The bars

@@ -68,8 +68,9 @@ final class WifiDirect {
 
     WifiDirect(Activity a) {
         activity = a;
-        manager = (WifiP2pManager) a.getSystemService(Context.WIFI_P2P_SERVICE);
-        channel = manager == null ? null : manager.initialize(a, Looper.getMainLooper(), null);
+        WifiP2pManager m = (WifiP2pManager) a.getSystemService(Context.WIFI_P2P_SERVICE);
+        channel = m == null ? null : m.initialize(a, Looper.getMainLooper(), null);
+        manager = channel == null ? null : m; // Some phones have the one but not the other.
         WifiManager wm = (WifiManager) a.getApplicationContext().getSystemService(Context.WIFI_SERVICE);
         if (wm != null) {
             multicast = wm.createMulticastLock("cobaltwing");
