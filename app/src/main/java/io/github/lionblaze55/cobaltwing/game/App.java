@@ -3,7 +3,6 @@ package io.github.lionblaze55.cobaltwing.game;
 import static android.opengl.GLES30.glViewport;
 
 import io.github.lionblaze55.cobaltwing.core.Config;
-import io.github.lionblaze55.cobaltwing.core.Env;
 import io.github.lionblaze55.cobaltwing.core.Loadout;
 import io.github.lionblaze55.cobaltwing.core.MatchSetup;
 import io.github.lionblaze55.cobaltwing.core.Mission;
@@ -201,13 +200,8 @@ public final class App extends Part {
         boolean asking = question.open,
                 popup = asking || (screen == Screen.TITLE || screen == Screen.SETTINGS) && settings.popupOpen(),
                 popupBack = popup && back;
-        ArrayList<Touch> held = new ArrayList<>();
-        // The screen behind the popup gets no input.
-        if (popup) {
-            held.addAll(touches);
-            touches.clear();
-            back = false;
-        }
+        ArrayList<Touch> held = popup ? holdTouches() : null; // The screen behind the popup gets no input.
+        back &= !popup;
         switch (screen) {
             case TITLE -> menus.title();
             case CAMPAIGN -> map.campaign(back);
@@ -292,194 +286,129 @@ public final class App extends Part {
     }
 
     private void frameGame(float dt, boolean back) {
-        boolean paused = screen == Screen.PAUSE;
-        if (!paused) {
-            settings.pauseSettings = false;
-        }
         // The settings screen handles going back itself.
-        boolean inSettings = paused && settings.pauseSettings;
-        if (back && !inSettings) {
-            if (paused) {
+        if (back && !(screen == Screen.PAUSE && settings.pauseSettings)) {
+            if (screen == Screen.PAUSE) {
                 resume();
             } else {
                 pause();
             }
-            paused = screen == Screen.PAUSE;
         }
-        if (cams.introT > 0 && !paused) {
-            cams.introFrame(dt);
-            return;
-        }
-        boolean networked = shared();
-        if (!paused || networked) {
-            if (!paused) {
-                controls.readControls(dt);
-            } else {
-                me.in.pitch = 0;
-                me.in.roll = 0;
-                me.in.buttons = 0;
-            }
-            if (!net.tendMatch(dt, me.in)) {
+        boolean paused = screen == Screen.PAUSE;
+        if (!paused) {
+            settings.pauseSettings = false;
+            if (cams.introT > 0) {
+                cams.introFrame(dt);
                 return;
             }
-            // The kill cam slows a solo game down. Networked games keep their pace.
-            float sim = dt * (networked || paused ? 1 : cams.camT > 0 || cams.finishT >= 0 ? .3f : 1);
-            acc += sim;
-            int steps = 0;
-            while (acc >= World.DT && steps < 6) {
-                smoother.rememberShips(world);
-                if (net.client != null) {
-                    net.client.smooth(World.DT);
-                }
-                world.step();
-                cams.replay.record(world);
-                acc -= World.DT;
-                steps++;
-            }
-            if (steps == 6) {
-                acc = 0;
-            }
-            scene.particles.step(sim);
-            scene.particles.emitTrails(world, sim);
+        }
+        // Nobody can stop the clock of a shared match. When it does stop, nothing moves, so nothing should be heard
+        // moving, and no message should run out unread.
+        boolean still = paused && !shared();
+        if (!still && !advance(dt, paused)) {
+            return;
         }
         scene.consumeEvents(world, me.id);
         sounds.reactToEvents();
-        // Nothing moves, so nothing should be heard moving, and no message should run out unread.
-        boolean still = paused && !networked;
         if (still) {
             synth.engineLevel = 0;
             synth.engineBoost = 0;
         } else {
             sounds.updateAudio(dt);
         }
-        if (world.state != World.RUNNING && (screen == Screen.PLAY || networked)) {
-            if (cams.finishT < 0) { // The last blow is worth a look before the score sheet.
-                boolean big = cams.camBig && time - cams.lastKillAt < .5f;
-                cams.finishT = !prefs.killCam ? 0 : big ? 3.2f : 1.5f;
-                cams.camT = 0;
-                cams.endDeaths = me.deaths;
-                cams.endHull = me.hull;
-                end.endTime = world.tick / 60f;
-                if (time - cams.lastKillAt > .5f) {
-                    cams.camAt.set(me.pos);
-                    cams.camBig = false;
-                    cams.camText = "";
-                }
-            }
-            cams.finishT -= dt;
-            if (cams.finishT <= 0) {
-                end.endMatch();
-            }
-        } else if (world.state == World.RUNNING) {
-            // A late word from the last match is not the end of this one.
-            cams.finishT = -1;
+        if (!still || world.state == World.RUNNING) {
+            cams.watchForTheEnd(dt);
         }
-        if (cams.camT > 0 && !paused) {
-            cams.camT -= dt;
-            for (Touch t : touches) {
-                if (t.fresh && cams.camT < cams.camLen - .35f) {
-                    cams.camT = 0;
-                }
-            }
-            if (cams.camT <= 0) {
-                scene.camera.snap(me);
-            }
+        if (!paused) {
+            cams.countDown(dt);
         }
-
-        smoother.blendIn(world, !paused || networked ? 1 - V3.clamp(acc / World.DT, 0, 1) : 0);
+        smoother.blendIn(world, still ? 0 : 1 - V3.clamp(acc / World.DT, 0, 1));
         if (debugDrawn != null && world.ships.size() > 1) {
             V3 q = world.ships.get(1).pos;
             debugDrawn[0] = q.x;
             debugDrawn[1] = q.y;
             debugDrawn[2] = q.z;
         }
-        boolean filming = !paused && (cams.camT > 0 || cams.finishT > 0),
-                rerun = !filming && !paused && cams.replaying(dt);
-        if (filming || rerun) {
-            int step = rerun ? cams.diedAt - KillCam.REPLAY_BEFORE + (int) (cams.replayT * 60) : 0;
-            if (rerun) {
-                smoother.blendOut();
-                cams.replay.begin(world, step);
-                cams.replayCamera();
-            } else {
-                cams.killCamera();
-            }
-            scene.drawBackdrop(world.env);
-            scene.drawWorld(world);
-            scene.drawEffects(world, null);
-            if (rerun) {
-                cams.replay.end(world);
-            }
-            ui.begin();
-            float W = ui.w, H = ui.h;
-            ui.rect(0, 0, W, 34, 0x000000, 1);
-            ui.rect(0, H - 34, W, 34, 0x000000, 1);
-            if (rerun) {
-                ui.text("REPLAY", 16, 13, 9, Ui.AMBER, .6f + .4f * (float) Math.sin(time * 5), 0);
-                ui.text(
-                        cams.killedBy.isEmpty()
-                                ? "CRASHED"
-                                : (cams.wasRammed ? "RAMMED BY " : "SHOT DOWN BY ") + cams.killedBy,
-                        W / 2,
-                        H - 23,
-                        10,
-                        Ui.INK,
-                        1,
-                        1);
-                ui.text("TAP TO SKIP", W - 16, 14, 6.5f, Ui.DIM, 1, 2);
-                if (me.respawnT > 0) {
-                    ui.text("BACK IN " + (int) Math.ceil(me.respawnT), 16, H - 21, 7, Ui.DIM, 1, 0);
-                }
-            } else {
-                ui.text(cams.camText, W / 2, H - 23, 10, Ui.AMBER, 1, 1);
-            }
-            ui.end();
-            if (!rerun) {
-                smoother.blendOut();
-            }
-            return;
+        if (paused || !cams.film(dt)) {
+            drawFlight(dt, back, still);
+            smoother.blendOut();
         }
+    }
+
+    /** Moves the match along by whole steps. False if this frame is over: another match or a menu has taken its place. */
+    private boolean advance(float dt, boolean paused) {
+        if (paused) {
+            me.in.pitch = 0;
+            me.in.roll = 0;
+            me.in.buttons = 0;
+        } else {
+            controls.readControls(dt);
+        }
+        if (!net.tendMatch(dt, me.in)) {
+            return false;
+        }
+        // The kill cam slows a solo game down. Networked games keep their pace.
+        float sim = dt * (!shared() && cams.slow() ? .3f : 1);
+        acc += sim;
+        int steps = 0;
+        while (acc >= World.DT && steps < 6) {
+            smoother.rememberShips(world);
+            if (net.client != null) {
+                net.client.smooth(World.DT);
+            }
+            world.step();
+            cams.replay.record(world);
+            acc -= World.DT;
+            steps++;
+        }
+        if (steps == 6) {
+            acc = 0;
+        }
+        scene.particles.step(sim);
+        scene.particles.emitTrails(world, sim);
+        return true;
+    }
+
+    /** The world from the ship, the flight display, and the pause menu over it. */
+    private void drawFlight(float dt, boolean back, boolean still) {
         // After a kill, pull back outside to watch the respawn.
         boolean inside = prefs.view < 2 && me.alive;
         scene.camera.chase(me, dt, inside);
-        Env e = world.env;
-        scene.drawBackdrop(e);
+        scene.drawBackdrop(world.env);
         scene.drawWorld(world);
         scene.drawEffects(world, me);
-        scene.drawLensFlare(e);
+        scene.drawLensFlare(world.env);
         if (inside && prefs.view == 1) {
-            scene.drawCockpit(me, e);
+            scene.drawCockpit(me, world.env);
         }
         ui.begin();
-        ArrayList<Touch> held = new ArrayList<>();
         // A tap on the menu must not reach the flight buttons behind it.
-        if (paused) {
-            held.addAll(touches);
-            touches.clear();
-        }
+        ArrayList<Touch> held = screen == Screen.PAUSE ? holdTouches() : new ArrayList<>();
         if (!debugNoHud && !(still && settings.pauseSettings)) {
             hud.draw(still ? 0 : dt);
         }
-        if (paused) {
-            touches.addAll(held);
-        }
+        touches.addAll(held);
         if (screen == Screen.PAUSE && settings.pauseSettings) {
             // Only an update you asked about may interrupt.
             boolean popup = settings.askedByHand && settings.updatePopupOpen();
-            if (popup) {
-                touches.clear();
-            }
+            held = popup ? holdTouches() : new ArrayList<>();
             ui.rect(0, 0, ui.w, ui.h, Ui.SHADE, .94f);
             settings.settings(back && !popup);
+            touches.addAll(held);
             if (popup) {
-                touches.addAll(held);
                 settings.updatePopup(back);
             }
         } else if (screen == Screen.PAUSE) {
             pauseMenu();
         }
         ui.end();
-        smoother.blendOut();
+    }
+
+    /** Takes the fingers off the screen, so what is drawn next gets no input. The caller puts them back. */
+    private ArrayList<Touch> holdTouches() {
+        ArrayList<Touch> held = new ArrayList<>(touches);
+        touches.clear();
+        return held;
     }
 
     private void resume() {

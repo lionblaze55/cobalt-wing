@@ -120,6 +120,32 @@ final class Sounds extends Part {
      * shield going down and coming back, cloak, bumps, buttons that can't do anything, near misses and locks.
      */
     void updateAudio(float dt) {
+        engine();
+        heatUp(dt);
+        if (me.alive != heardAlive) {
+            synth.play(me.alive ? Sound.SPAWN : Sound.DEATH, me.alive ? .7f : .9f);
+        }
+        if (me.alive && heardAlive) {
+            shieldAndHull();
+            deniedPress();
+            nearMisses();
+        } else {
+            heardLowHull = false;
+            heardNear = 0;
+            heardVent = false;
+        }
+        heardAlive = me.alive;
+        heardShield = me.shield;
+        heardSpeed = me.speed;
+        heardCloak = me.cloaked();
+        heardButtons = me.in.buttons;
+        railCharge();
+        ownLock(dt);
+        missileAlarm(dt);
+        enemyLock(dt);
+    }
+
+    private void engine() {
         synth.engineLevel = me.alive ? .55f + me.throttle * .45f : 0;
         synth.engineBoost = me.alive && me.boosting ? 1 : 0;
         boolean boosting = synth.engineBoost > 0;
@@ -131,6 +157,10 @@ final class Sounds extends Part {
         }
         wasBoosting = boosting;
         synth.enginePitch = me.alive ? me.speed / (220 * Flight.PACE) : 0;
+    }
+
+    /** The more danger, the more there is going on in the music. */
+    private void heatUp(float dt) {
         float danger = 0;
         for (Ship s : world.ships) {
             if (s.alive && s.team != me.team && s.pos.dist(me.pos) < 600) {
@@ -143,84 +173,76 @@ final class Sounds extends Part {
             }
         }
         synth.intensity += (Math.min(1, danger) - synth.intensity) * Math.min(1, dt * .8f);
+    }
 
-        if (me.alive && !heardAlive) {
-            synth.play(Sound.SPAWN, .7f);
+    private void shieldAndHull() {
+        if (heardShield > 0 && me.shield <= 0) {
+            synth.play(Sound.SHIELD_DOWN, .8f);
+        } else if (me.shield - heardShield > me.st.shield * .3f) {
+            // Only a cell fills it that fast.
+            synth.play(Sound.CELL, .7f);
+        } else if (heardShield <= 0 && me.shield > 0) {
+            synth.play(Sound.SHIELD_UP, .5f);
         }
-        if (!me.alive && heardAlive) {
-            synth.play(Sound.DEATH, .9f);
+        if (me.ventT > 0 && !heardVent) {
+            synth.play(Sound.COOKOFF, .75f);
+            buzz(45);
         }
-        if (me.alive && heardAlive) {
-            if (heardShield > 0 && me.shield <= 0) {
-                synth.play(Sound.SHIELD_DOWN, .8f);
-            } else if (me.shield - heardShield > me.st.shield * .3f) {
-                // Only a cell fills it that fast.
-                synth.play(Sound.CELL, .7f);
-            } else if (heardShield <= 0 && me.shield > 0) {
-                synth.play(Sound.SHIELD_UP, .5f);
-            }
-            if (me.ventT > 0 && !heardVent) {
-                synth.play(Sound.COOKOFF, .75f);
-                buzz(45);
-            }
-            if (me.ventT <= 0 && heardVent && app.controls.resetTry != 1 && app.controls.resetFlash <= 0) {
-                synth.play(Sound.VENTED, .6f);
-            }
-            heardVent = me.ventT > 0;
-            boolean low = me.hull < me.st.hull * .3f;
-            if (low && !heardLowHull) {
-                synth.play(Sound.ALARM, .7f);
-            }
-            heardLowHull = low;
-            if (me.cloaked() != heardCloak) {
-                synth.play(Sound.CLOAK, .6f, 0, me.cloaked() ? 1 : 1.35f);
-            }
-            // Losing a third of your speed in an instant only happens by flying into something.
-            if (heardSpeed > 30 && me.speed < heardSpeed * .72f) {
-                synth.play(Sound.BUMP, .95f);
-                buzz(40);
-                scene.camera.addShake(.3f);
-            }
-            // A press that could do nothing gets a flat knock, so it doesn't feel ignored.
-            int pressed = me.in.buttons & ~heardButtons;
-            if ((pressed & Input.ROLL) != 0 && me.rollT < World.ROLL_TIME - .2f) {
-                synth.play(Sound.DENY, .6f);
-            }
-            boolean rail = me.loadout.secondary == Secondary.RAIL;
-            if ((pressed & Input.MISSILE) != 0
-                    && (!rail || me.ammo == 0)
-                    && app.time - myLaunchAt > .3f
-                    && me.missileCd <= 0) {
-                synth.play(Sound.DENY, .6f);
-            }
-            // Enemy shots passing close by.
-            int near = 0;
-            float side = 0;
-            for (Bolt b : world.bolts) {
-                if (b.team != me.team && b.pos.dist2(me.pos) < 18 * 18) {
-                    near++;
-                    side = b.pos.minus(me.pos).dot(scene.camera.right);
-                }
-            }
-            if (near > heardNear && app.time - lastWhizAt > .11f) {
-                synth.play(Sound.WHIZ, .5f, V3.clamp(side / 10, -1, 1));
-                lastWhizAt = app.time;
-            }
-            heardNear = near;
-        } else {
-            heardLowHull = false;
-            heardNear = 0;
-            heardVent = false;
+        if (me.ventT <= 0 && heardVent && app.controls.resetTry != 1 && app.controls.resetFlash <= 0) {
+            synth.play(Sound.VENTED, .6f);
         }
-        heardAlive = me.alive;
-        heardShield = me.shield;
-        heardSpeed = me.speed;
-        heardCloak = me.cloaked();
-        heardButtons = me.in.buttons;
+        heardVent = me.ventT > 0;
+        boolean low = me.hull < me.st.hull * .3f;
+        if (low && !heardLowHull) {
+            synth.play(Sound.ALARM, .7f);
+        }
+        heardLowHull = low;
+        if (me.cloaked() != heardCloak) {
+            synth.play(Sound.CLOAK, .6f, 0, me.cloaked() ? 1 : 1.35f);
+        }
+        // Losing a third of your speed in an instant only happens by flying into something.
+        if (heardSpeed > 30 && me.speed < heardSpeed * .72f) {
+            synth.play(Sound.BUMP, .95f);
+            buzz(40);
+            scene.camera.addShake(.3f);
+        }
+    }
 
-        railCharge();
+    /** A press that could do nothing gets a flat knock, so it doesn't feel ignored. */
+    private void deniedPress() {
+        int pressed = me.in.buttons & ~heardButtons;
+        if ((pressed & Input.ROLL) != 0 && me.rollT < World.ROLL_TIME - .2f) {
+            synth.play(Sound.DENY, .6f);
+        }
+        boolean rail = me.loadout.secondary == Secondary.RAIL;
+        if ((pressed & Input.MISSILE) != 0
+                && (!rail || me.ammo == 0)
+                && app.time - myLaunchAt > .3f
+                && me.missileCd <= 0) {
+            synth.play(Sound.DENY, .6f);
+        }
+    }
+
+    /** Enemy shots passing close by. */
+    private void nearMisses() {
+        int near = 0;
+        float side = 0;
+        for (Bolt b : world.bolts) {
+            if (b.team != me.team && b.pos.dist2(me.pos) < 18 * 18) {
+                near++;
+                side = b.pos.minus(me.pos).dot(scene.camera.right);
+            }
+        }
+        if (near > heardNear && app.time - lastWhizAt > .11f) {
+            synth.play(Sound.WHIZ, .5f, V3.clamp(side / 10, -1, 1));
+            lastWhizAt = app.time;
+        }
+        heardNear = near;
+    }
+
+    /** Your own lock: pips that climb as it closes, and a chime once it holds. */
+    private void ownLock(float dt) {
         lockSoundT -= dt;
-        // The pips climb as it closes.
         if (me.alive && me.lockT > 0 && me.lockT < 1 && lockSoundT <= 0) {
             lockSoundT = .32f - me.lockT * .22f;
             synth.play(Sound.LOCK, .5f, 0, 1 + me.lockT * .25f);
@@ -230,32 +252,41 @@ final class Sounds extends Part {
             synth.play(Sound.LOCKED, .7f);
         }
         wasLocked = locked;
+    }
+
+    /** The harsh alarm while a missile is on its way to you. */
+    private void missileAlarm(float dt) {
         missileWarn = 0;
         for (Missile m : world.missiles) {
             if (m.target == me.id && me.alive) {
                 missileWarn = 1;
             }
         }
-        if (missileWarn > 0
-                && ((int) (app.time * 6)) != ((int) ((app.time - dt) * 6))
-                && ((int) (app.time * 6)) % 2 == 0) {
+        int beat = (int) (app.time * 6);
+        if (missileWarn > 0 && beat != (int) ((app.time - dt) * 6) && beat % 2 == 0) {
             synth.play(Sound.WARN, .6f);
         }
-        // Before that: someone closing a lock on you. Blips that speed up, then a double one while they hold it. It
-        // goes quiet the moment you slip out of their sights, and gives way to the alarm once a missile is in the air.
+    }
+
+    /**
+     * Before that: someone closing a lock on you. Blips that speed up, then a double one while they hold it. It goes
+     * quiet the moment you slip out of their sights, and gives way to the alarm once a missile is in the air.
+     */
+    private void enemyLock(float dt) {
         locker = me.alive ? world.targeting.lockingOn(me) : null;
         lockerT = locker == null ? 0 : locker.lockT;
         lockerHeld = lockerT >= 1 ? lockerHeld + dt : 0;
         lockerSoundT -= dt;
-        if (locker != null && missileWarn <= 0 && lockerSoundT <= 0) {
-            if (lockerT < 1) {
-                synth.play(Sound.PAINT, .55f, 0, 1 + lockerT * .15f);
-                lockerSoundT = .3f - lockerT * .16f;
-            } else {
-                // A long hold has made its point.
-                synth.play(Sound.PAINTED, lockerHeld < 2.5f ? .6f : .35f);
-                lockerSoundT = lockerHeld < 2.5f ? .55f : 1.1f;
-            }
+        if (locker == null || missileWarn > 0 || lockerSoundT > 0) {
+            return;
+        }
+        if (lockerT < 1) {
+            synth.play(Sound.PAINT, .55f, 0, 1 + lockerT * .15f);
+            lockerSoundT = .3f - lockerT * .16f;
+        } else {
+            // A long hold has made its point.
+            synth.play(Sound.PAINTED, lockerHeld < 2.5f ? .6f : .35f);
+            lockerSoundT = lockerHeld < 2.5f ? .55f : 1.1f;
         }
     }
 

@@ -31,6 +31,90 @@ final class KillCam extends Part {
     private static final float INTRO = 5.5f; // Seconds
     float introT;
 
+    /** Whether the world runs in slow motion for a look at something. */
+    boolean slow() {
+        return camT > 0 || finishT >= 0;
+    }
+
+    /** Once the match is decided: a look at the last blow, and then the score sheet. */
+    void watchForTheEnd(float dt) {
+        if (world.state == World.RUNNING) {
+            // A late word from the last match is not the end of this one.
+            finishT = -1;
+            return;
+        }
+        if (finishT < 0) {
+            float since = app.time - lastKillAt;
+            finishT = !prefs.killCam ? 0 : camBig && since < .5f ? 3.2f : 1.5f;
+            camT = 0;
+            endDeaths = me.deaths;
+            endHull = me.hull;
+            app.end.endTime = world.tick / 60f;
+            if (since > .5f) {
+                camAt.set(me.pos);
+                camBig = false;
+                camText = "";
+            }
+        }
+        finishT -= dt;
+        if (finishT <= 0) {
+            app.end.endMatch();
+        }
+    }
+
+    /** The time left for a look at a wreck. A tap ends it. */
+    void countDown(float dt) {
+        if (camT <= 0) {
+            return;
+        }
+        camT -= dt;
+        for (Touch t : touches) {
+            if (t.fresh && camT < camLen - .35f) {
+                camT = 0;
+            }
+        }
+        if (camT <= 0) {
+            scene.camera.snap(me);
+        }
+    }
+
+    /** Draws the kill or the replay of your last moments in place of the flight. False when there is neither. */
+    boolean film(float dt) {
+        boolean kill = camT > 0 || finishT > 0;
+        if (!kill && !replaying(dt)) {
+            return false;
+        }
+        if (kill) {
+            killCamera();
+        } else {
+            app.smoother.blendOut();
+            replay.begin(world, diedAt - REPLAY_BEFORE + (int) (replayT * 60));
+            replayCamera();
+        }
+        scene.drawBackdrop(world.env);
+        scene.drawWorld(world);
+        scene.drawEffects(world, null);
+        ui.begin();
+        float W = ui.w, H = ui.h;
+        ui.rect(0, 0, W, 34, 0x000000, 1);
+        ui.rect(0, H - 34, W, 34, 0x000000, 1);
+        if (kill) {
+            ui.text(camText, W / 2, H - 23, 10, Ui.AMBER, 1, 1);
+            app.smoother.blendOut();
+        } else {
+            replay.end(world);
+            String how = killedBy.isEmpty() ? "CRASHED" : (wasRammed ? "RAMMED BY " : "SHOT DOWN BY ") + killedBy;
+            ui.text("REPLAY", 16, 13, 9, Ui.AMBER, .6f + .4f * (float) Math.sin(app.time * 5), 0);
+            ui.text(how, W / 2, H - 23, 10, Ui.INK, 1, 1);
+            ui.text("TAP TO SKIP", W - 16, 14, 6.5f, Ui.DIM, 1, 2);
+            if (me.respawnT > 0) {
+                ui.text("BACK IN " + (int) Math.ceil(me.respawnT), 16, H - 21, 7, Ui.DIM, 1, 0);
+            }
+        }
+        ui.end();
+        return true;
+    }
+
     /** Mission opening: the camera sweeps around your ship while the title shows. The battle waits. */
     void introFrame(float dt) {
         introT -= dt;

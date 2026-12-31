@@ -21,8 +21,9 @@ final class Music {
     private int step, bar, count, seed = 4242;
     private final float[] gain = new float[LAYERS], gainTo = new float[LAYERS];
     private final float[] padHz = new float[4], freq = new float[4], pl = new float[4], pr = {.3f, .6f, .1f, .8f};
-    private final Synth.Filter fl = new Synth.Filter(),
-            fr = new Synth.Filter(),
+    private float padL, padR, bellsL, bellsR; // What they sound like in this sample
+    private final Synth.Filter padFL = new Synth.Filter(),
+            padFR = new Synth.Filter(),
             bassF = new Synth.Filter(),
             arpF = new Synth.Filter(),
             leadF = new Synth.Filter(),
@@ -205,16 +206,14 @@ final class Music {
         }
     }
 
+    /** A phase that goes round from 0 to 1. */
+    private static float wrap(float p) {
+        return p >= 1 ? p - 1 : p;
+    }
+
+    /** One sample. Leaves it in left and right, and what goes to the reverb in send. */
     void step() {
-        if (want != cur) {
-            fade -= 1f / (RATE * .3f);
-            if (fade <= 0) {
-                fade = 0;
-                load(want);
-            }
-        } else if (fade < 1) {
-            fade = Math.min(1, fade + 1f / (RATE * .08f));
-        }
+        changePiece();
         if (++clock >= stepLen) {
             clock -= stepLen;
             nextStep();
@@ -225,117 +224,142 @@ final class Music {
         for (int k = 0; k < LAYERS; k++) {
             gain[k] += (gainTo[k] - gain[k]) * .0004f;
         }
-
         if ((count++ & 63) == 0) {
-            lfo += 64 * .05f / RATE;
-            if (lfo >= 1) {
-                lfo -= 1;
-            }
-            float h = t.fixed ? .35f : heat;
-            float open = t.bright + 300 * Synth.sine(lfo) + h * 650 + tension * 300;
-            fl.set(open, 1.1f);
-            fr.set(open * 1.06f, 1.1f);
-            bassF.set(300 + bassEnv * bassEnv * (900 + h * 900), .8f);
-            arpF.set(600 + arpEnv * 2200, .9f);
-            // Never darker than the note itself.
-            leadF.set(Math.max(t.leadDark, leadHz * 2) + leadFEnv * t.leadSweep + tension * 500, 1f);
-            snareF.set(1900, .7f);
-            mk += (1 - .95f * muffle - mk) * .2f;
+            openFilters();
+        }
+        duck *= .99985f;
+        float under = 1 - duck * .45f; // Everything low makes room for the kick.
+        pad(under);
+        float nz = noise(), low = sub(under) + bass(under) + kick(nz), snare = snare(nz), hat = hat(nz), arp = arp();
+        bells();
+        float lead = lead();
+
+        // One echo for everything with a tune. It crosses from side to side.
+        float el = echoL[ep], er = echoR[ep];
+        echoL[ep] = bellsL + lead * .45f + arp * arpPan * .8f + er * .4f;
+        echoR[ep] = bellsR + lead * .45f + arp * (1 - arpPan) * .8f + el * .4f;
+        if (++ep >= echoLen) {
+            ep = 0;
         }
 
-        // Pad: two slightly different sawtooths per note, one per ear, behind a low-pass.
+        float xl = padL + low + snare + hat * .7f + arp * (1 - arpPan * .6f) + bellsL + lead + el * .55f;
+        float xr = padR + low + snare + hat + arp * (.4f + arpPan * .6f) + bellsR + lead + er * .55f;
+        // Muffled: behind the pause menu the music sounds like it is coming through a wall.
+        ml += (xl - ml) * mk;
+        mr += (xr - mr) * mk;
+        float out = fade * (1 - .3f * muffle) * 1.35f;
+        left = ml * out;
+        right = mr * out;
+        send = ((padL + padR) * .22f + (bellsL + bellsR) * .5f + lead * .35f + snare * .3f + arp * .25f) * out;
+    }
+
+    /** Fades out, loads the piece that is wanted, and fades in. */
+    private void changePiece() {
+        if (want != cur) {
+            fade -= 1f / (RATE * .3f);
+            if (fade <= 0) {
+                fade = 0;
+                load(want);
+            }
+        } else if (fade < 1) {
+            fade = Math.min(1, fade + 1f / (RATE * .08f));
+        }
+    }
+
+    /** How bright each instrument is, brought up to date every 64 samples. */
+    private void openFilters() {
+        lfo = wrap(lfo + 64 * .05f / RATE);
+        float h = t.fixed ? .35f : heat;
+        float open = t.bright + 300 * Synth.sine(lfo) + h * 650 + tension * 300;
+        padFL.set(open, 1.1f);
+        padFR.set(open * 1.06f, 1.1f);
+        bassF.set(300 + bassEnv * bassEnv * (900 + h * 900), .8f);
+        arpF.set(600 + arpEnv * 2200, .9f);
+        // Never darker than the note itself.
+        leadF.set(Math.max(t.leadDark, leadHz * 2) + leadFEnv * t.leadSweep + tension * 500, 1f);
+        snareF.set(1900, .7f);
+        mk += (1 - .95f * muffle - mk) * .2f;
+    }
+
+    /** Two slightly different sawtooths per note, one per ear, behind a low-pass. Leaves them in padL and padR. */
+    private void pad(float under) {
         float l = 0, r = 0;
         for (int v = 0; v < 4; v++) {
             freq[v] += (padHz[v] - freq[v]) * .00025f; // Glides to the next chord.
             float a = freq[v] * .9975f / RATE, b = freq[v] * 1.0025f / RATE;
-            pl[v] += a;
-            if (pl[v] >= 1) {
-                pl[v] -= 1;
-            }
-            pr[v] += b;
-            if (pr[v] >= 1) {
-                pr[v] -= 1;
-            }
+            pl[v] = wrap(pl[v] + a);
+            pr[v] = wrap(pr[v] + b);
             l += Synth.saw(pl[v], a);
             r += Synth.saw(pr[v], b);
         }
-        duck *= .99985f;
-        float under = 1 - duck * .45f, pg = .046f * t.padLevel * gain[PAD] * under;
-        l = fl.step(l) * pg;
-        r = fr.step(r) * pg;
+        float g = .046f * t.padLevel * gain[PAD] * under;
+        padL = padFL.step(l) * g;
+        padR = padFR.step(r) * g;
+    }
 
+    /** The root of the chord, very low. The octave above it is for small speakers. */
+    private float sub(float under) {
         subHz += (rootHz - subHz) * .0004f;
-        subP += subHz / RATE;
-        if (subP >= 1) {
-            subP -= 1;
-        }
-        float sub2 = subP * 2;
-        if (sub2 >= 1) {
-            sub2 -= 1;
-        }
-        // The octave above is for small speakers.
-        float low = (Synth.sine(subP) * .04f + Synth.sine(sub2) * .05f) * under * gain[SUB];
+        subP = wrap(subP + subHz / RATE);
+        return (Synth.sine(subP) * .04f + Synth.sine(wrap(subP * 2)) * .05f) * under * gain[SUB];
+    }
 
-        float bi = bassHz / RATE;
-        bassP += bi;
-        if (bassP >= 1) {
-            bassP -= 1;
-        }
+    private float bass(float under) {
+        float by = bassHz / RATE;
+        bassP = wrap(bassP + by);
         bassEnv *= .99990f;
-        low += bassF.step(Synth.saw(bassP, bi)) * bassEnv * .22f * under * gain[BASS];
+        return bassF.step(Synth.saw(bassP, by)) * bassEnv * .22f * under * gain[BASS];
+    }
 
-        // Kick: a sine that drops fast from a knock to a thump, with a tick of noise on top. It stays above the
-        // range a phone speaker loses.
-        float nz = noise();
+    /**
+     * A sine that drops fast from a knock to a thump, with a tick of noise on top. It stays above the range a phone
+     * speaker loses.
+     */
+    private float kick(float nz) {
         kickHz += (72 - kickHz) * .0016f;
-        kickP += kickHz / RATE;
-        if (kickP >= 1) {
-            kickP -= 1;
-        }
+        kickP = wrap(kickP + kickHz / RATE);
         kickEnv *= .99974f;
         float k8 = kickEnv * kickEnv;
         k8 *= k8;
         k8 *= k8;
-        low += (Synth.sine(kickP) * kickEnv * .28f + nz * k8 * k8 * .09f) * gain[KICK];
+        return (Synth.sine(kickP) * kickEnv * .28f + nz * k8 * k8 * .09f) * gain[KICK];
+    }
 
-        // Snare: a band of noise with a short low thump under it. Hats: only the top of the noise.
+    /** A band of noise with a short low thump under it. */
+    private float snare(float nz) {
         snareF.step(nz);
-        snareP += 185f / RATE;
-        if (snareP >= 1) {
-            snareP -= 1;
-        }
+        snareP = wrap(snareP + 185f / RATE);
         snareEnv *= .9997f;
-        float snare = (snareF.band * .9f + Synth.sine(snareP) * snareEnv * .5f) * snareEnv * .3f * gain[SNARE];
+        return (snareF.band * .9f + Synth.sine(snareP) * snareEnv * .5f) * snareEnv * .3f * gain[SNARE];
+    }
+
+    /** Only the top of the noise. */
+    private float hat(float nz) {
         hatLp += (nz - hatLp) * .45f;
         hatEnv *= hatDecay;
-        float hat = (nz - hatLp) * hatEnv * hatEnv * .13f * gain[HAT];
+        return (nz - hatLp) * hatEnv * hatEnv * .13f * gain[HAT];
+    }
 
-        // Arpeggio: a plucked sawtooth whose filter closes as it dies away.
-        float ai = arpHz / RATE;
-        arpP += ai;
-        if (arpP >= 1) {
-            arpP -= 1;
-        }
+    /** The arpeggio: a plucked sawtooth whose filter closes as it dies away. */
+    private float arp() {
+        float by = arpHz / RATE;
+        arpP = wrap(arpP + by);
         arpEnv *= .99975f;
         if (arpAtk < 1) {
             arpAtk += .02f;
         }
-        float arp = arpF.step(Synth.saw(arpP, ai)) * arpEnv * arpAtk * .2f * gain[ARP];
+        return arpF.step(Synth.saw(arpP, by)) * arpEnv * arpAtk * .2f * gain[ARP];
+    }
 
-        // Bells: a sine nudged by another sine that dies away faster.
-        float bellL = 0, bellR = 0;
+    /** A sine nudged by another sine that dies away faster. Leaves them in bellsL and bellsR. */
+    private void bells() {
+        bellsL = bellsR = 0;
         for (int b = 0; b < 2; b++) {
             if (bellEnv[b] < .0005f) {
                 continue;
             }
-            bellP[b] += bellHz[b] / RATE;
-            if (bellP[b] >= 1) {
-                bellP[b] -= 1;
-            }
-            bellM[b] += bellHz[b] * 2.001f / RATE;
-            if (bellM[b] >= 1) {
-                bellM[b] -= 1;
-            }
+            bellP[b] = wrap(bellP[b] + bellHz[b] / RATE);
+            bellM[b] = wrap(bellM[b] + bellHz[b] * 2.001f / RATE);
             bellEnv[b] *= t.bellDecay;
             if (bellAtk[b] < 1) {
                 bellAtk[b] += .005f;
@@ -344,58 +368,30 @@ final class Music {
             float ph = bellP[b] + Synth.sine(bellM[b]) * .10f * e;
             ph -= (float) Math.floor(ph);
             float x = Synth.sine(ph) * e * bellAtk[b] * .27f * gain[BELL];
-            bellL += x * (1 - bellPan[b]);
-            bellR += x * bellPan[b];
+            bellsL += x * (1 - bellPan[b]);
+            bellsR += x * bellPan[b];
         }
+    }
 
-        // Lead: two sawtooths a hair apart, with a filter that opens on each note and a slow vibrato on held ones.
+    /** Two sawtooths a hair apart, with a filter that opens on each note and a slow vibrato on held ones. */
+    private float lead() {
         boolean on = --leadGate > 0;
         leadEnv += ((on ? 1 : 0) - leadEnv) * (on ? .006f : .0009f);
         leadHz += (leadTo - leadHz) * .003f;
         leadFEnv *= .99992f;
-        float lead = 0;
-        if (leadEnv > .0005f) {
-            float vib = ++leadAge > 7000 ? Math.min(1, (leadAge - 7000) / 9000f) : 0;
-            vibP += 5.4f / RATE;
-            if (vibP >= 1) {
-                vibP -= 1;
-            }
-            float f = leadHz * (1 + Synth.sine(vibP) * .0045f * vib), ia = f * .9972f / RATE, ib = f * 1.0028f / RATE;
-            leadA += ia;
-            if (leadA >= 1) {
-                leadA -= 1;
-            }
-            leadB += ib;
-            if (leadB >= 1) {
-                leadB -= 1;
-            }
-            float x = Synth.saw(leadA, ia) + Synth.saw(leadB, ib);
-            if (tension > .02f) { // An octave below joins in when an ace is about.
-                leadC += f * .5f / RATE;
-                if (leadC >= 1) {
-                    leadC -= 1;
-                }
-                x += Synth.saw(leadC, f * .5f / RATE) * tension * .5f;
-            }
-            lead = leadF.step(x) * leadEnv * .09f * t.leadLevel * gain[LEAD];
+        if (leadEnv <= .0005f) {
+            return 0;
         }
-
-        // One echo for everything with a tune. It crosses from side to side.
-        float el = echoL[ep], er = echoR[ep];
-        echoL[ep] = bellL + lead * .45f + arp * arpPan * .8f + er * .4f;
-        echoR[ep] = bellR + lead * .45f + arp * (1 - arpPan) * .8f + el * .4f;
-        if (++ep >= echoLen) {
-            ep = 0;
+        float vib = ++leadAge > 7000 ? Math.min(1, (leadAge - 7000) / 9000f) : 0;
+        vibP = wrap(vibP + 5.4f / RATE);
+        float f = leadHz * (1 + Synth.sine(vibP) * .0045f * vib), a = f * .9972f / RATE, b = f * 1.0028f / RATE;
+        leadA = wrap(leadA + a);
+        leadB = wrap(leadB + b);
+        float x = Synth.saw(leadA, a) + Synth.saw(leadB, b);
+        if (tension > .02f) { // An octave below joins in when an ace is about.
+            leadC = wrap(leadC + f * .5f / RATE);
+            x += Synth.saw(leadC, f * .5f / RATE) * tension * .5f;
         }
-
-        float xl = l + low + snare + hat * .7f + arp * (1 - arpPan * .6f) + bellL + lead + el * .55f;
-        float xr = r + low + snare + hat + arp * (.4f + arpPan * .6f) + bellR + lead + er * .55f;
-        // Muffled: behind the pause menu the music sounds like it is coming through a wall.
-        ml += (xl - ml) * mk;
-        mr += (xr - mr) * mk;
-        float out = fade * (1 - .3f * muffle) * 1.35f;
-        left = ml * out;
-        right = mr * out;
-        send = ((l + r) * .22f + (bellL + bellR) * .5f + lead * .35f + snare * .3f + arp * .25f) * out;
+        return leadF.step(x) * leadEnv * .09f * t.leadLevel * gain[LEAD];
     }
 }
