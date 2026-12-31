@@ -35,7 +35,7 @@ public final class Scene {
     private World loaded;
     private int loadedEnv = -1;
     private final float[] cockpitVP = new float[16];
-    private final Gfx.Mesh[][] cockpitMesh = new Gfx.Mesh[2][2 * PaintJob.ALL.length];
+    private final Gfx.Mesh[] cockpitMesh = new Gfx.Mesh[2 * PaintJob.ALL.length];
     public float lightning;
     private int lastEvent;
     final Random rng = new Random(77);
@@ -110,6 +110,7 @@ public final class Scene {
                 terrainMesh = Meshes.terrain(w);
             }
             particles.parts.clear();
+            railTrails.clear();
             lastEvent = 0;
         }
     }
@@ -168,7 +169,7 @@ public final class Scene {
      */
     private void exhaust(Ship s) {
         Quat q = rolls.attitude(s);
-        V3 back = q.forward().times(-1), right = q.right(), up = q.up();
+        V3 back = q.rot(0, 0, 1), right = q.right(), up = q.up();
         boolean enemy = s.team == 1;
         float r = enemy ? 1.2f : .18f, g = enemy ? .30f : .62f, b = enemy ? .12f : 1.3f;
         float far = s.pos.dist(camera.pos), power = s.boosting ? 1.7f : .2f + s.throttle * .8f;
@@ -267,17 +268,14 @@ public final class Scene {
         lit.tint(rock[0], rock[1], rock[2]);
         for (int i = 0; i < w.rocks.size(); i++) {
             Rock r = w.rocks.get(i);
-            if (!camera.visible(r.pos, r.radius)) {
-                continue;
-            }
-            if (r.kind == 0) {
+            if (r.kind == 0 && camera.visible(r.pos, r.radius)) {
                 lit.draw(rockMesh[r.shape], r.rot, r.pos, r.radius);
             }
         }
         lit.tint(1, 1, 1);
+        lit.hull(1);
         for (int i = 0; i < w.rocks.size(); i++) {
             Rock r = w.rocks.get(i);
-            lit.hull(1);
             if (r.kind != 1 || !camera.visible(r.pos, r.radius * 2)) {
                 continue;
             }
@@ -429,7 +427,7 @@ public final class Scene {
         }
         drawBolts(w);
         drawMissiles(w);
-        drawRails(w, me);
+        drawRails(w);
         particles.draw();
         for (int i = 0; i < w.bodies.size(); i++) {
             Body b = w.bodies.get(i);
@@ -519,7 +517,7 @@ public final class Scene {
 
     private final ArrayList<RailTrail> railTrails = new ArrayList<>();
 
-    private void drawRails(World w, Ship me) {
+    private void drawRails(World w) {
         for (int i = railTrails.size() - 1; i >= 0; i--) {
             RailTrail t = railTrails.get(i);
             float age = fxClock - t.born;
@@ -682,11 +680,9 @@ public final class Scene {
 
     /** Draws the cockpit interior over the finished scene, with its own depth range. */
     public void drawCockpit(Ship s, Env e) {
-        boolean fighter = s.loadout.fighter;
-        int kind = fighter ? 1 : 0;
         int look = s.loadout.paint * 2 + s.team;
-        if (cockpitMesh[kind][look] == null) {
-            cockpitMesh[kind][look] = Cockpit.build(fighter, s.team, PaintJob.ALL[s.loadout.paint]);
+        if (cockpitMesh[look] == null) {
+            cockpitMesh[look] = Cockpit.build(s.team, PaintJob.ALL[s.loadout.paint]);
         }
         glDepthMask(true);
         glClear(GL_DEPTH_BUFFER_BIT);
@@ -704,7 +700,7 @@ public final class Scene {
             lit.flash(f, f * .12f, f * .05f);
         }
         // Mounted at the unshaken eye point, so a hit rattles the view against the frame.
-        lit.draw(cockpitMesh[kind][look], camera.rot, camera.eye, 1);
+        lit.draw(cockpitMesh[look], camera.rot, camera.eye, 1);
         lit.flash(0, 0, 0);
     }
 

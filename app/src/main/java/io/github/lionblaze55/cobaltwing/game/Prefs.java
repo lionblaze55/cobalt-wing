@@ -1,12 +1,10 @@
 package io.github.lionblaze55.cobaltwing.game;
 
-import io.github.lionblaze55.cobaltwing.core.Gun;
 import io.github.lionblaze55.cobaltwing.core.Loadout;
 import io.github.lionblaze55.cobaltwing.core.Mission;
+import io.github.lionblaze55.cobaltwing.core.Names;
 import io.github.lionblaze55.cobaltwing.core.PaintJob;
-import io.github.lionblaze55.cobaltwing.core.Secondary;
 import io.github.lionblaze55.cobaltwing.core.ShipClass;
-import io.github.lionblaze55.cobaltwing.core.ShipModule;
 import io.github.lionblaze55.cobaltwing.core.V3;
 import io.github.lionblaze55.cobaltwing.render.Camera;
 import java.util.ArrayList;
@@ -31,6 +29,9 @@ public final class Prefs {
     boolean named; // Asked for a callsign already
     public int difficulty = 0;
     // Ships and progress
+    /** Whether you last flew as a fighter. The next flight starts that way, in any ship. */
+    boolean fighter;
+
     public int currentShip = 1;
     public final Loadout[] hangar = new Loadout[ShipClass.PLAYABLE];
     /** Loadouts kept under a name, for any ship. */
@@ -38,6 +39,9 @@ public final class Prefs {
 
     static final int MOST_SAVED = 5; // For each ship
     final ArrayList<Saved> saved = new ArrayList<>();
+    /** The name of the saved loadout each ship was last fitted from, or nothing. */
+    final String[] from = new String[ShipClass.PLAYABLE];
+
     public final int[] medals = new int[Mission.ALL.length]; // 0 none, 1 bronze, 2 silver, 3 gold
     public int totalKills, awards, bestWave;
     long dailyDay;
@@ -49,6 +53,21 @@ public final class Prefs {
         return Integer.bitCount(awards & ((1 << AWARD_COUNT) - 1));
     }
 
+    /** The saved loadout with a name, or null. */
+    Saved find(int ship, String name) {
+        for (Saved s : saved) {
+            if (s.fit.ship == ship && s.name.equals(name)) {
+                return s;
+            }
+        }
+        return null;
+    }
+
+    /** The saved loadout this ship was last fitted from, whatever was changed since, or null. */
+    Saved flown(int ship) {
+        return find(ship, from[ship]);
+    }
+
     /** Whether some text is a save of this game, and not just any file. */
     static boolean isSave(String text) {
         Lines s = new Lines(text);
@@ -57,8 +76,8 @@ public final class Prefs {
 
     void read(String text) {
         for (int i = 0; i < hangar.length; i++) {
-            hangar[i] = new Loadout(i, Gun.PULSE, Secondary.MISSILE, ShipModule.SHIELD, ShipModule.BURNER);
-            hangar[i].sanitize();
+            hangar[i] = Loadout.standard(i);
+            from[i] = "";
         }
         if (text == null) {
             return;
@@ -86,7 +105,7 @@ public final class Prefs {
         } catch (NumberFormatException e) {
             lastCheck = 0;
         }
-        callsign = Part.cleanName(s.get("name", callsign));
+        callsign = Names.pilot(s.get("name", callsign));
         named = s.on("named", false);
         difficulty = s.number("difficulty", difficulty, 0, 2);
         currentShip = old ? ShipClass.TALON : s.number("ship", currentShip, 0, ShipClass.PLAYABLE - 1);
@@ -109,6 +128,7 @@ public final class Prefs {
                 }
             }
         }
+        fighter = s.on("fighter", hangar[currentShip].fighter); // Before 0.17.1 each ship had its own.
         saved.clear();
         for (int i = 0; s.has("fit" + i); i++) {
             String[] fit = s.get("fit" + i, "").split(";", 2);
@@ -116,13 +136,18 @@ public final class Prefs {
             if (fit.length == 2
                     && l.ship < ShipClass.PLAYABLE
                     && saved.stream().filter(o -> o.fit.ship == l.ship).count() < MOST_SAVED) {
-                saved.add(new Saved(Part.cleanName(fit[1], "LOADOUT", 16), l));
+                saved.add(new Saved(Names.clean(fit[1], "LOADOUT", 16), l));
             }
+        }
+        for (int i = 0; i < from.length; i++) {
+            from[i] = Names.clean(s.get("from" + i, ""), "", 16);
         }
         for (int i = 0; i < medals.length; i++) {
             medals[i] = s.number("medal" + (old ? oldPlace(i) : i), 0, 0, 3);
         }
+        saved.forEach(o -> o.fit.fighter = false);
         for (Loadout l : hangar) {
+            l.fighter = false;
             if (PaintJob.ALL[l.paint].points() > PaintJob.medalPoints(medals)) {
                 l.paint = 0;
             }
@@ -158,6 +183,7 @@ public final class Prefs {
         put(s, "named", named);
         put(s, "difficulty", difficulty);
         put(s, "ship", currentShip);
+        put(s, "fighter", fighter);
         put(s, "kills", totalKills);
         put(s, "awards", awards);
         put(s, "bestwave", bestWave);
@@ -167,6 +193,7 @@ public final class Prefs {
         put(s, "dailystreak", dailyStreak);
         for (int i = 0; i < hangar.length; i++) {
             put(s, "load" + i, hangar[i].encode());
+            put(s, "from" + i, from[i]);
         }
         for (int i = 0; i < saved.size(); i++) {
             put(s, "fit" + i, saved.get(i).fit.encode() + ";" + saved.get(i).name);

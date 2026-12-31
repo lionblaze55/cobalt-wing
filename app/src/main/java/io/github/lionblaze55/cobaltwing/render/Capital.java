@@ -5,6 +5,7 @@ import static io.github.lionblaze55.cobaltwing.render.Kit.c;
 import static io.github.lionblaze55.cobaltwing.render.Kit.h;
 import static io.github.lionblaze55.cobaltwing.render.Kit.lit;
 
+import java.util.ArrayList;
 import java.util.Random;
 
 /**
@@ -66,7 +67,7 @@ final class Capital {
         if (e - a < .01f) {
             return null;
         }
-        java.util.ArrayList<float[]> out = new java.util.ArrayList<>();
+        ArrayList<float[]> out = new ArrayList<>();
         out.add(at(st, a));
         for (float[] q : st) {
             if (q[0] > a + .01f && q[0] < e - .01f) {
@@ -228,7 +229,7 @@ final class Capital {
                     k.light(e * 40.7f, 2.1f, zc + w * 8.3f, .16f, w == 0 ? LAMP : EMBER);
                 }
                 // The slope of the belly, then its flat underside.
-                float in = i < 2 ? 1 : 0, slope = (float) Math.sqrt(12 * 12 + 18 * 18);
+                float slope = (float) Math.sqrt(12 * 12 + 18 * 18);
                 if (!bow || i > 1) {
                     k.frame(
                             new float[] {-e * 12 / slope, -18 / slope, 0},

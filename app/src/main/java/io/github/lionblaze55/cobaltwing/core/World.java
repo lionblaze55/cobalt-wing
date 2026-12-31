@@ -1,6 +1,8 @@
 package io.github.lionblaze55.cobaltwing.core;
 
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
 import java.util.Random;
 
 /**
@@ -149,7 +151,7 @@ public final class World {
                 list.add(s);
             }
         }
-        java.util.Collections.sort(list, new java.util.Comparator<Ship>() {
+        Collections.sort(list, new Comparator<Ship>() {
             @Override
             public int compare(Ship a, Ship b) {
                 if ((int) a.goals != (int) b.goals) {
@@ -302,7 +304,7 @@ public final class World {
                 }
                 float d = o.pos.dist2(b.pos);
                 // It can't shoot through its own deck.
-                if (onHull && o.pos.minus(b.pos).norm().dot(deck) < -.08f) {
+                if (onHull && b.pos.aim(o.pos, deck) < -.08f) {
                     continue;
                 }
                 if (d < bd) {

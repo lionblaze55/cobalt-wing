@@ -63,10 +63,6 @@ public final class V3 {
         return (float) Math.sqrt(x * x + y * y + z * z);
     }
 
-    public float len2() {
-        return x * x + y * y + z * z;
-    }
-
     public float dist(V3 o) {
         float a = x - o.x, b = y - o.y, c = z - o.z;
         return (float) Math.sqrt(a * a + b * b + c * c);
@@ -75,6 +71,17 @@ public final class V3 {
     public float dist2(V3 o) {
         float a = x - o.x, b = y - o.y, c = z - o.z;
         return a * a + b * b + c * c;
+    }
+
+    /** How far along dir a place is from here. */
+    public float along(V3 dir, V3 at) {
+        return (at.x - x) * dir.x + (at.y - y) * dir.y + (at.z - z) * dir.z;
+    }
+
+    /** How straight dir points at a place as seen from here: 1 is dead on, -1 the other way. dir is 1 long. */
+    public float aim(V3 at, V3 dir) {
+        float a = at.x - x, b = at.y - y, c = at.z - z, l = (float) Math.sqrt(a * a + b * b + c * c);
+        return l < 1e-6f ? -dir.z : a / l * dir.x + b / l * dir.y + c / l * dir.z;
     }
 
     public V3 norm() {

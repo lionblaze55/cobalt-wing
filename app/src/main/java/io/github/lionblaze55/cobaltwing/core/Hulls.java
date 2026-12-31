@@ -186,20 +186,15 @@ public final class Hulls {
     }
 
     /**
-     * How a ball at q with radius r overlaps the solids: which way out as x, y, z, then how far, or null if it is
-     * clear. Where several overlap it, the deepest one counts.
+     * How a ball at x, y, z with radius r overlaps the solids: which way out, then how far, or null if it is clear. Where
+     * several overlap it, the deepest one counts.
      */
-    public static float[] touch(float[][] solids, V3 q, float r) {
+    public static float[] touch(float[][] solids, float x, float y, float z, float r) {
         float[] best = null;
         for (float[] b : solids) {
             float nx, ny, nz, depth;
             if (b.length == 7) {
-                float ax = b[3] - b[0],
-                        ay = b[4] - b[1],
-                        az = b[5] - b[2],
-                        px = q.x - b[0],
-                        py = q.y - b[1],
-                        pz = q.z - b[2];
+                float ax = b[3] - b[0], ay = b[4] - b[1], az = b[5] - b[2], px = x - b[0], py = y - b[1], pz = z - b[2];
                 float t = V3.clamp((px * ax + py * ay + pz * az) / (ax * ax + ay * ay + az * az), 0, 1);
                 nx = px - ax * t;
                 ny = py - ay * t;
@@ -220,13 +215,13 @@ public final class Hulls {
                 }
                 depth = sum - d;
             } else if (b.length == 3) {
-                float mid = (b[0] + b[1]) / 2, dy = q.y - mid, over = Math.abs(dy) - (b[1] - b[0]) / 2;
+                float mid = (b[0] + b[1]) / 2, dy = y - mid, over = Math.abs(dy) - (b[1] - b[0]) / 2;
                 if (over >= r) {
                     continue;
                 }
                 float side = -1e9f, sx = 1, sz = 0; // The wall it is closest to
                 for (int i = 0; i < 8; i++) {
-                    float d = q.x * WALL[i][0] + q.z * WALL[i][1];
+                    float d = x * WALL[i][0] + z * WALL[i][1];
                     if (d > side) {
                         side = d;
                         sx = WALL[i][0];
@@ -259,7 +254,7 @@ public final class Hulls {
                     depth = r - over;
                 }
             } else {
-                float dx = q.x - b[0], dy = q.y - b[1], dz = q.z - b[2];
+                float dx = x - b[0], dy = y - b[1], dz = z - b[2];
                 float ex = dx - V3.clamp(dx, -b[3], b[3]),
                         ey = dy - V3.clamp(dy, -b[4], b[4]),
                         ez = dz - V3.clamp(dz, -b[5], b[5]),

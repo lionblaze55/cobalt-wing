@@ -2,7 +2,9 @@ package io.github.lionblaze55.cobaltwing.render;
 
 import static android.opengl.GLES30.*;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 
 /**
  * 2D drawing in virtual units: 360 high, and as wide as the screen's shape makes it. On squarish screens (tablets, open
@@ -14,7 +16,6 @@ public final class Ui {
     private final int prog, uScale;
     private final Gfx.Batch b;
     public float w = 640, h = 360;
-    private int pxW = 1, pxH = 1;
 
     // Palette: phosphor on deep blue, used for all interface drawing.
     public static final int INK = 0xE6F2FF,
@@ -23,7 +24,12 @@ public final class Ui {
             COBALT = 0x4A8CFF,
             RED = 0xFF4B3E,
             GREEN = 0x5CF2A0,
-            PANEL = 0x0A1830;
+            PANEL = 0x0A1830,
+            PRESSED = 0x1C3F7A, // A row or button under a finger, or picked
+            BOX = 0x071226, // Popups and groups of text
+            SHADE = 0x020814, // Over the scene, so what is on top can be read
+            TRACK = 0x24344C, // The empty part of a bar
+            MINE = 0x3A2A0C; // Your own row in a table
 
     // Polylines on a 4x6 grid. Each pair of digits is x then y; a space lifts the pen.
     private static final HashMap<Character, String> G = new HashMap<>();
@@ -89,30 +95,26 @@ public final class Ui {
         }
     }
 
-    private static final HashMap<Character, float[][]> PARSED = new HashMap<>();
+    /** The strokes of each letter: both ends, and which way it runs as a direction 1 long. */
+    private static final float[][][] PARSED = new float[128][][];
 
     private static float[][] glyph(char c) {
-        float[][] p = PARSED.get(c);
-        if (p != null) {
-            return p;
+        if (c >= PARSED.length) {
+            c = ' ';
         }
-        String s = G.get(c);
-        if (s == null) {
-            p = new float[0][];
-            PARSED.put(c, p);
-            return p;
-        }
-        java.util.ArrayList<float[]> lines = new java.util.ArrayList<>();
-        for (String part : s.split(" ")) {
-            for (int i = 0; i + 3 < part.length(); i += 2) {
-                lines.add(new float[] {
-                    part.charAt(i) - '0', part.charAt(i + 1) - '0', part.charAt(i + 2) - '0', part.charAt(i + 3) - '0'
-                });
+        if (PARSED[c] == null) {
+            ArrayList<float[]> lines = new ArrayList<>();
+            for (String part : G.getOrDefault(c, "").split(" ")) {
+                for (int i = 0; i + 3 < part.length(); i += 2) {
+                    float x0 = part.charAt(i) - '0', y0 = part.charAt(i + 1) - '0';
+                    float x1 = part.charAt(i + 2) - '0', y1 = part.charAt(i + 3) - '0';
+                    float l = (float) Math.hypot(x1 - x0, y1 - y0);
+                    lines.add(new float[] {x0, y0, x1, y1, (x1 - x0) / l, (y1 - y0) / l});
+                }
             }
+            PARSED[c] = lines.toArray(new float[0][]);
         }
-        p = lines.toArray(new float[0][]);
-        PARSED.put(c, p);
-        return p;
+        return PARSED[c];
     }
 
     public Ui() {
@@ -122,8 +124,6 @@ public final class Ui {
     }
 
     public void size(int pw, int ph) {
-        pxW = pw;
-        pxH = ph;
         w = Math.max(MIN_W, 360f * pw / Math.max(1, ph));
         h = w * ph / Math.max(1, pw);
     }
@@ -175,49 +175,48 @@ public final class Ui {
         quad(x, y, x + rw, y, x + rw, y + rh, x, y + rh, rgb, a);
     }
 
+    /** From a0 at the top to a1 at the bottom. */
     public void gradV(float x, float y, float rw, float rh, int rgb, float a0, float a1) {
-        if (!b.room(6)) {
-            b.flush();
-        }
-        float r = (rgb >> 16 & 255) / 255f, g = (rgb >> 8 & 255) / 255f, bl = (rgb & 255) / 255f;
-        v(x, y, r, g, bl, a0);
-        v(x + rw, y, r, g, bl, a0);
-        v(x + rw, y + rh, r, g, bl, a1);
-        v(x, y, r, g, bl, a0);
-        v(x + rw, y + rh, r, g, bl, a1);
-        v(x, y + rh, r, g, bl, a1);
+        grad(x, y, rw, rh, rgb, a0, a0, a1, a1);
     }
 
+    /** From a0 at the left to a1 at the right. */
     public void gradH(float x, float y, float rw, float rh, int rgb, float a0, float a1) {
+        grad(x, y, rw, rh, rgb, a0, a1, a1, a0);
+    }
+
+    /** The corners go clockwise from the top left. */
+    private void grad(float x, float y, float rw, float rh, int rgb, float a0, float a1, float a2, float a3) {
         if (!b.room(6)) {
             b.flush();
         }
         float r = (rgb >> 16 & 255) / 255f, g = (rgb >> 8 & 255) / 255f, bl = (rgb & 255) / 255f;
         v(x, y, r, g, bl, a0);
         v(x + rw, y, r, g, bl, a1);
-        v(x + rw, y + rh, r, g, bl, a1);
+        v(x + rw, y + rh, r, g, bl, a2);
         v(x, y, r, g, bl, a0);
-        v(x + rw, y + rh, r, g, bl, a1);
-        v(x, y + rh, r, g, bl, a0);
+        v(x + rw, y + rh, r, g, bl, a2);
+        v(x, y + rh, r, g, bl, a3);
     }
 
     public void line(float x0, float y0, float x1, float y1, float th, int rgb, float a) {
         float dx = x1 - x0, dy = y1 - y0, l = (float) Math.sqrt(dx * dx + dy * dy);
-        if (l < 1e-4f) {
-            return;
+        if (l > 1e-4f) {
+            stroke(x0, y0, x1, y1, dx / l * th * .5f, dy / l * th * .5f, rgb, a);
         }
-        float nx = -dy / l * th * .5f, ny = dx / l * th * .5f;
-        // Square caps so strokes join cleanly.
-        float ex = dx / l * th * .5f, ey = dy / l * th * .5f;
+    }
+
+    /** A line whose direction, half its width long, is known: (ex, ey). Square caps, so strokes join cleanly. */
+    private void stroke(float x0, float y0, float x1, float y1, float ex, float ey, int rgb, float a) {
         quad(
-                x0 + nx - ex,
-                y0 + ny - ey,
-                x1 + nx + ex,
-                y1 + ny + ey,
-                x1 - nx + ex,
-                y1 - ny + ey,
-                x0 - nx - ex,
-                y0 - ny - ey,
+                x0 - ey - ex,
+                y0 + ex - ey,
+                x1 - ey + ex,
+                y1 + ex + ey,
+                x1 + ey + ex,
+                y1 - ex + ey,
+                x0 + ey - ex,
+                y0 - ex - ey,
                 rgb,
                 a);
     }
@@ -249,11 +248,12 @@ public final class Ui {
     private void ring(float cx, float cy, float r, float a0, float a1, float th, int rgb, float alpha) {
         int seg = Math.max(6, (int) (Math.abs(a1 - a0) * r / 3f));
         seg = Math.min(seg, 64);
-        float px = cx + (float) Math.cos(a0) * r, py = cy + (float) Math.sin(a0) * r;
-        for (int i = 1; i <= seg; i++) {
-            float t = a0 + (a1 - a0) * i / seg;
-            float x = cx + (float) Math.cos(t) * r, y = cy + (float) Math.sin(t) * r;
-            float nx0 = px - cx, ny0 = py - cy, nx1 = x - cx, ny1 = y - cy, k = th * .5f / r;
+        // Each point is the last one turned by the same small step, which needs no more sines.
+        float turn = (a1 - a0) / seg, cs = (float) Math.cos(turn), sn = (float) Math.sin(turn), k = th * .5f / r;
+        float nx0 = (float) Math.cos(a0) * r, ny0 = (float) Math.sin(a0) * r;
+        for (int i = 0; i < seg; i++) {
+            float nx1 = nx0 * cs - ny0 * sn, ny1 = nx0 * sn + ny0 * cs;
+            float px = cx + nx0, py = cy + ny0, x = cx + nx1, y = cy + ny1;
             quad(
                     px + nx0 * k,
                     py + ny0 * k,
@@ -265,8 +265,8 @@ public final class Ui {
                     py - ny0 * k,
                     rgb,
                     alpha);
-            px = x;
-            py = y;
+            nx0 = nx1;
+            ny0 = ny1;
         }
     }
 
@@ -287,6 +287,11 @@ public final class Ui {
         return s.length() * h * .92f - h * .25f;
     }
 
+    /** The size at which text is at most this wide, and never bigger than size. */
+    public static float fit(String s, float size, float width) {
+        return Math.min(size, width / Math.max(1, s.length()) / .92f);
+    }
+
     /** align: 0 left, 1 center, 2 right. y is the top of the capitals. */
     public void text(String s, float x, float y, float size, int rgb, float a, int align) {
         textT(s, x, y, size, rgb, a, align, 1);
@@ -294,7 +299,7 @@ public final class Ui {
 
     /** Text with a stroke-weight multiplier. */
     public void textT(String s, float x, float y, float size, int rgb, float a, int align, float weight) {
-        float unit = size / 6f, adv = size * .92f, th = Math.max(.8f, size * .13f) * weight;
+        float unit = size / 6f, adv = size * .92f, half = Math.max(.8f, size * .13f) * weight * .5f;
         float cx = align == 0 ? x : align == 1 ? x - textW(s, size) / 2 : x - textW(s, size);
         if (outline > 0) {
             rgb = rgb == DIM ? INK : rgb == COBALT ? 0xA6CAFF : rgb == RED ? 0xFF9C90 : rgb;
@@ -303,10 +308,16 @@ public final class Ui {
             }
         }
         for (int i = 0; i < s.length(); i++) {
-            char c = Character.toUpperCase(s.charAt(i));
-            float[][] g = glyph(c);
-            for (float[] l : g) {
-                line(cx + l[0] * unit, y + l[1] * unit, cx + l[2] * unit, y + l[3] * unit, th, rgb, a);
+            for (float[] l : glyph(Character.toUpperCase(s.charAt(i)))) {
+                stroke(
+                        cx + l[0] * unit,
+                        y + l[1] * unit,
+                        cx + l[2] * unit,
+                        y + l[3] * unit,
+                        l[4] * half,
+                        l[5] * half,
+                        rgb,
+                        a);
             }
             cx += adv;
         }
@@ -340,7 +351,7 @@ public final class Ui {
 
     /** Dark panel used behind groups of text. */
     public void panel(float x, float y, float w, float h, float a) {
-        plate(x, y, w, h, 9, 0x071226, a);
+        plate(x, y, w, h, 9, BOX, a);
         plateLine(x, y, w, h, 9, 1, COBALT, .4f);
     }
 
@@ -355,19 +366,19 @@ public final class Ui {
     }
 
     // Menus show the same text every frame.
-    private static final java.util.HashMap<String, java.util.ArrayList<String>> wrapped = new java.util.HashMap<>();
+    private static final HashMap<String, ArrayList<String>> wrapped = new HashMap<>();
     /** The lines that wrapped() would draw. */
-    public static java.util.List<String> lines(String s, float width, float size) {
+    public static List<String> lines(String s, float width, float size) {
         int perLine = Math.max(4, (int) (width / (size * .92f)));
         String key = perLine + s;
-        java.util.ArrayList<String> out = wrapped.get(key);
+        ArrayList<String> out = wrapped.get(key);
         if (out != null) {
             return out;
         }
         if (wrapped.size() > 200) {
             wrapped.clear();
         }
-        wrapped.put(key, out = new java.util.ArrayList<>());
+        wrapped.put(key, out = new ArrayList<>());
         StringBuilder line = new StringBuilder();
         for (String word : s.split(" ")) {
             if (line.length() + word.length() + 1 > perLine && line.length() > 0) {
@@ -383,13 +394,5 @@ public final class Ui {
             out.add(line.toString());
         }
         return out;
-    }
-
-    public int pxW() {
-        return pxW;
-    }
-
-    public int pxH() {
-        return pxH;
     }
 }

@@ -18,6 +18,7 @@ public final class Gun {
                 .assist(.2f),
         new Gun("SCATTER GUN", "Three bolts per shot. Overheats and cools fast.")
                 .shots(6, 5, 400, 1.1f)
+                .bolts(3)
                 .heat(2.4f, 1.7f, 2.4f)
                 .reset(.9f, .4f)
                 .assist(.5f),
@@ -46,6 +47,9 @@ public final class Gun {
     /** Damage per bolt, shots a second, meters a second, and the seconds a bolt lasts. */
     public float damage, rate, speed, life;
 
+    /** How many bolts leave with each shot. */
+    public int bolts = 1;
+
     /** Seconds of steady fire until it cooks off, seconds to cool from full, and seconds it is out for afterwards. */
     public float heat, cool, vent;
 
@@ -73,6 +77,11 @@ public final class Gun {
         this.rate = rate;
         this.speed = speed;
         this.life = life;
+        return this;
+    }
+
+    private Gun bolts(int n) {
+        bolts = n;
         return this;
     }
 

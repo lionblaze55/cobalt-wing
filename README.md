@@ -14,7 +14,8 @@ lock, and break away before theirs do. Play the campaign, or fight friends nearb
 ## Features
 
 - **Tilt or touch:** fly with the phone's motion sensor or an on-screen stick.
-- **Two ways to fly:** interceptors bank and keep the horizon level; fighters roll and pull in any direction.
+- **Two ways to fly any ship:** as an interceptor, banking with a level horizon, or as a fighter, rolling and pulling in any
+  direction. Change with a tap in flight.
   Change between them in flight.
 - **Four ships** with four guns, three kinds of missile, a railgun and eight modules to fit. Save the loadouts you like under a name.
 - **Campaign:** 16 missions, two tutorials and free flight, all open from the start.

@@ -11,6 +11,8 @@ import io.github.lionblaze55.cobaltwing.core.ShipClass;
 import io.github.lionblaze55.cobaltwing.core.V3;
 import io.github.lionblaze55.cobaltwing.core.World;
 import io.github.lionblaze55.cobaltwing.render.Ui;
+import java.time.LocalDate;
+import java.util.Locale;
 
 /** The title, the briefing, the daily patrol and the page of instructions, and the scene behind every menu. */
 final class Menus extends Part {
@@ -33,7 +35,7 @@ final class Menus extends Part {
 
     void title() {
         float W = ui.w, H = ui.h, x = Math.max(22, edge());
-        ui.gradH(W * .36f, 0, W * .64f, H, 0x020814, 0, .86f);
+        ui.gradH(W * .36f, 0, W * .64f, H, Ui.SHADE, 0, .86f);
         ui.gradV(0, H - 60, W, 60, 0x000000, 0, .7f);
         // The name is the design: wide-set vector capitals with a scan line through them.
         ui.text("COBALT", x, 22, 46, 0xFFFFFF, 1, 0);
@@ -119,8 +121,7 @@ final class Menus extends Part {
         if (header(m.name, back, App.Screen.CAMPAIGN)) {
             return;
         }
-        missionText(
-                m, MissionMap.missionLabel(app.missionIdx), Env.ALL[m.env].blurb.toUpperCase(java.util.Locale.ROOT));
+        missionText(m, MissionMap.missionLabel(app.missionIdx), Env.ALL[m.env].blurb.toUpperCase(Locale.ROOT));
         if (app.missionIdx > 0) {
             medalList(prefs.medals[app.missionIdx], edge() + PAD, ui.h - 134, leftW() - 2 * PAD);
         }
@@ -128,18 +129,9 @@ final class Menus extends Part {
         float x = rightX(), w = rightW(), y = 54;
         shipRow(x, y, w);
         y += STEP;
-        flightRow(l, x, y, w, ROW);
-        y += STEP;
         difficultyRow(x, y, w);
         y += STEP + 5;
-        ui.wrapped(
-                l.fighter ? "Roll and pull. No level horizon." : "Bank to turn. The horizon stays level.",
-                x + 11,
-                weapons(l, y),
-                w - 11,
-                7.5f,
-                l.fighter ? Ui.AMBER : Ui.GREEN,
-                1);
+        weapons(l, y);
         if (button("LAUNCH", x, barY(), w, BAR, Ui.AMBER, true)) {
             app.startMission(app.missionIdx);
         }
@@ -150,112 +142,89 @@ final class Menus extends Part {
             return;
         }
         // Squatter phones need smaller print to fit it all.
-        float W = ui.w, x = edge(), w = (W - 2 * x - 24) / 2, y = 54, size = W < 700 && ui.h < 400 ? 6.8f : 8;
-        y += heading("STEERING", x, y);
-        y += ui.wrapped(
-                        "Turn the phone like a steering wheel. Tip the top edge toward you to climb. CENTER resets"
-                                + " neutral. For a touch stick, see Settings.",
-                        x,
-                        y,
-                        w,
-                        size,
-                        Ui.INK,
-                        1)
-                + 6;
-        y += heading("INTERCEPTORS", x, y);
-        y += ui.wrapped(
-                        "Bank left or right to turn. The horizon stays level. Pull right over the top to loop, and let"
-                                + " go to roll level again.",
-                        x,
-                        y,
-                        w,
-                        size,
-                        Ui.INK,
-                        1)
-                + 6;
-        y += heading("FIGHTERS", x, y);
-        y += ui.wrapped(
-                        "Roll until the enemy is above you, then pull back. Harder, but turns tighter. Tap the button"
-                                + " at the top left to change in flight.",
-                        x,
-                        y,
-                        w,
-                        size,
-                        Ui.INK,
-                        1)
-                + 6;
-        y += heading("WINGMEN", x, y);
-        y += ui.wrapped(
-                        "Tap WING, top left, to have them attack your target, cover you or form up. Tap again for the"
-                                + " next order.",
-                        x,
-                        y,
-                        w,
-                        size,
-                        Ui.INK,
-                        1)
-                + 6;
-        y += heading("SHIPS", x, y);
-        ui.wrapped(
+        float size = ui.w < 700 && ui.h < 400 ? 6.8f : 8;
+        float x = edge(), w = (ui.w - 2 * x - 24) / 2, y = 54;
+        y = topic(
+                "STEERING",
+                "Turn the phone like a steering wheel. Tip the top edge toward you to climb. CENTER resets"
+                        + " neutral. For a touch stick, see Settings.",
+                x,
+                y,
+                w,
+                size);
+        y = topic(
+                "INTERCEPTOR",
+                "Bank left or right to turn. The horizon stays level. Pull right over the top to loop, and let"
+                        + " go to roll level again.",
+                x,
+                y,
+                w,
+                size);
+        y = topic(
+                "FIGHTER",
+                "Roll until the enemy is above you, then pull back. Harder, but turns tighter. Any ship can"
+                        + " do both: tap the button at the top left to change.",
+                x,
+                y,
+                w,
+                size);
+        y = topic(
+                "WINGMEN",
+                "Tap WING, top left, to have them attack your target, cover you or form up. Tap again for the"
+                        + " next order.",
+                x,
+                y,
+                w,
+                size);
+        y = topic(
+                "SHIPS",
                 "The line at the top shows how many ships you have left. Shooting an enemy down restores some shield,"
                         + " a missile and your boost.",
                 x,
                 y,
                 w,
-                size,
-                Ui.INK,
-                1);
-        float x2 = x + w + 24;
+                size);
+        x += w + 24;
         y = 54;
-        y += heading("GUNS", x2, y);
-        y += ui.wrapped(
-                        "Aim at the box ahead of the target. When it turns green, your shots bend toward it. Fire in"
-                            + " bursts: guns overheat. If they do, lift and tap GUN as the needle crosses the green to"
-                            + " reset them. You get one try.",
-                        x2,
-                        y,
-                        w,
-                        size,
-                        Ui.INK,
-                        1)
-                + 6;
-        y += heading("MISSILES", x2, y);
-        y += ui.wrapped(
-                        "Keep a target in the ring until the brackets stop flashing and the missile button lights up,"
-                                + " then fire. Torpedoes need no lock. Used missiles come back one at a time.",
-                        x2,
-                        y,
-                        w,
-                        size,
-                        Ui.INK,
-                        1)
-                + 6;
-        y += heading("ROLL AND BOOST", x2, y);
-        y += ui.wrapped(
-                        "ROLL dodges to the side you are steering and shakes off missiles and locks. Blips and ENEMY"
-                                + " LOCKING mean you are in someone's sights: turn away. Turning hard with BOOST can"
-                                + " outrun a missile.",
-                        x2,
-                        y,
-                        w,
-                        size,
-                        Ui.INK,
-                        1)
-                + 6;
-        y += heading("THROTTLE", x2, y);
-        ui.wrapped(
-                "Slide on the gauge at the right edge. Slower turns tighter. Tap BOOST to keep it running, or hold it.",
-                x2,
+        y = topic(
+                "GUNS",
+                "Aim at the box ahead of the target. When it turns green, your shots bend toward it. Fire in"
+                        + " bursts: guns overheat. If they do, lift and tap GUN as the needle crosses the green to"
+                        + " reset them. You get one try.",
+                x,
                 y,
                 w,
-                size,
-                Ui.INK,
-                1);
+                size);
+        y = topic(
+                "MISSILES",
+                "Keep a target in the ring until the brackets stop flashing and the missile button lights up,"
+                        + " then fire. Torpedoes need no lock. Used missiles come back one at a time.",
+                x,
+                y,
+                w,
+                size);
+        y = topic(
+                "ROLL AND BOOST",
+                "ROLL dodges to the side you are steering and shakes off missiles and locks. Blips and ENEMY"
+                        + " LOCKING mean you are in someone's sights: turn away. Turning hard with BOOST can"
+                        + " outrun a missile.",
+                x,
+                y,
+                w,
+                size);
+        y = topic(
+                "THROTTLE",
+                "Slide on the gauge at the right edge. Slower turns tighter. Tap BOOST to keep it running, or hold it.",
+                x,
+                y,
+                w,
+                size);
     }
 
-    private float heading(String s, float x, float y) {
-        ui.text(s, x, y, 9, Ui.AMBER, 1, 0);
-        return 15;
+    /** A heading and what there is to say about it. Returns where the next one goes. */
+    private float topic(String title, String text, float x, float y, float w, float size) {
+        ui.text(title, x, y, 9, Ui.AMBER, 1, 0);
+        return y + 21 + ui.wrapped(text, x, y + 15, w, size, Ui.INK, 1);
     }
 
     Daily patrol;
@@ -264,11 +233,11 @@ final class Menus extends Part {
     boolean dailyRecord;
 
     long today() {
-        return app.debugDay >= 0 ? app.debugDay : java.time.LocalDate.now().toEpochDay();
+        return app.debugDay >= 0 ? app.debugDay : LocalDate.now().toEpochDay();
     }
 
     private static String dayName(long day) {
-        java.time.LocalDate d = java.time.LocalDate.ofEpochDay(day);
+        LocalDate d = LocalDate.ofEpochDay(day);
         return d.getMonth().name() + " " + d.getDayOfMonth();
     }
 
@@ -289,7 +258,7 @@ final class Menus extends Part {
                                         "THE SAME ON EVERY PHONE TODAY. PILOT DIFFICULTY.")
                                 + 10;
         ui.rect(x, y, 2, 44, Ui.AMBER, 1);
-        ui.rect(x + 2, y, w - 2, 44, 0x0A1830, .7f);
+        ui.rect(x + 2, y, w - 2, 44, Ui.PANEL, .7f);
         ui.text(Daily.TWIST_NAMES[patrol.twist], x + PAD, y + 7, 9, Ui.AMBER, 1, 0);
         ui.wrapped(Daily.TWIST_INFO[patrol.twist], x + PAD, y + 20, w - 2 * PAD, 7.5f, Ui.INK, 1);
         x = rightX();

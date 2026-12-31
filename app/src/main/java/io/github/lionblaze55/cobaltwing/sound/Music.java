@@ -3,6 +3,7 @@ package io.github.lionblaze55.cobaltwing.sound;
 import static io.github.lionblaze55.cobaltwing.sound.Score.*;
 
 import io.github.lionblaze55.cobaltwing.core.V3;
+import java.util.Arrays;
 
 /**
  * Plays the pieces in Score with a small band of synthesizers: a pad, a sub bass, a plucked bass, an arpeggio,
@@ -76,15 +77,15 @@ final class Music {
         // The echo repeats a dotted eighth later.
         echoLen = Math.min(echoL.length, (int) (stepLen * 3));
         ep = 0;
-        java.util.Arrays.fill(echoL, 0);
-        java.util.Arrays.fill(echoR, 0);
+        Arrays.fill(echoL, 0);
+        Arrays.fill(echoR, 0);
         bassEnv = arpEnv = leadEnv = leadGate = leadFEnv = kickEnv = snareEnv = hatEnv = duck = 0;
         bellEnv[0] = bellEnv[1] = 0;
         for (int v = 0; v < 4; v++) {
             freq[v] = hz(t.pad[0][v]);
         }
         subHz = rootHz = hz(t.root[0]);
-        java.util.Arrays.fill(gain, 0);
+        Arrays.fill(gain, 0);
     }
 
     /** How loud a layer is for the current heat. Each one has its own point where it comes in. */

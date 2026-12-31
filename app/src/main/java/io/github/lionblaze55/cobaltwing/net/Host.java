@@ -5,6 +5,7 @@ import io.github.lionblaze55.cobaltwing.core.Input;
 import io.github.lionblaze55.cobaltwing.core.Loadout;
 import io.github.lionblaze55.cobaltwing.core.MatchSetup;
 import io.github.lionblaze55.cobaltwing.core.MatchSetup.Seat;
+import io.github.lionblaze55.cobaltwing.core.Names;
 import io.github.lionblaze55.cobaltwing.core.Remark;
 import io.github.lionblaze55.cobaltwing.core.Ship;
 import io.github.lionblaze55.cobaltwing.core.ShipClass;
@@ -50,7 +51,7 @@ public final class Host {
     public final List<SocketAddress> extraBeaconTargets = new ArrayList<>();
 
     public Host(String name, Loadout l, int port) throws IOException {
-        hostName = Protocol.cleanName(name);
+        hostName = Names.pilot(name);
         setup = new MatchSetup(hostName, l, 1, 3);
         link = new Link(port);
         beacon = new Link(0);
@@ -306,7 +307,7 @@ public final class Host {
     }
 
     private void hello(Link.Packet p) {
-        String name = Protocol.cleanName(Protocol.getString(p.data()));
+        String name = Names.pilot(Protocol.getString(p.data()));
         Loadout l = Loadout.decode(Protocol.getString(p.data()));
         if (l.ship >= ShipClass.PLAYABLE) {
             l.ship = 1;

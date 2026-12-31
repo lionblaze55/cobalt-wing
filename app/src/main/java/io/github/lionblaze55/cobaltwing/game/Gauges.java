@@ -126,7 +126,7 @@ final class Gauges extends Part {
             prefs.view = (prefs.view + 1) % 3;
             save();
         }
-        if (small(app.controls.fighter ? "FIGHTER" : "INTERCEPTOR", 8, 36, 112, 22, 2, 2, 8)) {
+        if (small(prefs.fighter ? "FIGHTER" : "INTERCEPTOR", 8, 36, 112, 22, 2, 2, 8)) {
             app.controls.changeFlight();
         }
         if (tiltMode) {
@@ -144,7 +144,7 @@ final class Gauges extends Part {
      */
     private boolean small(String label, float x, float y, float w, float h, float above, float below, float beside) {
         float hx = x - beside, hy = y - above, hw = w + 2 * beside, hh = h + above + below;
-        ui.rect(x, y, w, h, hovering(hx, hy, hw, hh) ? 0x1C3F7A : 0x0A1830, .55f);
+        ui.rect(x, y, w, h, hovering(hx, hy, hw, hh) ? Ui.PRESSED : Ui.PANEL, .55f);
         ui.rect(x, y + h - 1, w, 1, Ui.COBALT, .85f);
         ui.text(label, x + w / 2, y + h / 2 - 3.5f, 7, Ui.INK, 1, 1);
         return tappedIn(hx, hy, hw, hh);

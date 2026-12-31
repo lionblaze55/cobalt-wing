@@ -1,6 +1,5 @@
 package io.github.lionblaze55.cobaltwing.game;
 
-import io.github.lionblaze55.cobaltwing.game.Touches.Touch;
 import java.util.ArrayList;
 
 /** Fingers on the screen. Android reports them on its own thread; the game takes them in once a frame. */

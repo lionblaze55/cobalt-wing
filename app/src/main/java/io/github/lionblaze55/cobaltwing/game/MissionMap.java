@@ -115,7 +115,7 @@ final class MissionMap extends Part {
                     && mapLastY >= y
                     && mapLastY <= y + h;
             ui.text(missionLabel(i), x + w / 2, y - 10, 6.5f, i < Mission.FIRST ? Ui.GREEN : Ui.DIM, 1, 1);
-            ui.plate(x, y, w, h, 7, press ? 0x1C3F7A : 0x0A1830, .9f);
+            ui.plate(x, y, w, h, 7, press ? Ui.PRESSED : Ui.PANEL, .9f);
             ui.plateLine(x, y, w, h, 7, 1, Ui.COBALT, press ? 1 : .75f);
             ui.text(name, x + w / 2, y + h / 2 - 4.5f, 9, Ui.INK, 1, 1);
             if (prefs.medals[i] > 0) {

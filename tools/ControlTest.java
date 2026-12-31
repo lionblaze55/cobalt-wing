@@ -85,21 +85,37 @@ public class ControlTest {
         check(app.debugScreen().equals("PLAY"), "In flight");
 
         // ---- Interceptor or fighter
-        boolean was = app.debugMe().fighter, set = app.debugMe().loadout.fighter;
+        boolean was = app.debugMe().fighter;
         ev(0, 1, 80, 47);
         frames(2);
         ev(2, 1, 80, 47);
         frames(2);
         check(
-                app.debugMe().fighter != was && in().roll == 0 && in().pitch == 0,
+                app.debugMe().fighter != was
+                        && plat.save.contains("\nfighter=1\n")
+                        && in().roll == 0
+                        && in().pitch == 0,
                 "The button changes how the ship flies, and doesn't steer");
         ev(0, 1, 80, 47);
         frames(2);
         ev(2, 1, 80, 47);
         frames(2);
         check(
-                app.debugMe().fighter == was && app.debugMe().loadout.fighter == set,
-                "And changes it back, and the hangar's choice stays");
+                app.debugMe().fighter == was && plat.save.contains("\nfighter=0\n"),
+                "And changes it back, and it is remembered both times");
+
+        ev(0, 1, 80, 47);
+        frames(2);
+        ev(2, 1, 80, 47);
+        frames(2);
+        begin(Prefs.CTRL_TOUCH);
+        frames(2);
+        check(app.debugMe().fighter != was, "The next flight starts the way you last flew");
+        ev(0, 1, 80, 47);
+        frames(2);
+        ev(2, 1, 80, 47);
+        frames(2);
+        begin(Prefs.CTRL_TOUCH);
 
         // ---- Stick
         ev(0, 1, 24, 200);
@@ -600,7 +616,7 @@ public class ControlTest {
         tap(34 + p.team * (cw + 8) + cw / 2, 70 + row * rh + 8);
         tap(34 + bw + 8 + bw / 2, bar);
         check(h.humans() == 2, "Kicking a person asks first");
-        tap(34 + bw + 8 + bw / 2, bar);
+        tap(W / 2 + 92, 222);
         check(h.humans() == 1 && h.setup.seats.size() == 5, "And then does it");
         for (int i = 0; i < 200 && !c.kicked; i++) {
             frames(1);
@@ -959,8 +975,7 @@ public class ControlTest {
         t.jolt(-17, 0, 0, 5120 * ms);
         check(!t.takeShake(9000 * ms), "A shake in a menu doesn't roll the ship later");
         // Taking a hit vibrates the phone, and the sensor feels that. The motor swings at 100 to 200 times a second,
-        // and
-        // is read at whatever moment the sensor happens to look, so it can pass for almost anything.
+        // and is read at whatever moment the sensor happens to look, so it can pass for almost anything.
         int rolled = 0, fooled = 0;
         for (int hz = 90; hz <= 230; hz += 7) {
             for (int step : new int[] {5, 10, 20}) {
@@ -1049,7 +1064,7 @@ public class ControlTest {
         app.prefs.fov = 50;
         press(left + 28 + bw + 20, by); // IMPORT
         boolean asked = app.prefs.fov == 50;
-        press(left + 36 + 2 * bw + 20, by); // REPLACE
+        press(W / 2 + 92, 222); // REPLACE
         check(
                 plat.file != null && plat.file.contains("fov=71") && asked && app.prefs.fov == 71,
                 "A save goes out to a file and comes back in, after a yes");
@@ -1062,41 +1077,194 @@ public class ControlTest {
         app.prefs.fov = 58;
     }
 
-    /** Saving, naming, loading, renaming and deleting a loadout, and finding it again the next time. */
+    /** Picking parts from a list. The hangar shows a standard Talon. */
+    static void parts(float x, float w) {
+        float mid = x + w / 2, gun = 48 + 17, bay = gun + 2 * 38, paint = gun + 4 * 38, module = 48 + 15, next = 33.7f;
+        press(mid, gun); // It was under the question, if there was one.
+        String was = app.prefs.hangar[1].encode();
+        ev(0, 4, mid, 48 + 150);
+        frames(3);
+        boolean only = app.prefs.hangar[1].encode().equals(was);
+        ev(2, 4, mid, 48 + 150);
+        frames(2);
+        check(only && app.prefs.hangar[1].gun > Gun.PULSE, "A finger on a gun only shows it, and lifting fits it");
+        press(x + w - 55, 24);
+        press(mid, bay);
+        press(mid, module + 3 * next); // The afterburner, which is in bay 2.
+        int[] m = app.prefs.hangar[1].mods;
+        check(
+                m[0] == ShipModule.BURNER && m[1] == ShipModule.SHIELD,
+                "A module from another bay trades places (" + m[0] + ", " + m[1] + ")");
+        press(mid, module + 8 * next);
+        check(app.prefs.hangar[1].mods[0] == 0, "A bay can be left empty");
+        press(mid, module + 8 * next);
+        press(mid, paint); // Tapping what is fitted closed the list.
+        int color = app.prefs.hangar[1].paint;
+        press(mid, 340);
+        check(app.prefs.hangar[1].paint == color, "Paint that isn't earned stays locked");
+        press(50, 24);
+    }
+
+    /** The names of the Talon's saved loadouts, in order. */
+    static String saved() {
+        StringBuilder s = new StringBuilder();
+        for (String line : plat.save.split("\n")) {
+            if (line.startsWith("fit") && line.contains("=1,")) {
+                s.append(s.length() > 0 ? "|" : "").append(line.substring(line.indexOf(';') + 1));
+            }
+        }
+        return s.toString();
+    }
+
+    /** What a saved loadout holds. */
+    static String fitOf(String name) {
+        for (String line : plat.save.split("\n")) {
+            if (line.startsWith("fit") && line.endsWith(";" + name)) {
+                return line.substring(line.indexOf('=') + 1, line.indexOf(';'));
+            }
+        }
+        return "";
+    }
+
+    /** Everything the hangar's saved loadouts can do, and finding them again the next time. */
     static void loadouts() {
         app.debugShip(1);
         app.debugHangar(0);
         frames(2);
         float edge = 34, w = (W - 2 * edge - 24) / 2, x = edge + w + 24;
+        float row = 48 + 19, step = 42, rename = x + w - 86, copy = rename + 33, delete = copy + 33, save = x + w - 131;
+        float saveAs = x + w / 2, under = 48 + 19;
+        float yes = 510, other = 390, no = 260, answers = 222, reset = 337;
         Loadout l = app.prefs.hangar[1];
         l.gun = Gun.LANCE;
         l.secondary = Secondary.RAIL;
-        String fit = l.encode();
+        String sniper = l.encode();
         plat.answer = "Sniper";
-        press(x + w - 75, 24);
-        press(x + w / 2, 48 + 20);
-        l.gun = Gun.PULSE;
+        press(x + w - 55, 24);
+        press(saveAs, under);
+        l.gun = Gun.SCATTER;
+        String brawler = l.encode();
         plat.answer = "Brawler";
         frames(2);
-        press(x + w / 2, 48 + 42 + 20);
-        press(x + 60, 48 + 18);
-        boolean back = app.prefs.hangar[1].encode().equals(fit);
+        press(saveAs, under + step);
+        press(x + 60, row);
+        check(
+                saved().equals("SNIPER|BRAWLER") && app.prefs.hangar[1].encode().equals(sniper),
+                "Loadouts are saved under a name, and tapping one fits it");
+
+        app.prefs.hangar[1].gun = Gun.BEAM;
+        String beam = app.prefs.hangar[1].encode();
+        frames(2);
+        press(save, row);
+        check(
+                fitOf("SNIPER").equals(beam) && saved().equals("SNIPER|BRAWLER"),
+                "SAVE keeps the changes in its own row");
+        press(save, row);
+        check(app.prefs.hangar[1].encode().equals(beam), "With nothing changed there is no SAVE");
+        app.prefs.hangar[1] = Loadout.decode(sniper);
+        frames(2);
+        press(save, row + step);
+        press(no, answers);
+        boolean kept = fitOf("BRAWLER").equals(brawler);
+        press(save, row + step);
+        press(yes, answers);
+        check(kept && fitOf("BRAWLER").equals(sniper), "Saving over another one asks first");
+        app.prefs.hangar[1].gun = Gun.PULSE;
+        frames(2);
+        press(x + 60, row + step);
+        check(app.prefs.hangar[1].encode().equals(sniper), "Tapping the one that was changed undoes the changes");
+
+        app.prefs.hangar[1] = Loadout.decode(brawler);
+        plat.answer = "sniper";
+        frames(2);
+        press(saveAs, under + 2 * step);
+        press(no, answers);
+        kept = saved().equals("SNIPER|BRAWLER") && fitOf("SNIPER").equals(beam);
+        press(saveAs, under + 2 * step);
+        plat.answer = "Close in";
+        press(other, answers);
+        check(kept && saved().equals("SNIPER|BRAWLER|CLOSE IN"), "A name that is taken asks, and RENAME takes another");
+        app.prefs.hangar[1].gun = Gun.PULSE;
+        String pulse = app.prefs.hangar[1].encode();
+        plat.answer = "SNIPER";
+        frames(2);
+        press(saveAs, under + 3 * step);
+        press(yes, answers);
+        check(
+                saved().equals("SNIPER|BRAWLER|CLOSE IN") && fitOf("SNIPER").equals(pulse),
+                "And OVERWRITE replaces the old one");
+
+        press(rename, row + step);
+        press(no, answers);
+        kept = saved().equals("SNIPER|BRAWLER|CLOSE IN");
+        press(rename, row + step);
+        press(yes, answers);
+        kept &= saved().equals("SNIPER|CLOSE IN") && fitOf("SNIPER").equals(sniper);
+        plat.answer = "Long range one!!";
+        press(rename, row);
+        check(kept && saved().equals("LONG RANGE ONE|CLOSE IN"), "Renaming asks too when the name is taken");
+
+        press(x + 60, row);
+        press(copy, row);
+        press(copy, row);
+        check(
+                saved().equals("LONG RANGE ONE|LONG RANGE ONE 2|LONG RANGE ONE 3|CLOSE IN")
+                        && fitOf("LONG RANGE ONE 2").equals(sniper),
+                "A copy gets the next free number (" + saved() + ")");
+        press(copy, row);
+        press(copy, row);
+        check(saved().split("\\|").length == 5, "Five is the most, for copies too");
         app.prefs.hangar[1].gun = Gun.SCATTER;
-        press(x + 60, 48 + 18);
+        frames(2);
+        press(saveAs, under + 5 * step);
+        check(saved().split("\\|").length == 5, "And for new ones");
+
+        press(delete, row + 4 * step);
+        press(x + 60, row); // Behind the question, so nothing.
+        boolean safe = app.prefs.hangar[1].gun == Gun.SCATTER;
+        press(no, answers);
+        boolean asked = saved().contains("CLOSE IN");
+        press(delete, row + 4 * step);
+        press(yes, answers);
+        check(safe && asked && !saved().contains("CLOSE IN"), "Deleting one asks first");
+
+        press(50, 24); // Back to the parts, not out of the hangar.
+        l = app.prefs.hangar[1];
+        l.paint = 1;
+        l.secondary = Secondary.TORPEDO;
+        String mine = l.encode();
+        press(x + w / 2, reset);
+        app.back();
+        frames(2);
+        kept = app.prefs.hangar[1].encode().equals(mine);
+        press(x + w / 2, reset);
+        press(yes, answers);
+        Loadout first = Loadout.standard(1);
+        first.paint = 1;
         check(
-                back && app.prefs.hangar[1].encode().equals(fit),
-                "A saved loadout comes back, and changes don't touch it");
-        plat.answer = "Long range";
-        press(x + w - 118 + 20, 48 + 18);
-        check(
-                plat.save.contains("LONG RANGE") && plat.save.contains("BRAWLER") && !plat.save.contains("SNIPER"),
-                "It can be renamed");
-        press(x + w - 30, 48 + 42 + 18);
-        boolean asked = plat.save.contains("BRAWLER");
-        press(x + w - 30, 48 + 42 + 18);
-        check(asked && !plat.save.contains("BRAWLER"), "Deleting one takes two taps");
+                kept
+                        && app.prefs.hangar[1].encode().equals(first.encode())
+                        && plat.save.contains("load1=" + first.encode())
+                        && saved().contains("LONG RANGE ONE"),
+                "Resetting asks first, and leaves the paint and the saved loadouts alone");
+        press(x + w / 2, reset);
+        parts(x, w);
+
+        press(x + w - 55, 24);
+        app.prefs.hangar[1].gun = Gun.SCATTER;
+        app.prefs.hangar[1].secondary = Secondary.TORPEDO;
+        mine = app.prefs.hangar[1].encode();
+        frames(2);
+        press(x + 60, row);
+        press(x + 60, row + step);
+        kept = !app.prefs.hangar[1].encode().equals(mine);
+        press(x + w - 30, 48 + 4 * step + 54);
+        check(kept && app.prefs.hangar[1].encode().equals(mine), "UNDO brings back changes that weren't saved");
+        press(x + 60, row + step);
+        String names = saved(), from = "\nfrom1=" + saved().split("\\|")[1] + "\n";
         ShotRec.Fake next = new ShotRec.Fake();
         next.save = plat.save;
+        plat = next;
         App again = new App(next);
         again.surfaceCreated();
         again.surfaceChanged(1560, 720);
@@ -1104,6 +1272,8 @@ public class ControlTest {
         app = again;
         app.debugHangar(0);
         press(34 + 10, 55); // Any ship: that saves.
-        check(next.save.contains("fit0=" + fit + ";LONG RANGE"), "And it is there the next time");
+        check(
+                saved().equals(names) && next.save.contains(from),
+                "And they are all there the next time, with the one you flew");
     }
 }

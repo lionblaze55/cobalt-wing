@@ -48,8 +48,9 @@ public final class Bot {
         in.throttle = .85f;
         V3 aimAt;
         boolean isCombat = false;
-        if (w.cfg.mode == World.MODE_CTF && ctfWaypoint(w, s) != null) {
-            aimAt = ctfWaypoint(w, s);
+        V3 flag = w.cfg.mode == World.MODE_CTF ? ctfWaypoint(w, s) : null;
+        if (flag != null) {
+            aimAt = flag;
         } else if (w.cfg.mode == World.MODE_KOTH
                 && s.pos.dist(w.hill.pos) > Hill.RADIUS * .7f
                 && !(w.targeting.alive(s.goal) && w.targeting.pos(s.goal).dist(s.pos) < 260)) {
@@ -66,7 +67,7 @@ public final class Bot {
         // Fight in passes: after a close approach, extend away, then turn back in for a new gun run.
         // Without this, two bots of equal turn rate circle each other forever at knife range.
         float dist = aimAt.dist(s.pos);
-        float noseNow = aimAt.minus(s.pos).norm().dot(s.rot.forward());
+        float noseNow = s.pos.aim(aimAt, s.rot.forward());
         s.extendT -= dt;
         if (isCombat && s.extendT < -1.5f && (dist < 130 || (dist < 280 && noseNow < .55f))) {
             s.extendT = 3.2f + (s.id % 4) * .35f;
@@ -282,8 +283,7 @@ public final class Bot {
             if (d2 > 420 * 420 || d2 < 1) {
                 continue;
             }
-            V3 to = s.pos.minus(o.pos);
-            if (to.dot(f) > 0 && to.norm().dot(o.rot.forward()) > .93f) {
+            if (o.pos.aim(s.pos, f) > 0 && o.pos.aim(s.pos, o.rot.forward()) > .93f) {
                 return true;
             }
         }
@@ -477,13 +477,14 @@ public final class Bot {
                 if (o == s || !o.alive || !o.active || o.pos.dist2(s.pos) > 400 * 400) {
                     continue;
                 }
-                V3 off = o.pos.minus(s.pos), rel = o.vel.minus(s.vel);
-                float sp2 = rel.dot(rel), soon = sp2 < 1 ? -1 : -off.dot(rel) / sp2;
+                float ox = o.pos.x - s.pos.x, oy = o.pos.y - s.pos.y, oz = o.pos.z - s.pos.z;
+                float vx = o.vel.x - s.vel.x, vy = o.vel.y - s.vel.y, vz = o.vel.z - s.vel.z;
+                float sp2 = vx * vx + vy * vy + vz * vz, soon = sp2 < 1 ? -1 : -(ox * vx + oy * vy + oz * vz) / sp2;
                 // A person who means to ram can catch them out.
                 if (soon <= 0 || soon > (o.team == s.team ? .6f : o.human ? SEES * s.aim : .9f)) {
                     continue;
                 }
-                V3 miss = off.plus(rel.times(soon));
+                V3 miss = new V3(ox + vx * soon, oy + vy * soon, oz + vz * soon);
                 float m = miss.len();
                 if (m > (o.team == s.team ? 14 : 24)) {
                     continue;

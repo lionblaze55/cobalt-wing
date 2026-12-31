@@ -45,7 +45,7 @@ final class Structures {
     private static final float[][] YARD = {STEEL, STEEL2, STEEL2, BLACK, WHITE2, COBALT2, {.9f, .55f, .2f, .5f}};
 
     /** A cargo container, clamped at both ends. Its frame's Y points away from the spine. */
-    private static void container(Kit k, Random r, float z, float w, float t, float l, float[] col, float[] dark) {
+    private static void container(Kit k, float z, float w, float t, float l, float[] col, float[] dark) {
         k.shell(
                 0,
                 Kit.SLAB,
@@ -114,12 +114,12 @@ final class Structures {
             for (int e = -1; e <= 1; e += 2) { // Containers on either side, lying against the truss
                 int n = i * 2 + (e + 1) / 2;
                 k.frame(new float[] {0, -e, 0}, new float[] {e, 0, 0}, new float[] {0, 0, 1}, e * 4.15f, 0, 0);
-                container(k, r, z, 1.95f, 2.35f, 2.35f, load[n], shade[n]);
+                container(k, z, 1.95f, 2.35f, 2.35f, load[n], shade[n]);
                 k.reset();
             }
             if (i != 1) {
                 k.frame(new float[] {1, 0, 0}, new float[] {0, 1, 0}, new float[] {0, 0, 1}, 0, 3.05f, 0);
-                container(k, r, z, 1.75f, 1.35f, 2.35f, load[6 + i / 2], shade[6 + i / 2]);
+                container(k, z, 1.75f, 1.35f, 2.35f, load[6 + i / 2], shade[6 + i / 2]);
                 k.reset();
             } else {
                 k.block(-1.2f, 1.2f, z - 1.4f, z + 1.4f, 1.3f, 2.1f, .3f, STEEL);
@@ -359,7 +359,6 @@ final class Structures {
     /** A generator: a violet coil held between two claws. */
     static Gfx.Mesh generator() {
         final Kit k = new Kit();
-        final Random r = new Random(8);
         k.pal = PALETTE;
         final float[] arc = lit(1.2f, .35f, .95f);
         upright(k);

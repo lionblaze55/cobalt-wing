@@ -1,7 +1,6 @@
 package io.github.lionblaze55.cobaltwing.game;
 
 import io.github.lionblaze55.cobaltwing.core.Difficulty;
-import io.github.lionblaze55.cobaltwing.core.Loadout;
 import io.github.lionblaze55.cobaltwing.core.Ship;
 import io.github.lionblaze55.cobaltwing.core.ShipClass;
 import io.github.lionblaze55.cobaltwing.core.V3;
@@ -149,23 +148,45 @@ abstract class Part {
         if (primary) {
             ui.plate(x, y, w, h, c, press ? Ui.mix(color, 0xFFFFFF, .3f) : color, .94f);
         } else {
-            ui.plate(x, y, w, h, c, press ? 0x1C3F7A : 0x0A1830, press ? .95f : .8f);
+            ui.plate(x, y, w, h, c, press ? Ui.PRESSED : Ui.PANEL, press ? .95f : .8f);
             ui.plateLine(x, y, w, h, c, 1, color, press ? 1 : .7f);
         }
-        float size = Math.min(Math.min(h * .32f, 20), Math.max(7, (w - 16) / Math.max(1, label.length()) / .92f));
+        float size = Math.min(Math.min(h * .32f, 20), Math.max(7, Ui.fit(label, 99, w - 16)));
         // Dark lettering on the filled buttons: it reads better than white on blue or amber.
         ui.textT(label, x + w / 2, y + h / 2 - size / 2, size, primary ? 0x041226 : Ui.INK, 1, 1, primary ? 1.25f : 1);
     }
 
-    /** Label on the left, current value on the right. Tapping cycles forward. */
-    boolean row(String label, String value, float x, float y, float w, float h) {
-        boolean press = hovering(x, y, w, h);
-        ui.rect(x, y, w, h, press ? 0x1C3F7A : 0x0A1830, press ? .9f : .62f);
+    /** A button that is grayed out when there is nothing for it to do. */
+    boolean buttonIf(boolean can, String label, float x, float y, float w, float h) {
+        if (can) {
+            return button(label, x, y, w, h, Ui.COBALT, false);
+        }
+        ui.plateLine(x, y, w, h, 8, 1, Ui.DIM, .35f);
+        ui.textT(label, x + w / 2, y + h / 2 - h * .16f, h * .32f, Ui.DIM, .6f, 1, 1);
+        return false;
+    }
+
+    /** The box of a popup and its title, over a dimmed screen. */
+    void popupBox(String title, float x, float y, float w, float h) {
+        ui.rect(0, 0, ui.w, ui.h, Ui.SHADE, .72f);
+        ui.plate(x, y, w, h, 12, Ui.BOX, .98f);
+        ui.plateLine(x, y, w, h, 12, 1, Ui.COBALT, .9f);
+        ui.text(title, x + 20, y + 20, Ui.fit(title, 15, w - 40), Ui.INK, 1, 0);
+    }
+
+    /** What every row in a list lies on: a dark strip with a line under it and a colored edge on the left. */
+    void rowBack(float x, float y, float w, float h, boolean press, int edge) {
+        ui.rect(x, y, w, h, press ? Ui.PRESSED : Ui.PANEL, press ? .9f : .62f);
         ui.rect(x, y + h - 1, w, 1, Ui.COBALT, press ? 1 : .4f);
-        ui.rect(x, y, 2, h, Ui.COBALT, .9f);
+        ui.rect(x, y, 2, h, edge, .9f);
+    }
+
+    /** Label on the left, current value on the right. */
+    boolean row(String label, String value, float x, float y, float w, float h) {
+        rowBack(x, y, w, h, hovering(x, y, w, h), Ui.COBALT);
         ui.text(label, x + 11, y + h / 2 - 4, 8, Ui.DIM, 1, 0);
         // A long value shrinks before it runs into its label.
-        float vs = Math.min(10, (w - 41 - Ui.textW(label, 8)) / Math.max(1, value.length()) / .92f);
+        float vs = Ui.fit(value, 10, w - 41 - Ui.textW(label, 8));
         ui.text(value, x + w - 20, y + h / 2 - vs / 2, vs, Ui.INK, 1, 2);
         ui.line(x + w - 13, y + h / 2 - 4, x + w - 9, y + h / 2, 1.2f, Ui.COBALT, 1);
         ui.line(x + w - 9, y + h / 2, x + w - 13, y + h / 2 + 4, 1.2f, Ui.COBALT, 1);
@@ -176,9 +197,7 @@ abstract class Part {
 
     /** Draggable slider. Returns the new value, and saves when the finger lifts. */
     float slider(String label, String value, float v, float min, float max, float x, float y, float w, float h) {
-        ui.rect(x, y, w, h, 0x0A1830, .62f);
-        ui.rect(x, y + h - 1, w, 1, Ui.COBALT, .4f);
-        ui.rect(x, y, 2, h, Ui.COBALT, .9f);
+        rowBack(x, y, w, h, false, Ui.COBALT);
         ui.text(label, x + 11, y + 7, 8, Ui.DIM, 1, 0);
         ui.text(value, x + w - 9, y + 6, 10, Ui.INK, 1, 2);
         float tx = x + 12, tw = w - 24, ty = y + h - 13;
@@ -239,15 +258,6 @@ abstract class Part {
         }
     }
 
-    boolean flightRow(Loadout l, float x, float y, float w, float h) {
-        if (!row("FLIGHT", l.fighter ? "FIGHTER" : "INTERCEPTOR", x, y, w, h)) {
-            return false;
-        }
-        l.fighter = !l.fighter;
-        save();
-        return true;
-    }
-
     private static final String[] MEDALS = {"BRONZE", "SILVER", "GOLD"},
             MEDAL_FOR = {"Complete the mission.", "Lose no ships.", "Also keep half your hull, on Pilot or Ace."};
     /**
@@ -266,7 +276,7 @@ abstract class Part {
             }
             ui.text(MEDALS[k - 1], x + 16, y, 7.5f, got ? medalColor(k) : Ui.DIM, 1, 0);
             if (wide) {
-                ui.text(MEDAL_FOR[k - 1], x + 66, y, Math.min(7.5f, (w - 66) / MEDAL_FOR[2].length() / .92f), c, 1, 0);
+                ui.text(MEDAL_FOR[k - 1], x + 66, y, Ui.fit(MEDAL_FOR[2], 7.5f, w - 66), c, 1, 0);
                 y += 14;
             } else {
                 y += 12 + ui.wrapped(MEDAL_FOR[k - 1], x + 16, y + 12, w - 16, 7.5f, c, 1) + 5;
@@ -286,15 +296,6 @@ abstract class Part {
 
     boolean tilting() {
         return prefs.control == Prefs.CTRL_TILT && plat.tilt() != null;
-    }
-
-    static String cleanName(String s) {
-        return cleanName(s, "PILOT", 12);
-    }
-
-    static String cleanName(String s, String other, int most) {
-        String t = s == null ? "" : s.replaceAll("[^A-Za-z0-9 _\\-]", "").trim().toUpperCase(java.util.Locale.ROOT);
-        return t.isEmpty() ? other : t.length() > most ? t.substring(0, most) : t;
     }
 
     static final int[] TEAM_COLOR = {0xA0C8FF, 0xFF9A90};

@@ -59,6 +59,21 @@ public final class Glow {
         corner(x - rx + ux, y - ry + uy, z - rz + uz, -1, 1, r, g, b, a);
     }
 
+    /** The points of a circle in this many sides, x and y after each other. Every engine draws dozens of them. */
+    private final float[][] circles = new float[64][];
+
+    private float[] circle(int sides) {
+        if (circles[sides] == null) {
+            float[] c = circles[sides] = new float[2 * sides + 2];
+            for (int j = 0; j <= sides; j++) {
+                double t = j * 2 * Math.PI / sides;
+                c[2 * j] = (float) Math.cos(t);
+                c[2 * j + 1] = (float) Math.sin(t);
+            }
+        }
+        return circles[sides];
+    }
+
     /** A glowing hoop around the axes ax and ay. Each piece faces the camera, so it shows from any side. */
     void ring(
             float cx,
@@ -77,9 +92,9 @@ public final class Glow {
             return;
         }
         float px = cx + ax.x * rad, py = cy + ax.y * rad, pz = cz + ax.z * rad;
+        float[] around = circle(sides);
         for (int j = 1; j <= sides; j++) {
-            double t = j * 2 * Math.PI / sides;
-            float c = (float) Math.cos(t) * rad, sn = (float) Math.sin(t) * rad;
+            float c = around[2 * j] * rad, sn = around[2 * j + 1] * rad;
             float qx = cx + ax.x * c + ay.x * sn, qy = cy + ax.y * c + ay.y * sn, qz = cz + ax.z * c + ay.z * sn;
             // Sideways is at right angles to both the piece and the line of sight. The ends overlap a little to hide
             // the joints.

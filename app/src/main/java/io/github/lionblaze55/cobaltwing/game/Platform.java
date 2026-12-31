@@ -2,6 +2,7 @@ package io.github.lionblaze55.cobaltwing.game;
 
 import java.net.InetAddress;
 import java.util.List;
+import java.util.function.Consumer;
 
 /** What the game needs from Android. Tests implement it with fakes. */
 public interface Platform {
@@ -9,7 +10,7 @@ public interface Platform {
 
     void writeSave(String text);
 
-    void promptText(String title, String current, java.util.function.Consumer<String> done);
+    void promptText(String title, String current, Consumer<String> done);
 
     void vibrate(int ms);
 
@@ -22,9 +23,9 @@ public interface Platform {
     /** Offers a line of text to other apps. */
     default void share(String text) {}
     /** Lets the player keep some text as a file, wherever they like. done hears whether it worked. */
-    default void exportFile(String name, String text, java.util.function.Consumer<Boolean> done) {}
+    default void exportFile(String name, String text, Consumer<Boolean> done) {}
     /** Lets the player pick a file. done gets what is in it, or null. */
-    default void importFile(java.util.function.Consumer<String> done) {}
+    default void importFile(Consumer<String> done) {}
     /** True once after the player shakes the phone. Shaking breaks missile locks, as in the original. */
     boolean consumeShake();
     /** True asks for the display's fastest refresh rate; false asks for the mode nearest 60 Hz. */

@@ -1,11 +1,12 @@
 package io.github.lionblaze55.cobaltwing.core;
 
+import java.util.Arrays;
+
 /** One saved ship: hull choice plus fitted equipment. */
 public final class Loadout {
-    public String name = "";
     public int ship = 1, gun = Gun.PULSE, secondary = Secondary.MISSILE;
     public int[] mods = {ShipModule.SHIELD, ShipModule.BURNER, 0, 0};
-    /** Flight model: false banks to turn with a level horizon, true rolls and pulls. */
+    /** How a bot flies: false banks to turn with a level horizon, true rolls and pulls. People choose in flight. */
     public boolean fighter;
     /** Which paint job the ship wears. Looks only. */
     public int paint;
@@ -22,6 +23,31 @@ public final class Loadout {
         }
         sanitize();
         fighter = ShipClass.ALL[this.ship].fighter;
+    }
+
+    /** What a ship comes with before anyone changes it. */
+    public static Loadout standard(int ship) {
+        return new Loadout(ship, Gun.PULSE, Secondary.MISSILE, ShipModule.SHIELD, ShipModule.BURNER);
+    }
+
+    /** Whether this is still what the ship came with. Paint doesn't count. */
+    public boolean isStandard() {
+        Loadout l = standard(ship);
+        l.paint = paint;
+        return same(l);
+    }
+
+    /** The same parts and paint on the same ship. */
+    public boolean same(Loadout l) {
+        return ship == l.ship
+                && gun == l.gun
+                && secondary == l.secondary
+                && paint == l.paint
+                && Arrays.equals(mods, l.mods);
+    }
+
+    public Loadout copy() {
+        return decode(encode());
     }
 
     public boolean has(int mod) {

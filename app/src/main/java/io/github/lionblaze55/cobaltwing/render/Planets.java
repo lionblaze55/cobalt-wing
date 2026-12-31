@@ -3,6 +3,7 @@ package io.github.lionblaze55.cobaltwing.render;
 import static android.opengl.GLES30.*;
 
 import io.github.lionblaze55.cobaltwing.core.V3;
+import java.util.Arrays;
 
 /**
  * Planets. Each is painted once by a shader, as seen from where it will be looked at, into a picture that is then drawn
@@ -112,16 +113,21 @@ public final class Planets {
         sky = bake(kind, 1536, dist, skyHalf, skyDir, skyRight, skyUp, sun, axis, false);
     }
 
+    /** The two triangles of a square. */
+    private static final float[][] CORNERS = {{-1, -1}, {1, -1}, {1, 1}, {-1, -1}, {1, 1}, {-1, 1}};
+
     void drawSky(float[] skyVP) {
         if (sky == 0) {
             return;
         }
-        float[][] c = {{-1, -1}, {1, -1}, {1, 1}, {-1, -1}, {1, 1}, {-1, 1}};
-        for (float[] q : c) {
-            V3 p = skyDir.plus(skyRight.times(q[0] * skyHalf))
-                    .plus(skyUp.times(q[1] * skyHalf))
-                    .times(30);
-            put(p.x, p.y, p.z, q[0] * .5f + .5f, q[1] * .5f + .5f);
+        for (float[] q : CORNERS) {
+            float a = q[0] * skyHalf, b = q[1] * skyHalf;
+            put(
+                    (skyDir.x + skyRight.x * a + skyUp.x * b) * 30,
+                    (skyDir.y + skyRight.y * a + skyUp.y * b) * 30,
+                    (skyDir.z + skyRight.z * a + skyUp.z * b) * 30,
+                    q[0] * .5f + .5f,
+                    q[1] * .5f + .5f);
         }
         show(sky, skyVP, 1);
     }
@@ -157,11 +163,10 @@ public final class Planets {
                     true);
         }
         float s = r * reach;
-        float[][] c = {{-1, -1}, {1, -1}, {1, 1}, {-1, -1}, {1, 1}, {-1, 1}};
-        for (float[] q : c) {
+        for (float[] q : CORNERS) {
             put(x + q[0] * s, y - q[1] * s, 0, q[0] * .5f + .5f, q[1] * .5f + .5f);
         }
-        java.util.Arrays.fill(flat, 0);
+        Arrays.fill(flat, 0);
         flat[0] = 2 / ui.w;
         flat[5] = -2 / ui.h;
         flat[10] = 1;

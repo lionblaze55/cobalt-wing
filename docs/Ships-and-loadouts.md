@@ -67,10 +67,29 @@ as far as 1,600 m.
 Your guns rest while it charges, there is no aim assist, and you carry two slugs for each pylon. Shooting someone down
 gives one back at once. If you hear coils ticking and you aren't charging, someone has a railgun pointed at you.
 
+## Picking parts
+
+Tap a gun, pylon, bay or paint in the hangar to see everything that fits there. Tap one to fit it. The list stays open, so
+you can try a few, and the bars at the bottom left show what you gain in green and what you lose in red. Hold a finger on
+one to see that without fitting it. A module that is in another bay trades places.
+
 ## Saved loadouts
 
-**SAVED LOADOUTS** at the top of the hangar keeps up to five for each ship. Save what is fitted under a name, tap one to
-fit it, and rename or delete it there. The button shows the name of the one you are flying.
+Tap **LOADOUTS** at the top of the hangar. **SAVE AS LOADOUT** keeps what is fitted under a name, up to five for each
+ship. If the name is taken, you can overwrite the old one or pick another name. Tap a loadout to fit it; the green one is
+what you fly now.
+
+When you change something, the loadout you started from turns amber and every loadout gets a **SAVE** button:
+
+- On the amber one, it saves your changes. Tap the row to undo them.
+- On any other, it overwrites that one with what is fitted, after asking.
+
+The three icons rename, duplicate and delete a loadout. Deleting asks first.
+
+Tapping another loadout replaces changes you haven't saved. **UNDO** under the list brings them back, until you leave it.
+
+**RESET TO DEFAULT**, under the parts in the hangar, puts back the gun, pylon and bays the ship came with.
+Your paint and saved loadouts stay.
 
 ## Modules
 

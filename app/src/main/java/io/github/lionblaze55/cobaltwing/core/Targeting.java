@@ -34,13 +34,13 @@ public final class Targeting {
             if (d2 > 1500 * 1500) {
                 continue;
             }
-            float dot = o.pos.minus(s.pos).norm().dot(f);
+            float dot = s.pos.aim(o.pos, f);
             // People aim ahead of a target, at the box, which can bring the nose closer to someone else. It still
             // counts.
             if (!s.bot && d2 < 800 * 800) {
                 V3 at = intercept(s, o.id);
                 if (at != null) {
-                    dot = Math.max(dot, at.minus(s.pos).norm().dot(f));
+                    dot = Math.max(dot, s.pos.aim(at, f));
                 }
             }
             if (o.id == s.target) {
@@ -60,11 +60,10 @@ public final class Targeting {
             if (b.team == s.team || !b.targetable()) {
                 continue;
             }
-            V3 to = b.pos.minus(s.pos);
-            if (to.len2() > 2000 * 2000) {
+            if (b.pos.dist2(s.pos) > 2000 * 2000) {
                 continue;
             }
-            float dot = to.norm().dot(f)
+            float dot = s.pos.aim(b.pos, f)
                     - (b.parent >= 0 && b.kind == Body.TURRET ? .015f : 0)
                     + (World.BODY_ID + b.id == s.target ? .03f : 0);
             if (dot > bestDot && !s.bot && hidden(s, World.BODY_ID + b.id)) {
@@ -82,19 +81,18 @@ public final class Targeting {
         float need = Secondary.ALL[s.loadout.secondary].lock * s.st.lockScale;
         if (best >= 0 && need > 0 && s.ammo > 0) {
             V3 tp = pos(best);
-            float dot = tp.minus(s.pos).norm().dot(f);
+            float dot = s.pos.aim(tp, f);
             Ship prey = s.bot && best < World.BODY_ID && world.ships.get(best).human ? world.ships.get(best) : null;
             if (prey != null) {
                 need *= Difficulty.ALL[world.skill(s)].lock;
             }
             // Timed from StarPagga footage: brackets close on a target inside the ring in roughly 0.5 to 1 second.
-            // Something came between: the lock is gone.
-            if (s.lockT > 0 && hidden(s, best)) {
+            boolean inside = dot > LOCK_CONE && tp.dist(s.pos) < 1300;
+            // Looking for what is in the way is slow, so only when it matters.
+            boolean covered = (inside || s.lockT > 0) && hidden(s, best);
+            if (covered) { // Something came between: the lock is gone.
                 s.lockT = 0;
-            } else if (dot > LOCK_CONE
-                    && tp.dist(s.pos) < 1300
-                    && !hidden(s, best)
-                    && (prey == null || mayHunt(s, prey))) {
+            } else if (inside && (prey == null || mayHunt(s, prey))) {
                 s.lockT = Math.min(1, s.lockT + dt / need);
             } else {
                 // Brackets fall away quickly, as in the original footage.
@@ -271,8 +269,11 @@ public final class Targeting {
                     && b.solids != null
                     && World.BODY_ID + b.id != target
                     && V3.segDist2(s.pos, end, b.pos) < 700 * 700) {
-                for (float k = 6; k <= stop; k += 6) {
-                    if (world.collisions.hullTouch(b, s.pos.plus(way.times(k)), 1.5f) != null) {
+                float mid = s.pos.along(way, b.pos), reach = b.reach * Dreadnought.SCALE + 3; // Only while near it.
+                for (float k = 6 * Math.max(1, (int) ((mid - reach) / 6)); k <= Math.min(stop, mid + reach); k += 6) {
+                    if (world.collisions.hullTouch(
+                                    b, s.pos.x + way.x * k, s.pos.y + way.y * k, s.pos.z + way.z * k, 1.5f)
+                            != null) {
                         return true;
                     }
                 }
@@ -295,9 +296,10 @@ public final class Targeting {
                 }
             } else if (V3.segDist2(s.pos, end, r.pos)
                     < 4 * r.radius * r.radius) { // Its beams are thin: look closely, but only near it.
-                float mid = r.pos.minus(s.pos).dot(way), reach = 2 * r.radius;
+                float mid = s.pos.along(way, r.pos), reach = 2 * r.radius;
                 for (float k = Math.max(2, mid - reach); k <= Math.min(stop, mid + reach); k += 2) {
-                    if (world.collisions.yardTouch(r, s.pos.plus(way.times(k)), 1) != null) {
+                    if (world.collisions.yardTouch(r, s.pos.x + way.x * k, s.pos.y + way.y * k, s.pos.z + way.z * k, 1)
+                            != null) {
                         return true;
                     }
                 }

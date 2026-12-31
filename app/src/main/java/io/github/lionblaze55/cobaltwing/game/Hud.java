@@ -7,6 +7,7 @@ import io.github.lionblaze55.cobaltwing.core.Mission;
 import io.github.lionblaze55.cobaltwing.core.World;
 import io.github.lionblaze55.cobaltwing.render.Ui;
 import java.util.ArrayList;
+import java.util.Locale;
 
 /** The flight display. */
 final class Hud extends Part {
@@ -104,11 +105,11 @@ final class Hud extends Part {
             boolean full = app.sounds.lockerT >= 1;
             int c = full ? Ui.RED : Ui.AMBER;
             float y = prefs.view == 1 ? H * .69f : H * .775f, half = 34;
-            ui.plate(W / 2 - 58, y - 5, 116, 25, 6, 0x071226, .6f);
+            ui.plate(W / 2 - 58, y - 5, 116, 25, 6, Ui.BOX, .6f);
             if (!full || (app.time * 3) % 1 < .75f) {
                 ui.text(full ? "LOCKED ON YOU" : "ENEMY LOCKING", W / 2, y, 9, c, 1, 1);
             }
-            ui.rect(W / 2 - half, y + 13, half * 2, 2, 0x24344C, .85f);
+            ui.rect(W / 2 - half, y + 13, half * 2, 2, Ui.TRACK, .85f);
             ui.rect(W / 2 - half * app.sounds.lockerT, y + 13, half * 2 * app.sounds.lockerT, 2, c, 1);
         }
     }
@@ -176,10 +177,10 @@ final class Hud extends Part {
         float W = ui.w, H = ui.h, bw = 132;
         // Over the dash, it needs a backing.
         if (prefs.view == 1) {
-            ui.plate(W / 2 - bw / 2 - 10, H - 42, bw + 20, 26, 6, 0x071226, .75f);
+            ui.plate(W / 2 - bw / 2 - 10, H - 42, bw + 20, 26, 6, Ui.BOX, .75f);
         }
         ui.text(label, W / 2, H - 37, 8, color, 1, 1);
-        ui.rect(W / 2 - bw / 2, H - 23, bw, 3, 0x24344C, .85f);
+        ui.rect(W / 2 - bw / 2, H - 23, bw, 3, Ui.TRACK, .85f);
         ui.rect(W / 2 - bw / 2, H - 23, bw * Math.min(1, hp / max), 3, color, 1);
     }
 
@@ -201,7 +202,7 @@ final class Hud extends Part {
             line = "WAVE " + w.wave + "   ENEMIES " + w.enemiesAlive() + "   KILLS " + w.score[0] + "   SHIPS "
                     + w.shipsLeft();
         } else {
-            line = w.objectiveText.toUpperCase(java.util.Locale.ROOT);
+            line = w.objectiveText.toUpperCase(Locale.ROOT);
             if (w.escapeT >= 0) {
                 line = "ESCAPE " + (int) Math.ceil(w.escapeT) + "S   " + (int) Math.max(0, 1000 - me.pos.len()) + "M";
             } else if (me.lives > 0) {

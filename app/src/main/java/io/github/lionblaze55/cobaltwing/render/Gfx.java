@@ -7,6 +7,7 @@ import io.github.lionblaze55.cobaltwing.core.V3;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.FloatBuffer;
+import java.util.Arrays;
 
 /** Thin OpenGL ES 3 layer: shaders, static meshes, and the two dynamic batches. */
 public final class Gfx {
@@ -58,7 +59,7 @@ public final class Gfx {
         Mesh(float[] data, int n, int mode) {
             this.mode = mode;
             if (keep) {
-                kept = java.util.Arrays.copyOf(data, n);
+                kept = Arrays.copyOf(data, n);
             }
             count = n / 10;
             int[] id = new int[1];
@@ -150,7 +151,7 @@ public final class Gfx {
     // ---- Matrices (column major) -----------------------------------------------------------
     public static void perspective(float[] m, float fovY, float aspect, float near, float far) {
         float f = 1f / (float) Math.tan(fovY / 2);
-        java.util.Arrays.fill(m, 0);
+        Arrays.fill(m, 0);
         m[0] = f / aspect;
         m[5] = f;
         m[10] = (far + near) / (near - far);

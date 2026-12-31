@@ -45,8 +45,7 @@ public final class Flight {
                         dt);
             } else {
                 // Heading turns around the vertical, which swings the nose less the steeper the climb. Make up for it,
-                // so a
-                // full turn is the same turn at any climb angle.
+                // so a full turn is the same turn at any climb angle.
                 s.yaw -= (float) Math.sin(s.bank) * turn * 1.15f * dt / Math.max(.45f, (float) Math.cos(s.pitch))
                         - s.kickYaw * kick;
                 s.pitch = V3.clamp(

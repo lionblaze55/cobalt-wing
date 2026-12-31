@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.17.1
+
+- **Pick parts from a list:** tap a gun, pylon, bay or paint to see everything that fits there, with what it does. The bars
+  show what you gain in green and what you lose in red, and holding a finger on a part shows that without fitting it.
+- **Reset to default:** a button in the hangar puts back the gun, pylon and bays a ship came with. Your paint and saved
+  loadouts stay.
+- **Interceptor and fighter are only a button in flight now.** They are two ways to fly any ship, but the hangar made them
+  look like two kinds of ship. Your next flight starts the way you last flew.
+- **A screen for your loadouts:** SAVE AS LOADOUT is under the list, and each one can be renamed, duplicated or deleted.
+  The hangar shows the name of the one you are flying.
+- **Save changes to a loadout:** when you change something, every loadout gets a SAVE button. The one you started from saves
+  at once, and overwriting any other asks first.
+- **Undo:** tapping another loadout replaces changes you haven't saved, and UNDO brings them back.
+- **Names stay unique:** if a name is taken, you can overwrite the old loadout or pick another name.
+- **Smoother:** the game makes up to two thirds less throwaway memory each frame in a fight, and sends the graphics chip
+  about half as many commands in arenas with rocks and girders. How it plays hasn't changed.
+- Kicking a player and importing a save file now ask in the same box as everything else.
+- A railgun trail from the last match no longer shows up at the start of the next.
+- Old, unused code is gone.
+
 ## 0.17.0
 
 - **Change between interceptor and fighter in flight.** Tap the button at the top left: interceptor to follow, escort and

@@ -36,7 +36,7 @@ final class KillBanner extends Part {
                         (me.st.shield > 0 ? "SHIELD RESTORED, " : "")
                                 + (me.loadout.secondary == Secondary.RAIL ? "SLUG BACK" : "MISSILE BACK");
         float bw = Math.max(Ui.textW(text, 9), Ui.textW(pay, 6)) + 24, bh = run.isEmpty() ? 34 : 46;
-        ui.plate(x, y - 7, bw, bh, 7, 0x071226, .78f * a);
+        ui.plate(x, y - 7, bw, bh, 7, Ui.BOX, .78f * a);
         ui.rect(x, y - 7, 2, bh - 7, Ui.AMBER, a);
         ui.text(text, x + 11, y, 9, Ui.AMBER, a, 0);
         if (!run.isEmpty()) {

@@ -23,9 +23,6 @@ final class Controls extends Part {
     /** Set when WING is tapped. */
     boolean orderTap;
 
-    /** Whether to fly as a fighter or an interceptor. A mission starts the way the hangar says. */
-    boolean fighter;
-
     /** Boost runs on its own after a tap. */
     boolean boostLatch;
 
@@ -49,7 +46,6 @@ final class Controls extends Part {
     void begin() {
         throttleSet = .7f;
         boostLatch = orderTap = false;
-        fighter = me.loadout.fighter;
         latch = 0;
     }
 
@@ -71,7 +67,7 @@ final class Controls extends Part {
             in.roll = stick.roll * (prefs.stickInvX ? -1 : 1);
         }
         in.throttle = throttleSet;
-        in.flight = fighter ? Input.FIGHTER : Input.INTERCEPTOR;
+        in.flight = prefs.fighter ? Input.FIGHTER : Input.INTERCEPTOR;
         buttons = boost(buttons, dt);
         if (app.debugThrottle >= 0) {
             in.pitch = 0;
@@ -86,11 +82,12 @@ final class Controls extends Part {
         in.buttons = hold(gunReset(buttons), dt);
     }
 
-    /** Changes between interceptor and fighter. */
+    /** Changes between interceptor and fighter. The next flight starts that way too. */
     void changeFlight() {
-        fighter = !fighter;
-        synth.play(Sound.FLIGHT, .55f, 0, fighter ? 1 : .8f);
-        app.hud.status(fighter ? "FIGHTER: ROLL AND PULL" : "INTERCEPTOR: BANK TO TURN", 1.6f);
+        prefs.fighter = !prefs.fighter;
+        save();
+        synth.play(Sound.FLIGHT, .55f, 0, prefs.fighter ? 1 : .8f);
+        app.hud.status(prefs.fighter ? "FIGHTER: ROLL AND PULL" : "INTERCEPTOR: BANK TO TURN", 1.6f);
     }
 
     /** The speed gauge. A finger that lands on it stays with it. Pulling it well past full boosts. */
@@ -153,8 +150,7 @@ final class Controls extends Part {
     float[] place(int button) {
         float w = ui.w, h = ui.h;
         // With tilt, the left thumb is free: missiles go bottom left, as in the original, with boost above, so both
-        // work
-        // while the right thumb fires. The stick needs the left thumb, so there they sit on the right.
+        // work while the right thumb fires. The stick needs the left thumb, so there they sit on the right.
         boolean tilt = tilting();
         return switch (button) {
             case B_GUN -> new float[] {w - 74, h - 70, 50};

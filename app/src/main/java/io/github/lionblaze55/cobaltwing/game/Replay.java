@@ -4,6 +4,7 @@ import io.github.lionblaze55.cobaltwing.core.Bolt;
 import io.github.lionblaze55.cobaltwing.core.Missile;
 import io.github.lionblaze55.cobaltwing.core.Ship;
 import io.github.lionblaze55.cobaltwing.core.World;
+import java.util.ArrayList;
 
 /**
  * Remembers the last few seconds of a match, step by step, so your last moments can be shown again. A frame is
@@ -19,8 +20,8 @@ final class Replay {
 
     private final Frame[] ring = new Frame[FRAMES];
     private final Frame live = new Frame();
-    private final java.util.ArrayList<Bolt> heldBolts = new java.util.ArrayList<>(), pool = new java.util.ArrayList<>();
-    private final java.util.ArrayList<Missile> heldMissiles = new java.util.ArrayList<>();
+    private final ArrayList<Bolt> heldBolts = new ArrayList<>(), pool = new ArrayList<>();
+    private final ArrayList<Missile> heldMissiles = new ArrayList<>();
     /** How many steps have been recorded in this match. */
     int count;
 

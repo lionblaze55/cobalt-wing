@@ -12,9 +12,9 @@ public final class Cockpit {
     /**
      * The inside of the ship, seen from the pilot's eye at the origin looking down -Z: a slim canopy frame, the
      * nose ahead, and a dash with three lit screens. Nothing rises above the dash near the middle, so the view
-     * and the reticle stay clear. Fighters get a tighter canopy than interceptors.
+     * and the reticle stay clear.
      */
-    public static Gfx.Mesh build(boolean fighter, int team, PaintJob job) {
+    public static Gfx.Mesh build(int team, PaintJob job) {
         Kit k = new Kit();
         boolean red = team == 1;
         final float[] frame = c(.075f, .08f, .10f),
@@ -32,10 +32,7 @@ public final class Cockpit {
                 cyan = {.15f, .7f, 1, .9f},
                 amber = {1, .62f, .16f, .9f},
                 green = {.25f, 1, .55f, .9f};
-        final float dashY = fighter ? -.34f : -.36f,
-                sill = fighter ? .78f : .92f,
-                topX = fighter ? .42f : .58f,
-                topY = fighter ? .46f : .52f;
+        final float dashY = -.36f, sill = .92f, topX = .58f, topY = .52f;
 
         // The nose, ahead of the windshield and below the line of sight.
         k.body(

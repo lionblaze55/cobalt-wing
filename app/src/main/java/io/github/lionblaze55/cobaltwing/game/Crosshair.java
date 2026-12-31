@@ -41,16 +41,16 @@ final class Crosshair extends Part {
         float sh = me.st.shield > 0 ? V3.clamp(me.shield / me.st.shield, 0, 1) : 0,
                 hl = V3.clamp(me.hull / me.st.hull, 0, 1);
         float r1 = ring + 8, r2 = ring + 14;
-        ui.arc(x, y, r2, pi - ARC, pi + ARC, 2.6f, 0x24344C, .7f);
+        ui.arc(x, y, r2, pi - ARC, pi + ARC, 2.6f, Ui.TRACK, .7f);
         if (sh > .01f) {
             ui.arc(x, y, r2, pi - ARC, pi - ARC + 2 * ARC * sh, 2.6f, Ui.COBALT, 1);
         }
-        ui.arc(x, y, r1, pi - ARC, pi + ARC, 1.8f, 0x24344C, .7f);
+        ui.arc(x, y, r1, pi - ARC, pi + ARC, 1.8f, Ui.TRACK, .7f);
         boolean low = hl < .3f;
         if (hl > .01f && !(low && ((int) (app.time * 5)) % 2 == 0)) {
             ui.arc(x, y, r1, pi - ARC, pi - ARC + 2 * ARC * hl, 1.8f, low ? Ui.RED : Ui.INK, 1);
         }
-        ui.arc(x, y, r2, -ARC, ARC, 2.6f, 0x24344C, .7f);
+        ui.arc(x, y, r2, -ARC, ARC, 2.6f, Ui.TRACK, .7f);
         if (me.fuel > .01f) {
             ui.arc(x, y, r2, ARC - 2 * ARC * me.fuel, ARC, 2.6f, Ui.AMBER, me.boosting || me.fuel > .15f ? 1 : .5f);
         }
@@ -58,7 +58,7 @@ final class Crosshair extends Part {
         float gap = .07f, seg = (2 * ARC - gap * (rolls - 1)) / rolls;
         for (int i = 0; i < rolls; i++) {
             float a1 = ARC - i * (seg + gap);
-            ui.arc(x, y, r1, a1 - seg, a1, 1.8f, i < me.evades ? Ui.INK : 0x24344C, i < me.evades ? 1 : .7f);
+            ui.arc(x, y, r1, a1 - seg, a1, 1.8f, i < me.evades ? Ui.INK : Ui.TRACK, i < me.evades ? 1 : .7f);
             // Recharging
             if (i == me.evades) {
                 ui.arc(x, y, r1, a1 - seg * Math.min(1, me.evadeRegen / me.st.evadeRegen), a1, 1.8f, Ui.DIM, 1);
@@ -161,7 +161,7 @@ final class Crosshair extends Part {
             if (me.heat < .02f) {
                 return;
             }
-            ui.arc(x, y, r1, a0 - full, a0, 1.8f, 0x24344C, .7f);
+            ui.arc(x, y, r1, a0 - full, a0, 1.8f, Ui.TRACK, .7f);
             ui.arc(x, y, r1, a0 - full * me.heat, a0, me.heat > .8f ? 3.2f : 2.2f, heatColor(me.heat), 1);
             return;
         }

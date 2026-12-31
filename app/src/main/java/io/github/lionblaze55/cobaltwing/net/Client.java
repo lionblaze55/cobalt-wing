@@ -23,8 +23,7 @@ public final class Client {
     public float quiet;
 
     /**
-     * After a match: this player's vote for a rematch, and what the host last said. people is 0 until it has, which an
-     * older host never does.
+     * After a match: this player's vote for a rematch, and what the host last said. people is 0 until it has.
      */
     public boolean vote;
 

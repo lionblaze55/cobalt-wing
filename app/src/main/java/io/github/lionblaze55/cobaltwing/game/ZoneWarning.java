@@ -28,7 +28,7 @@ final class ZoneWarning extends Part {
             near = false;
             return;
         }
-        float W = ui.w, H = ui.h;
+        float W = ui.w;
         boolean hit = me.boundaryT > 0;
         float[] lim = world.collisions.zone(), p = {me.pos.x, me.pos.y, me.pos.z}, v = {me.vel.x, me.vel.y, me.vel.z};
         float soonest = 99, dist = 0;

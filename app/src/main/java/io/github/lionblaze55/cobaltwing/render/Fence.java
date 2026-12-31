@@ -58,8 +58,8 @@ final class Fence {
                             sv = k * Math.max(0, 1 - Math.abs(lv - p[v]) / reach);
                     if (Math.abs(lu) <= lim[u] && su > .01f && v1 > v0) {
                         scene.glow.beam(
-                                at(from, axis, wall, u, lu, v, v0),
-                                at(to, axis, wall, u, lu, v, v1),
+                                at(from, axis, wall, u, lu, v0),
+                                at(to, axis, wall, u, lu, v1),
                                 1.2f,
                                 r * su,
                                 g * su,
@@ -68,8 +68,8 @@ final class Fence {
                     }
                     if (Math.abs(lv) <= lim[v] && sv > .01f && u1 > u0) {
                         scene.glow.beam(
-                                at(from, axis, wall, v, lv, u, u0),
-                                at(to, axis, wall, v, lv, u, u1),
+                                at(from, axis, wall, v, lv, u0),
+                                at(to, axis, wall, v, lv, u1),
                                 1.2f,
                                 r * sv,
                                 g * sv,
@@ -90,8 +90,8 @@ final class Fence {
                     float su = fine * hu / span, sv = fine * hv / span;
                     if (Math.abs(lu) <= lim[u] && su > .02f) {
                         scene.glow.beam(
-                                at(from, axis, wall, u, lu, v, Math.max(-lim[v], p[v] - hu)),
-                                at(to, axis, wall, u, lu, v, Math.min(lim[v], p[v] + hu)),
+                                at(from, axis, wall, u, lu, Math.max(-lim[v], p[v] - hu)),
+                                at(to, axis, wall, u, lu, Math.min(lim[v], p[v] + hu)),
                                 .5f,
                                 r * su,
                                 g * su,
@@ -100,8 +100,8 @@ final class Fence {
                     }
                     if (Math.abs(lv) <= lim[v] && sv > .02f) {
                         scene.glow.beam(
-                                at(from, axis, wall, v, lv, u, Math.max(-lim[u], p[u] - hv)),
-                                at(to, axis, wall, v, lv, u, Math.min(lim[u], p[u] + hv)),
+                                at(from, axis, wall, v, lv, Math.max(-lim[u], p[u] - hv)),
+                                at(to, axis, wall, v, lv, Math.min(lim[u], p[u] + hv)),
                                 .5f,
                                 r * sv,
                                 g * sv,
@@ -114,7 +114,7 @@ final class Fence {
     }
 
     /** A point given as three (axis, value) pairs. */
-    private static V3 at(V3 out, int a0, float c0, int a1, float c1, int a2, float c2) {
+    private static V3 at(V3 out, int a0, float c0, int a1, float c1, float c2) {
         return out.set(
                 a0 == 0 ? c0 : a1 == 0 ? c1 : c2, a0 == 1 ? c0 : a1 == 1 ? c1 : c2, a0 == 2 ? c0 : a1 == 2 ? c1 : c2);
     }

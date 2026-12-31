@@ -6,6 +6,7 @@ import io.github.lionblaze55.cobaltwing.core.Ship;
 import io.github.lionblaze55.cobaltwing.core.V3;
 import io.github.lionblaze55.cobaltwing.core.World;
 import io.github.lionblaze55.cobaltwing.render.Ui;
+import java.util.Random;
 
 /** The radar. */
 final class Radar extends Part {
@@ -25,7 +26,7 @@ final class Radar extends Part {
         }
         ui.circle(cx, cy, r * .5f, .8f, Ui.COBALT, .22f);
         if (world.env.radarJam) {
-            java.util.Random n = new java.util.Random((long) (app.time * 8));
+            Random n = new Random((long) (app.time * 8));
             for (int i = 0; i < 24; i++) {
                 ui.rect(
                         cx + (n.nextFloat() * 2 - 1) * (r - 3),
@@ -87,7 +88,7 @@ final class Radar extends Part {
             float cx, float cy, float r, float scale, V3 p, float fx, float fz, float rx, float rz, int c, float size) {
         float dx = p.x - me.pos.x, dz = p.z - me.pos.z;
         float along = dx * fx + dz * fz, side = dx * rx + dz * rz;
-        float x = side * scale, y = -along * scale, d = (float) Math.sqrt(x * x + y * y);
+        float x = side * scale, y = -along * scale;
         x = V3.clamp(x, -(r - 3), r - 3);
         y = V3.clamp(y, -(r - 3), r - 3);
         ui.rect(cx + x - size / 2, cy + y - size / 2, size, size, c, 1);

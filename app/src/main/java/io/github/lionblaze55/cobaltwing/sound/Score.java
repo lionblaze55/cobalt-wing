@@ -1,5 +1,8 @@
 package io.github.lionblaze55.cobaltwing.sound;
 
+import java.util.ArrayList;
+import java.util.Arrays;
+
 /**
  * The soundtrack, written out as text: chords, a melody and drum, bass and arpeggio patterns for each piece.
  * Music plays it. Everything is in sixteenth notes, sixteen to a bar.
@@ -103,7 +106,7 @@ final class Score {
                 place(seventh < 0 ? r + 7 : r + seventh, 55),
                 place(seventh < 0 ? r : r + 7, 67)
             };
-            java.util.Arrays.sort(v);
+            Arrays.sort(v);
             pad[bar] = v;
             root[bar] = place(bass == null ? r : pitch(bass), 38);
             third[bar] = (float) Math.pow(2, t / 12.0);
@@ -239,7 +242,7 @@ final class Score {
 
     /** n copies of the given patterns in a row, for pieces whose pattern changes from section to section. */
     private static String[] seq(Object... parts) {
-        java.util.ArrayList<String> out = new java.util.ArrayList<>();
+        ArrayList<String> out = new ArrayList<>();
         for (int i = 0; i < parts.length; i += 2) {
             for (int k = 0; k < (Integer) parts[i + 1]; k++) {
                 out.add((String) parts[i]);

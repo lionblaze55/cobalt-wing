@@ -236,7 +236,7 @@ public final class Weapons {
         V3 p = s.pos.plus(s.rot.rot(end[0], end[1], end[2]));
         V3 f = world.targeting.assisted(s, p);
         float sp = Gun.ALL[g].speed;
-        int n = g == Gun.SCATTER ? 3 : 1;
+        int n = Gun.ALL[g].bolts;
         for (int i = 0; i < n; i++) {
             V3 dir = f;
             if (n > 1) {
@@ -445,8 +445,7 @@ public final class Weapons {
                         && m.owner >= 0
                         && world.ships.get(m.owner).bot) {
                     // It steers well but turns only so fast, and hardly at all once it is close. So flying straight is
-                    // no
-                    // way out, whichever side it comes from, and out-turning it is.
+                    // no way out, whichever side it comes from, and out-turning it is.
                     most = (tp.dist(m.pos) > Difficulty.CHASE_CLOSE
                                     ? Difficulty.CHASE_FAR
                                     : Difficulty.ALL[world.skill(world.ships.get(m.owner))].chase)

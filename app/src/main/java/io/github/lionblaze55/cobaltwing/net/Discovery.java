@@ -1,5 +1,6 @@
 package io.github.lionblaze55.cobaltwing.net;
 
+import io.github.lionblaze55.cobaltwing.core.Names;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
@@ -33,7 +34,7 @@ public final class Discovery {
                     f.addr = a;
                     found.add(f);
                 }
-                f.name = Protocol.cleanName(Protocol.getString(p.data()));
+                f.name = Names.pilot(Protocol.getString(p.data()));
                 f.mode = p.data().get();
                 f.humans = p.data().get();
                 f.age = 0;

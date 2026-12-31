@@ -1,7 +1,9 @@
 package io.github.lionblaze55.cobaltwing.game;
 
+import io.github.lionblaze55.cobaltwing.core.Names;
 import io.github.lionblaze55.cobaltwing.render.Ui;
 import io.github.lionblaze55.cobaltwing.sound.Synth;
+import java.util.Locale;
 
 /** The settings screen, and everything about updates. */
 final class Settings extends Part {
@@ -58,19 +60,15 @@ final class Settings extends Part {
     void updatePopup(boolean back) {
         Update u = plat.update();
         float W = ui.w, H = ui.h, w = Math.min(520, W - 40), h = 300, x = (W - w) / 2, y = (H - h) / 2, by = y + h - 52;
-        ui.rect(0, 0, W, H, 0x020814, .72f);
-        ui.plate(x, y, w, h, 12, 0x071226, .98f);
-        ui.plateLine(x, y, w, h, 12, 1, Ui.COBALT, .9f);
+        popupBox(u.state == Update.State.FAILED ? "UPDATE FAILED" : "COBALT WING " + u.version + " IS OUT", x, y, w, h);
         boolean busy = u.state == Update.State.DOWNLOADING || u.state == Update.State.INSTALLING;
         if (u.state == Update.State.FAILED) {
-            ui.text("UPDATE FAILED", x + 20, y + 20, 15, Ui.INK, 1, 0);
             ui.wrapped(u.error, x + 20, y + 56, w - 40, 10, Ui.INK, 1);
             if (button("CLOSE", x + w - 160, by, 140, 38, Ui.COBALT, true) || back) {
                 u.state = Update.State.NONE;
             }
             return;
         }
-        ui.text("COBALT WING " + u.version + " IS OUT", x + 20, y + 20, 15, Ui.INK, 1, 0);
         ui.text("YOU HAVE " + plat.version(), x + 20, y + 44, 8, Ui.DIM, 1, 0);
         float ny = y + 66, end = by - 20;
         notes:
@@ -101,7 +99,7 @@ final class Settings extends Part {
                     Ui.AMBER,
                     1,
                     0);
-            ui.rect(x + 20, by + 20, pw, 3, 0x24344C, 1);
+            ui.rect(x + 20, by + 20, pw, 3, Ui.TRACK, 1);
             ui.rect(x + 20, by + 20, pw * p, 3, Ui.COBALT, 1);
             return;
         }
@@ -122,8 +120,6 @@ final class Settings extends Part {
     private boolean filesOpen;
     /** How the last export or import went. */
     private String fileNote = "";
-    /** A save that was picked and only waits for a yes. */
-    private String picked;
 
     boolean popupOpen() {
         return filesOpen || updatePopupOpen();
@@ -139,15 +135,10 @@ final class Settings extends Part {
 
     private void filePopup(boolean back) {
         float W = ui.w, H = ui.h, w = Math.min(480, W - 40), h = 200, x = (W - w) / 2, y = (H - h) / 2, by = y + h - 56;
-        ui.rect(0, 0, W, H, 0x020814, .72f);
-        ui.plate(x, y, w, h, 12, 0x071226, .98f);
-        ui.plateLine(x, y, w, h, 12, 1, Ui.COBALT, .9f);
-        ui.text(picked != null ? "REPLACE EVERYTHING?" : "SAVE FILE", x + 20, y + 20, 15, Ui.INK, 1, 0);
+        popupBox("SAVE FILE", x, y, w, h);
         ui.wrapped(
-                picked != null
-                        ? "The settings, loadouts and progress on this phone are replaced by the ones in the file."
-                        : "Settings, ships, saved loadouts, medals and records, all in one file. Use it as a backup or"
-                                + " to move to another phone.",
+                "Settings, ships, saved loadouts, medals and records, all in one file. Use it as a backup or to move to"
+                        + " another phone.",
                 x + 20,
                 y + 52,
                 w - 40,
@@ -156,33 +147,33 @@ final class Settings extends Part {
                 1);
         ui.text(fileNote, x + 20, by - 20, 8, Ui.AMBER, 1, 0);
         float bw = (w - 56) / 3;
-        if (picked != null) {
-            if (button("CANCEL", x + 20, by, bw, 38, Ui.COBALT, false) || back) {
-                picked = null;
-            } else if (button("REPLACE", x + 36 + 2 * bw, by, bw, 38, Ui.AMBER, true)) {
-                prefs.read(picked);
-                picked = null;
-                fileNote = "IMPORTED.";
-                applyAudio();
-                plat.setMaxRefresh(prefs.maxRefresh);
-                save();
-            }
-        } else if (button("CLOSE", x + 20, by, bw, 38, Ui.COBALT, false) || back) {
+        if (button("CLOSE", x + 20, by, bw, 38, Ui.COBALT, false) || back) {
             filesOpen = false;
         } else if (button("IMPORT", x + 28 + bw, by, bw, 38, Ui.COBALT, false)) {
             fileNote = "";
-            plat.importFile(text -> {
-                if (text != null && Prefs.isSave(text)) {
-                    picked = text;
-                } else {
-                    fileNote = text == null ? "NOTHING IMPORTED." : "THAT IS NOT A COBALT WING SAVE.";
-                }
-            });
+            plat.importFile(this::imported);
         } else if (button("EXPORT", x + 36 + 2 * bw, by, bw, 38, Ui.COBALT, true)) {
             fileNote = "";
             plat.exportFile(
                     "cobalt-wing-save.txt", prefs.write(), ok -> fileNote = ok ? "EXPORTED." : "NOTHING EXPORTED.");
         }
+    }
+
+    private void imported(String text) {
+        if (text == null || !Prefs.isSave(text)) {
+            fileNote = text == null ? "NOTHING IMPORTED." : "THAT IS NOT A COBALT WING SAVE.";
+            return;
+        }
+        app.question.ask(
+                "REPLACE EVERYTHING?",
+                "The settings, loadouts and progress on this phone are replaced by the ones in the file.",
+                "REPLACE",
+                () -> {
+                    prefs.read(text);
+                    fileNote = "IMPORTED.";
+                    applyAudio();
+                    plat.setMaxRefresh(prefs.maxRefresh);
+                });
     }
 
     void applyAudio() {
@@ -278,7 +269,7 @@ final class Settings extends Part {
                                 : musicTest < 0
                                         ? "PLAY"
                                         : (musicTest + 1) + "/" + Synth.M_COUNT + "  "
-                                                + Synth.trackName(musicTest).toUpperCase(java.util.Locale.ROOT),
+                                                + Synth.trackName(musicTest).toUpperCase(Locale.ROOT),
                         right,
                         y,
                         w,
@@ -320,7 +311,7 @@ final class Settings extends Part {
         // The new size, for a moment, since the stick itself only shows while flying.
         if (app.time - sizeShown < 1.5f) {
             float r = 52 * prefs.stickSize + 8, x = Math.min(ui.w * .75f, ui.w - r - 4);
-            ui.disc(x, ui.h / 2, r, 0x071226, .94f);
+            ui.disc(x, ui.h / 2, r, Ui.BOX, .94f);
             app.controls.stick.drawAt(x, ui.h / 2, 0, 0);
         }
         saveIfDirty();
@@ -332,7 +323,7 @@ final class Settings extends Part {
 
     private void askCallsign(String title, String now) {
         plat.promptText(title, now, s -> {
-            prefs.callsign = cleanName(s);
+            prefs.callsign = Names.pilot(s);
             save();
         });
     }

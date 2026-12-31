@@ -2,6 +2,7 @@ package io.github.lionblaze55.cobaltwing.render;
 
 import android.opengl.GLES30;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 
 /**
@@ -144,8 +145,8 @@ final class Kit {
 
     private void v(float[] p, float[] col) {
         if (n + 7 > d.length) {
-            d = java.util.Arrays.copyOf(d, d.length * 2);
-            cr = java.util.Arrays.copyOf(cr, cr.length * 2);
+            d = Arrays.copyOf(d, d.length * 2);
+            cr = Arrays.copyOf(cr, cr.length * 2);
         }
         cr[n / 7] = crease;
         if (t == null) {

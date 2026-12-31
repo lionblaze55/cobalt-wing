@@ -44,14 +44,14 @@ public class HullTest {
                             }
                         }
                         // A ship's own size
-                        if (Hulls.touch(solids, p, 6 / unit) != null) {
+                        if (Hulls.touch(solids, p.x, p.y, p.z, 6 / unit) != null) {
                             continue;
                         }
                         out += area;
                         float lo = 6, hi = 200;
                         while (hi - lo > .5f) {
                             float m = (lo + hi) / 2;
-                            if (Hulls.touch(solids, p, m / unit) != null) {
+                            if (Hulls.touch(solids, p.x, p.y, p.z, m / unit) != null) {
                                 hi = m;
                             } else {
                                 lo = m;
@@ -78,7 +78,7 @@ public class HullTest {
         for (int i = 0; i < 400000; i++) {
             V3 p = new V3(
                     (r.nextFloat() * 2 - 1) * reach, (r.nextFloat() * 2 - 1) * reach, (r.nextFloat() * 2 - 1) * reach);
-            float[] t = Hulls.touch(solids, p, 0);
+            float[] t = Hulls.touch(solids, p.x, p.y, p.z, 0);
             if (t == null || t[3] * unit > 3) {
                 continue;
             }

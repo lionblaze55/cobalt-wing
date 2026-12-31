@@ -10,6 +10,7 @@ import io.github.lionblaze55.cobaltwing.net.Lobby;
 import io.github.lionblaze55.cobaltwing.net.Protocol;
 import io.github.lionblaze55.cobaltwing.render.Ui;
 import java.io.IOException;
+import java.net.InetAddress;
 import java.util.List;
 
 /** Finding and hosting games, and the lobby. */
@@ -119,14 +120,14 @@ final class Multiplayer extends Part {
             ui.text("LOOKING FOR GAMES", ui.w / 2, 120, 14, Ui.INK, a, 1);
             ui.text("ASK THE OTHER PLAYER TO TAP HOST A GAME", ui.w / 2, 150, 8, Ui.DIM, 1, 1);
         }
-        java.net.InetAddress owner = plat.p2pOwnerAddress();
+        InetAddress owner = plat.p2pOwnerAddress();
         if (owner != null && pendingP2p != null) {
             pendingP2p = null;
             connectTo(owner);
         }
     }
 
-    private void connectTo(java.net.InetAddress a) {
+    private void connectTo(InetAddress a) {
         try {
             client = new Client(a, Protocol.GAME_PORT, prefs.callsign, prefs.hangar[prefs.currentShip]);
             connectT = 0;
@@ -204,7 +205,7 @@ final class Multiplayer extends Part {
         headerNote("PLAYERS " + l.names.size() + "/" + Protocol.MAX_HUMANS, Ui.DIM);
         if (host != null) {
             ui.wrapped(plat.p2pStatus(), setup.rightX(), setup.options(host.setup), setup.rightW(), 7, Ui.DIM, 1);
-            if (setup.edit(host.setup, dt)) {
+            if (setup.edit(host.setup)) {
                 host.start();
                 app.beginMatch(host.world, host.world.ships.get(0));
             }
@@ -215,7 +216,7 @@ final class Multiplayer extends Part {
             setup.sides(l.roster, l.mode == World.MODE_SURVIVAL, client.myShip, null);
         } else {
             for (String n : l.names) {
-                // Not in yet, or an older host.
+                // Not in yet.
                 ui.rect(x, y, 200, 24, Ui.PANEL, .75f);
                 ui.text(n, x + 8, y + 8, 9, Ui.INK, 1, 0);
                 y += 27;
@@ -288,8 +289,8 @@ final class Multiplayer extends Part {
         }
     }
 
-    /** Versions before 0.15.0 host without votes and without counting shots. */
-    boolean hostCounts() {
+    /** Whether the results are in. A guest gets them from the host, a moment after the match. */
+    boolean resultsIn() {
         return client == null || client.people > 0;
     }
 

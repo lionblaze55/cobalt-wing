@@ -2,7 +2,6 @@ package io.github.lionblaze55.cobaltwing.net;
 
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
-import java.util.Locale;
 
 /**
  * Peer-to-peer multiplayer over UDP on a local link (Wi-Fi Direct, phone hotspot or shared Wi-Fi). No server and no
@@ -59,14 +58,5 @@ public final class Protocol {
         byte[] d = new byte[n];
         b.get(d);
         return new String(d, StandardCharsets.UTF_8);
-    }
-
-    /** Names come from other people's phones: only plain letters, and not too many. */
-    static String cleanName(String s) {
-        String t = s == null ? "" : s.replaceAll("[^A-Za-z0-9 _\\-]", "").trim().toUpperCase(Locale.ROOT);
-        if (t.isEmpty()) {
-            t = "PILOT";
-        }
-        return t.length() > 12 ? t.substring(0, 12) : t;
     }
 }

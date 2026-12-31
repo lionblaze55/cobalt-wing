@@ -41,6 +41,7 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.InetAddress;
 import java.nio.charset.StandardCharsets;
+import java.util.Collections;
 import java.util.List;
 import java.util.function.Consumer;
 import javax.microedition.khronos.egl.EGLConfig;
@@ -526,9 +527,8 @@ public final class MainActivity extends Activity implements Platform, SensorEven
         }
         runOnUiThread(() -> view.setSystemGestureExclusionRects(
                 on
-                        ? java.util.Collections.singletonList(
-                                new android.graphics.Rect(0, 0, view.getWidth(), view.getHeight()))
-                        : java.util.Collections.<android.graphics.Rect>emptyList()));
+                        ? Collections.singletonList(new android.graphics.Rect(0, 0, view.getWidth(), view.getHeight()))
+                        : Collections.<android.graphics.Rect>emptyList()));
     }
 
     @Override

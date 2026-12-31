@@ -19,6 +19,7 @@ import io.github.lionblaze55.cobaltwing.game.Platform;
 import java.net.InetAddress;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * Connects phones directly with Wi-Fi Direct: no router, hotspot, server or internet. The host forms a group
@@ -34,7 +35,7 @@ final class WifiDirect {
     private final ArrayList<Platform.Peer> peers = new ArrayList<>();
     private volatile InetAddress owner;
     private volatile String status = "";
-    private volatile boolean active, scanning, registered, hosting;
+    private volatile boolean active, registered, hosting;
     private WifiManager.MulticastLock multicast;
 
     private final BroadcastReceiver receiver = new BroadcastReceiver() {
@@ -187,7 +188,6 @@ final class WifiDirect {
             return;
         }
         try {
-            scanning = true;
             manager.discoverPeers(channel, new WifiP2pManager.ActionListener() {
                 @Override
                 public void onSuccess() {}
@@ -234,7 +234,7 @@ final class WifiDirect {
     }
 
     private static String clean(String s) {
-        String t = s == null ? "PHONE" : s.toUpperCase(java.util.Locale.ROOT);
+        String t = s == null ? "PHONE" : s.toUpperCase(Locale.ROOT);
         return t.length() > 24 ? t.substring(0, 24) : t;
     }
 
@@ -311,7 +311,6 @@ final class WifiDirect {
         active = false;
         hosting = false;
         owner = null;
-        scanning = false;
         handler.removeCallbacks(rescan);
         if (multicast != null && multicast.isHeld()) {
             multicast.release();

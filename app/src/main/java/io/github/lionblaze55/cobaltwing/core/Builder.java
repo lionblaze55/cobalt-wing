@@ -20,36 +20,22 @@ final class Builder {
         }
         for (int i = 0; i < world.env.rocks; i++) {
             Rock r = new Rock();
-            r.kind = 0;
             r.shape = world.rng.nextInt(4);
             r.radius = 14 + world.rng.nextFloat() * world.rng.nextFloat() * 70;
             float ySpread = world.env.ring ? 0.1f : 0.8f;
-            placeClear(r, a, ySpread);
-            r.rot.set(Quat.axis(
-                            world.rng.nextFloat() - .5f,
-                            world.rng.nextFloat() - .5f,
-                            world.rng.nextFloat() - .5f,
-                            world.rng.nextFloat() * 6)
-                    .normalize());
-            world.rocks.add(r);
+            place(r, a, ySpread);
         }
         for (int i = 0; i < world.env.girders; i++) {
             Rock r = new Rock();
             r.kind = 1;
             r.shape = world.rng.nextInt(3);
             r.radius = 18 + world.rng.nextFloat() * 22;
-            placeClear(r, a, 0.5f);
-            r.rot.set(Quat.axis(
-                            world.rng.nextFloat() - .5f,
-                            world.rng.nextFloat() - .5f,
-                            world.rng.nextFloat() - .5f,
-                            world.rng.nextFloat() * 6)
-                    .normalize());
-            world.rocks.add(r);
+            place(r, a, 0.5f);
         }
     }
 
-    private void placeClear(Rock r, float a, float ySpread) {
+    /** Adds a rock somewhere with room for it, turned any way. */
+    private void place(Rock r, float a, float ySpread) {
         for (int t = 0; t < 12; t++) {
             r.pos.set(
                     (world.rng.nextFloat() * 2 - 1) * a * .92f,
@@ -68,6 +54,13 @@ final class Builder {
                 break;
             }
         }
+        r.rot.set(Quat.axis(
+                        world.rng.nextFloat() - .5f,
+                        world.rng.nextFloat() - .5f,
+                        world.rng.nextFloat() - .5f,
+                        world.rng.nextFloat() * 6)
+                .normalize());
+        world.rocks.add(r);
     }
 
     void mode(int fixed) {

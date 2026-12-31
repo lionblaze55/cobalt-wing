@@ -48,16 +48,9 @@ final class UpgradeCards extends Part {
             float x = left(i), w = width();
             int k = offer[i];
             boolean on = picked && me.in.pick == i + 1, press = hovering(x, TOP, w, HEIGHT);
-            ui.plate(x, TOP, w, HEIGHT, 10, on || press ? 0x1C3F7A : 0x071226, .92f);
+            ui.plate(x, TOP, w, HEIGHT, 10, on || press ? Ui.PRESSED : Ui.BOX, .92f);
             ui.plateLine(x, TOP, w, HEIGHT, 10, on ? 1.6f : 1, on ? Ui.AMBER : Ui.COBALT, .95f);
-            ui.text(
-                    Perk.ALL[k].name(),
-                    x + w / 2,
-                    TOP + 12,
-                    Math.min(10, (w - 16) / Perk.ALL[k].name().length() / .92f),
-                    Ui.INK,
-                    1,
-                    1);
+            ui.text(Perk.ALL[k].name(), x + w / 2, TOP + 12, Ui.fit(Perk.ALL[k].name(), 10, w - 16), Ui.INK, 1, 1);
             ui.wrapped(Perk.ALL[k].info(), x + 12, TOP + 30, w - 20, w < 135 ? 6.5f : 7.5f, 0xB9CAE3, 1);
             for (int n = 0; n < Perk.ALL[k].max(); n++) {
                 ui.rect(x + 12 + n * 13, TOP + HEIGHT - 13, 10, 3, n < me.perks[k] ? Ui.AMBER : 0x2C3F5C, 1);

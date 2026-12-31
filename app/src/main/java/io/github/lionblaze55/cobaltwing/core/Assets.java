@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 
 /** Reads the files in src/main/resources, the same way on a phone and on a computer. */
 public final class Assets {
@@ -19,10 +20,10 @@ public final class Assets {
             for (int n; (n = in.read(all, length, all.length - length)) >= 0; ) {
                 length += n;
                 if (length == all.length) {
-                    all = java.util.Arrays.copyOf(all, length * 2);
+                    all = Arrays.copyOf(all, length * 2);
                 }
             }
-            return java.util.Arrays.copyOf(all, length);
+            return Arrays.copyOf(all, length);
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }

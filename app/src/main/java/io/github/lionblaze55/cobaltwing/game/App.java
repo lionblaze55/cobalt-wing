@@ -22,7 +22,9 @@ import io.github.lionblaze55.cobaltwing.render.Camera;
 import io.github.lionblaze55.cobaltwing.render.Scene;
 import io.github.lionblaze55.cobaltwing.render.Ui;
 import java.io.IOException;
+import java.net.InetAddress;
 import java.util.ArrayList;
+import java.util.Arrays;
 
 /** The game: which screen is up, the frame loop, and starting and ending matches. Runs entirely on the GL thread. */
 public final class App extends Part {
@@ -33,6 +35,9 @@ public final class App extends Part {
     final MissionMap map = new MissionMap(this);
     final Hangar hangarScreen = new Hangar(this);
     final Settings settings = new Settings(this);
+    final Question question = new Question(this);
+    final Loadouts loadouts = new Loadouts(this);
+    final Picker picker = new Picker(this);
     final SetupScreen setupScreen = new SetupScreen(this);
     final Multiplayer net = new Multiplayer(this);
     final Controls controls = new Controls(this);
@@ -126,6 +131,7 @@ public final class App extends Part {
         // a tap.
         if (screen != touchScreen) {
             touchScreen = screen;
+            question.open = false;
             for (Touch t : touches) {
                 if (!t.fresh) {
                     t.taken = true;
@@ -171,7 +177,7 @@ public final class App extends Part {
             scene.drawShipPreview(
                     debugShape >= 0 ? debugShape : ShipClass.ALL[prefs.currentShip].shape,
                     debugTeam,
-                    prefs.hangar[prefs.currentShip].paint,
+                    hangarScreen.paint,
                     menus.previewRot);
         } else if (screen == Screen.TITLE) {
             scene.camera.lookAt(new V3(-6.2f, 7.5f, 24), new V3(-3.6f, 1.9f, 0));
@@ -184,15 +190,16 @@ public final class App extends Part {
         ui.begin();
         // The planet behind the menus is bright. Dim it under anything that has to be read.
         if (screen == Screen.HANGAR) {
-            ui.gradH(ui.w * .42f, 0, ui.w * .58f, ui.h, 0x020814, 0, .8f);
+            ui.gradH(ui.w * .42f, 0, ui.w * .58f, ui.h, Ui.SHADE, 0, .8f);
         } else if (screen != Screen.TITLE && screen != Screen.CAMPAIGN) {
-            ui.rect(0, 0, ui.w, ui.h, 0x020814, .55f);
+            ui.rect(0, 0, ui.w, ui.h, Ui.SHADE, .55f);
         }
         if (screen == Screen.TITLE) {
             settings.askName();
             settings.autoCheck();
         }
-        boolean popup = (screen == Screen.TITLE || screen == Screen.SETTINGS) && settings.popupOpen(),
+        boolean asking = question.open,
+                popup = asking || (screen == Screen.TITLE || screen == Screen.SETTINGS) && settings.popupOpen(),
                 popupBack = popup && back;
         ArrayList<Touch> held = new ArrayList<>();
         // The screen behind the popup gets no input.
@@ -208,7 +215,7 @@ public final class App extends Part {
             case HANGAR -> hangarScreen.hangar(back);
             case SETTINGS -> settings.settings(back);
             case HOWTO -> menus.howTo(back);
-            case SKIRMISH -> setupScreen.botBattle(back, dt);
+            case SKIRMISH -> setupScreen.botBattle(back);
             case DAILY -> menus.daily(back);
             case LOCAL -> net.local(back);
             case JOIN -> net.join(dt, back);
@@ -217,7 +224,11 @@ public final class App extends Part {
         }
         if (popup) {
             touches.addAll(held);
-            settings.popup(popupBack);
+            if (asking) {
+                question.draw(popupBack);
+            } else {
+                settings.popup(popupBack);
+            }
         }
         ui.end();
     }
@@ -456,7 +467,7 @@ public final class App extends Part {
             if (popup) {
                 touches.clear();
             }
-            ui.rect(0, 0, ui.w, ui.h, 0x020814, .94f);
+            ui.rect(0, 0, ui.w, ui.h, Ui.SHADE, .94f);
             settings.settings(back && !popup);
             if (popup) {
                 touches.addAll(held);
@@ -478,7 +489,7 @@ public final class App extends Part {
 
     private void pauseMenu() {
         float W = ui.w, H = ui.h;
-        ui.rect(0, 0, W, H, 0x020814, .88f);
+        ui.rect(0, 0, W, H, Ui.SHADE, .88f);
         boolean shared = shared(); // One player can't restart a shared match.
         float bw = 250,
                 bh = 48,
@@ -631,7 +642,7 @@ public final class App extends Part {
         return net.client;
     }
 
-    public void debugJoin(java.net.InetAddress a, int port) throws IOException {
+    public void debugJoin(InetAddress a, int port) throws IOException {
         net.closeNet();
         net.client = new Client(a, port, prefs.callsign, prefs.hangar[prefs.currentShip]);
         screen = Screen.LOBBY;
@@ -663,7 +674,7 @@ public final class App extends Part {
     }
 
     public void debugMedals(int m) {
-        java.util.Arrays.fill(prefs.medals, m);
+        Arrays.fill(prefs.medals, m);
         prefs.medals[0] = 0;
     }
 

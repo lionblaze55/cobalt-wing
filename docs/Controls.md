@@ -65,14 +65,14 @@ until it is close, turn as hard as you can and hold BOOST. One that flies past y
 Computer pilots take turns. Only one at a time goes for a lock on you, and after a missile, a roll or a broken lock the
 others hold off for a while: 25 seconds on Cadet, 16 on Pilot and 9 on Ace.
 
-## Interceptors and fighters
+## Interceptor and fighter
 
-Each ship can fly either way. The hangar and the mission briefing set how you start. To change in flight, tap the button at
-the top left that says INTERCEPTOR or FIGHTER.
+These are two ways to fly, not two kinds of ship: every ship can do both. Tap the button at the top left that says
+INTERCEPTOR or FIGHTER to change in flight. Your next flight starts the way you last flew.
 
 - **Interceptor:** bank to turn. The horizon stays level, so you always know which way is up. Pull right over the top
   to loop. Let go and the ship rolls itself level again.
 - **Fighter:** roll until the enemy is above you, then pull back toward them. It's harder, but turns 20% faster.
 
 The change is instant. Going to fighter moves nothing until you steer, and going back to interceptor rolls the ship level.
-Only you see and hear it. Computer pilots stay the way they start.
+Only you see and hear it. Computer pilots never change.

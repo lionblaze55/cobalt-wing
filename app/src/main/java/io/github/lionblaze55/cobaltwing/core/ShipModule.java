@@ -16,7 +16,7 @@ public record ShipModule(String name, String info) {
         new ShipModule("EMPTY", "No module fitted."),
         new ShipModule("SHIELD GENERATOR", "+45% shield, faster recharge."),
         new ShipModule("SHIELD BATTERY", "2 instant shield refills. Button in flight."),
-        new ShipModule("DEFENSE MATRIX", "+2 barrel rolls that recharge faster, 25% less blast damage."),
+        new ShipModule("DEFENSE MATRIX", "+2 rolls, faster recharge, 25% less blast damage."),
         new ShipModule("AFTERBURNER", "Twice the boost, and it recharges faster."),
         new ShipModule("THRUSTERS", "+18% turn and roll rate."),
         new ShipModule("COMPUTER", "Locks 40% faster. Gun assist reaches wider."),

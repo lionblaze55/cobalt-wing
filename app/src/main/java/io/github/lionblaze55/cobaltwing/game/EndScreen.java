@@ -149,7 +149,7 @@ final class EndScreen extends Part {
     /** Draws it all. Returns which of the buttons along the bottom was pressed, or -1. */
     private int sheet(float dt, boolean back) {
         float W = ui.w;
-        ui.rect(0, 0, W, ui.h, 0x020814, Math.min(.55f, resultT));
+        ui.rect(0, 0, W, ui.h, Ui.SHADE, Math.min(.55f, resultT));
         boolean survival = world.cfg.mode == World.MODE_SURVIVAL, shared = shared();
         Mission m = world.mission;
         String head = survival
@@ -182,7 +182,7 @@ final class EndScreen extends Part {
         if (shared) {
             ui.text(voteLine(), W / 2, barY() - 15, 8, Ui.AMBER, 1, 1);
             String away = app.net.host != null ? "BACK TO LOBBY" : "LEAVE";
-            return app.net.hostCounts()
+            return app.net.resultsIn()
                     ? buttons(back, away, app.net.voted() ? "CANCEL VOTE" : "REMATCH")
                     : buttons(back, away);
         }
@@ -231,7 +231,7 @@ final class EndScreen extends Part {
     private void leaderboard(float x, float y, float w, float h) {
         ArrayList<Ship> list = world.standings();
         int mode = world.cfg.mode;
-        boolean shared = shared(), told = app.net.hostCounts();
+        boolean shared = shared(), told = app.net.resultsIn();
         String goal = mode == World.MODE_CTF ? "FLAGS" : mode == World.MODE_KOTH ? "HILL" : null;
         float c = w < 470 ? 46 : 58, hs = c < 50 ? 6.6f : 7.5f, right = x + w - 8;
         float again = right,
@@ -267,7 +267,7 @@ final class EndScreen extends Part {
             float ty = y + (rh - size) / 2 - .5f, ny = under ? y + rh * .14f : ty;
             String remark = Remark.of(world, s);
             int team = TEAM_COLOR[s.team], col = s == me ? Ui.AMBER : Ui.INK;
-            ui.rect(x, y, w, rh - 1.5f, s == me ? 0x3A2A0C : 0x0A1830, .72f);
+            ui.rect(x, y, w, rh - 1.5f, s == me ? Ui.MINE : Ui.PANEL, .72f);
             ui.rect(x, y, 2.5f, rh - 1.5f, team, 1);
             ui.text("" + (i + 1), x + 18, ty, size, i == 0 ? Ui.AMBER : Ui.DIM, 1, 2);
             ui.text(s.name, x + 26, ny, size, s == me ? Ui.AMBER : team, 1, 0);
@@ -312,7 +312,7 @@ final class EndScreen extends Part {
 
     /** Where the vote stands. */
     private String voteLine() {
-        if (!app.net.hostCounts()) {
+        if (!app.net.resultsIn()) {
             return "WAITING FOR THE HOST";
         }
         int all = app.net.voters(), yes = Integer.bitCount(app.net.votes());

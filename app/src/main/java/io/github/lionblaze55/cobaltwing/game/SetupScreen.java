@@ -32,7 +32,6 @@ final class SetupScreen extends Part {
 
     private MatchSetup bots;
     private int picked = -1;
-    private float kickSure;
 
     /** The Bot Battle as it was last set up, with the player's present name and ship. */
     MatchSetup botBattle() {
@@ -44,7 +43,7 @@ final class SetupScreen extends Part {
         return bots;
     }
 
-    void botBattle(boolean back, float dt) {
+    void botBattle(boolean back) {
         if (header("BOT BATTLE", back, App.Screen.TITLE)) {
             return;
         }
@@ -53,7 +52,7 @@ final class SetupScreen extends Part {
         if (s.coop() && prefs.bestWave > 0) {
             ui.text("YOUR BEST: WAVE " + prefs.bestWave, rightX(), y, 7.5f, Ui.AMBER, 1, 0);
         }
-        if (edit(s, dt)) {
+        if (edit(s)) {
             app.startSkirmish();
         }
     }
@@ -92,11 +91,11 @@ final class SetupScreen extends Part {
     }
 
     /** Both sides, the buttons for the name that is picked, and START. True when it is pressed. */
-    boolean edit(MatchSetup s, float dt) {
+    boolean edit(MatchSetup s) {
         sides(s.slots(), s.coop(), 0, s);
         float y = barY(), x = rightX(), w = rightW();
         boolean ready = s.ready();
-        seatButtons(s, edge(), y, leftW(), dt);
+        seatButtons(s, edge(), y, leftW());
         if (!ready) {
             ui.text("BOTH SIDES NEED A PILOT", x + w / 2, y - 16, 7.5f, Ui.AMBER, 1, 1);
         }
@@ -129,7 +128,6 @@ final class SetupScreen extends Part {
                     && s != null) {
                 int id = s.seats.get(i).id;
                 picked = picked == id ? -1 : id;
-                kickSure = 0;
             }
         }
         if (coop) {
@@ -149,7 +147,7 @@ final class SetupScreen extends Part {
 
     private boolean seatRow(Slot o, boolean you, boolean first, boolean on, float x, float y, float w, float h) {
         float ty = y + (h - 8.5f) / 2;
-        ui.rect(x, y, w, h, on ? 0x1C3F7A : you ? 0x3A2A0C : 0x0A1830, on ? .95f : .72f);
+        ui.rect(x, y, w, h, on ? Ui.PRESSED : you ? Ui.MINE : Ui.PANEL, on ? .95f : .72f);
         ui.rect(x, y, 2.5f, h, TEAM_COLOR[o.team], 1);
         if (on) {
             ui.box(x, y, w, h, 1, Ui.COBALT, 1);
@@ -172,8 +170,7 @@ final class SetupScreen extends Part {
     }
 
     /** Side, skill and kick, for the name that is picked. */
-    private void seatButtons(MatchSetup s, float x, float y, float w, float dt) {
-        kickSure -= dt;
+    private void seatButtons(MatchSetup s, float x, float y, float w) {
         Seat p = null;
         for (Seat o : s.seats) {
             if (o.id == picked) {
@@ -199,30 +196,34 @@ final class SetupScreen extends Part {
             }
             x += bw + 8;
         }
-        if (own || !button(kickSure > 0 ? "REALLY?" : "KICK", x, y, bw, BAR, Ui.RED, kickSure > 0)) {
+        if (own || !button("KICK", x, y, bw, BAR, Ui.RED, false)) {
             return;
         }
-        // A person gets a second thought.
-        if (!p.bot && kickSure <= 0) {
-            kickSure = 3;
-            return;
+        if (p.bot) {
+            kick(s, p);
+            // The next bot is up, from the bigger side: more taps thin them out evenly.
+            int side = s.count(0) >= s.count(1) ? 0 : 1;
+            for (Seat o : s.seats) {
+                if (o.bot && (picked < 0 || o.team == side)) {
+                    picked = o.id;
+                }
+            }
+        } else {
+            Seat them = p;
+            app.question.ask(
+                    "KICK " + p.name + "?",
+                    "They leave the lobby. They can join again if they want to.",
+                    "KICK",
+                    () -> kick(s, them));
         }
+    }
+
+    private void kick(MatchSetup s, Seat p) {
         if (app.net.host != null) {
             app.net.host.kick(p);
         } else {
             s.seats.remove(p);
         }
         picked = -1;
-        kickSure = 0;
-        if (!p.bot) {
-            return;
-        }
-        // The next bot is up, from the bigger side: more taps thin them out evenly.
-        int side = s.count(0) >= s.count(1) ? 0 : 1;
-        for (Seat o : s.seats) {
-            if (o.bot && (picked < 0 || o.team == side)) {
-                picked = o.id;
-            }
-        }
     }
 }

@@ -42,7 +42,7 @@ final class Awards extends Part {
                                     ? world.mission != null ? ui.h - 98 : 8
                                     : world.survival.perkOpen(me) ? UpgradeCards.TOP + UpgradeCards.HEIGHT + 26 : 96,
                     x = app.screen == App.Screen.RESULT ? 12 + bw / 2 : W / 2;
-            ui.plate(x - bw / 2, y, bw, 36, 8, 0x071226, .92f * a);
+            ui.plate(x - bw / 2, y, bw, 36, 8, Ui.BOX, .92f * a);
             ui.plateLine(x - bw / 2, y, bw, 36, 8, 1, Ui.AMBER, a);
             ui.text("AWARD UNLOCKED", x, y + 6, 7, Ui.AMBER, a, 1);
             ui.text(text, x, y + 19, 9, Ui.INK, a, 1);

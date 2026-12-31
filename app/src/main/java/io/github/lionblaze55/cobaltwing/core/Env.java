@@ -5,7 +5,7 @@ public final class Env {
     public static final int ORBIT = 0, BELT = 1, YARD = 2, NEBULA = 3, RINGS = 4, STORM = 5, SURFACE = 6, CITADEL = 7;
 
     /** Which planet hangs in the sky. */
-    public static final int NO_PLANET = 0, EARTH = 1, SATURN = 2, RUST_MOON = 3;
+    public static final int EARTH = 1, SATURN = 2, RUST_MOON = 3;
 
     public static final Env[] ALL = {
         new Env("HIGH ORBIT", "Open space above Earth.", 1500)

@@ -29,9 +29,9 @@ final class Markers extends Part {
             return;
         }
         V3 rel = world.hill.pos.minus(scene.camera.pos);
-        float z = rel.dot(scene.camera.forward), x = rel.dot(scene.camera.right), y = rel.dot(scene.camera.up);
+        float x = rel.dot(scene.camera.right), y = rel.dot(scene.camera.up);
         float[] p = scene.camera.project(world.hill.pos);
-        if (z > 1 && p[0] > .17f && p[0] < .76f && p[1] > .22f && p[1] < .86f) {
+        if (p[2] > 1 && p[0] > .17f && p[0] < .76f && p[1] > .22f && p[1] < .86f) {
             float px = p[0] * ui.w, py = p[1] * ui.h;
             ui.quad(px, py - 7, px + 7, py, px, py + 7, px - 7, py, c, .8f);
             ui.text("HILL " + (int) d + "M", px, py + 11, 6.5f, c, 1, 1);
@@ -79,10 +79,7 @@ final class Markers extends Part {
             }
         }
         for (Body b : world.bodies) {
-            if (!b.alive || !b.destructible()) {
-                continue;
-            }
-            if (isTarget(b) == me.target) {
+            if (!b.alive || !b.destructible() || World.BODY_ID + b.id == me.target) {
                 continue;
             }
             boolean flak = b.parent >= 0 && b.kind == Body.TURRET;
@@ -123,14 +120,14 @@ final class Markers extends Part {
                 ui.text(b.name, p[0] * W, p[1] * H + r + 3, 6.5f, b.team == me.team ? Ui.COBALT : Ui.AMBER, .9f, 1);
             }
             if (b.maxHp > 1) {
-                ui.rect(p[0] * W - r, p[1] * H - r - 4, r * 2, 2, 0x24344C, 1);
+                ui.rect(p[0] * W - r, p[1] * H - r - 4, r * 2, 2, Ui.TRACK, 1);
                 ui.rect(p[0] * W - r, p[1] * H - r - 4, r * 2 * b.hp / b.maxHp, 2, Ui.GREEN, 1);
             }
         }
         if (!world.targeting.alive(me.target) || !me.alive) {
             return;
         }
-        V3 tp = world.targeting.pos(me.target), tv = world.targeting.vel(me.target);
+        V3 tp = world.targeting.pos(me.target);
         float[] p = scene.camera.project(tp);
         if (p[2] < 1) {
             return;
@@ -151,7 +148,7 @@ final class Markers extends Part {
         }
         if (me.target >= World.BODY_ID) { // How much of a structure is left.
             Body tb = world.bodies.get(me.target - World.BODY_ID);
-            ui.rect(x + r + 5, y - r + 19, 30, 1.6f, 0x24344C, .9f);
+            ui.rect(x + r + 5, y - r + 19, 30, 1.6f, Ui.TRACK, .9f);
             ui.rect(x + r + 5, y - r + 19, 30 * V3.clamp(tb.hp / tb.maxHp, 0, 1), 1.6f, Ui.INK, 1);
         }
         Ship ts = me.target >= World.BODY_ID ? null : world.ships.get(me.target);
@@ -160,13 +157,14 @@ final class Markers extends Part {
         ui.text((int) d + "M", x + r + 5, y - r + 9, 6, c, 1, 0);
         if (ts != null) { // How much the target has left: shield over hull.
             float bx = x + r + 5, by = y - r + 19;
-            ui.rect(bx, by, 30, 1.6f, 0x24344C, .9f);
+            ui.rect(bx, by, 30, 1.6f, Ui.TRACK, .9f);
             ui.rect(bx, by, 30 * V3.clamp(ts.shield / Math.max(1, ts.st.shield), 0, 1), 1.6f, Ui.COBALT, 1);
-            ui.rect(bx, by + 3, 30, 1.6f, 0x24344C, .9f);
+            ui.rect(bx, by + 3, 30, 1.6f, Ui.TRACK, .9f);
             ui.rect(bx, by + 3, 30 * V3.clamp(ts.hull / ts.st.hull, 0, 1), 1.6f, Ui.INK, 1);
         }
         // Out of missiles nothing can lock. Say so, where the lock brackets would be.
-        if (world.targeting.hidden(me, me.target)) {
+        boolean covered = world.targeting.hidden(me, me.target);
+        if (covered) {
             ui.text("BLOCKED", x, y + r + 5, 6, Ui.DIM, .9f, 1);
         } else if (me.ammo == 0 && me.st.ammo > 0) {
             ui.text(
@@ -191,13 +189,9 @@ final class Markers extends Part {
         float[] q = scene.camera.project(lead);
         if (q[2] > 1) { // Green while the soft lock is on.
             float lx = q[0] * W, ly = q[1] * H;
-            boolean helped = world.targeting.softLock(me, me.target);
+            boolean helped = !covered && world.targeting.softLock(me, me.target);
             ui.box(lx - 6, ly - 6, 12, 12, helped ? 1.8f : 1.2f, helped ? Ui.GREEN : Ui.AMBER, 1);
         }
-    }
-
-    private static int isTarget(Body b) {
-        return World.BODY_ID + b.id;
     }
 
     private void bracket(float x, float y, float r, int c, float a) {
@@ -220,7 +214,7 @@ final class Markers extends Part {
                 continue;
             }
             V3 rel = s.pos.minus(scene.camera.pos);
-            float z = rel.dot(scene.camera.forward), x = rel.dot(scene.camera.right), y = rel.dot(scene.camera.up);
+            float x = rel.dot(scene.camera.right), y = rel.dot(scene.camera.up);
             float[] p = scene.camera.project(s.pos);
             if (p[2] > 1 && p[0] > .02f && p[0] < .98f && p[1] > .02f && p[1] < .98f) {
                 continue;

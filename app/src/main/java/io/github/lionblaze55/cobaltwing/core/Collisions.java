@@ -22,20 +22,41 @@ public final class Collisions {
      * when it doesn't. Only for bodies that have solids.
      */
     public float[] hullTouch(Body h, V3 p, float r) {
-        return touch(h.solids, h.reach, Dreadnought.SCALE, h.pos, h.rot, p, r);
+        return hullTouch(h, p.x, p.y, p.z, r);
+    }
+
+    float[] hullTouch(Body h, float x, float y, float z, float r) {
+        return touch(h.solids, h.reach, Dreadnought.SCALE, h.pos, h.rot, x, y, z, r);
     }
 
     float[] yardTouch(Rock k, V3 p, float r) {
-        return touch(Hulls.YARD[k.shape], YARD_REACH[k.shape], k.radius * Hulls.YARD_SCALE, k.pos, k.rot, p, r);
+        return yardTouch(k, p.x, p.y, p.z, r);
     }
 
-    /** The solids of something at pos, turned by rot, with scale meters to a unit. */
-    private static float[] touch(float[][] solids, float reach, float scale, V3 pos, Quat rot, V3 p, float r) {
-        float far = reach * scale + r;
-        if (p.dist2(pos) > far * far) {
+    float[] yardTouch(Rock k, float x, float y, float z, float r) {
+        float scale = k.radius * Hulls.YARD_SCALE;
+        return touch(Hulls.YARD[k.shape], YARD_REACH[k.shape], scale, k.pos, k.rot, x, y, z, r);
+    }
+
+    /**
+     * The solids of something at pos, turned by rot, with scale meters to a unit. This runs hundreds of times a tick, so
+     * it only makes objects when they touch.
+     */
+    private static float[] touch(
+            float[][] solids, float reach, float scale, V3 pos, Quat rot, float x, float y, float z, float r) {
+        float far = reach * scale + r, dx = x - pos.x, dy = y - pos.y, dz = z - pos.z;
+        if (dx * dx + dy * dy + dz * dz > far * far) {
             return null;
         }
-        float[] t = Hulls.touch(solids, rot.conj().rot(p.minus(pos)).times(1 / scale), r / scale);
+        // Turned back into the model's own directions: Quat.rot with the opposite turn.
+        float a = -rot.x, b = -rot.y, c = -rot.z, w = rot.w, unit = 1 / scale;
+        float tx = 2 * (b * dz - c * dy), ty = 2 * (c * dx - a * dz), tz = 2 * (a * dy - b * dx);
+        float[] t = Hulls.touch(
+                solids,
+                (dx + w * tx + b * tz - c * ty) * unit,
+                (dy + w * ty + c * tx - a * tz) * unit,
+                (dz + w * tz + a * ty - b * tx) * unit,
+                r / scale);
         if (t == null) {
             return null;
         }
@@ -48,7 +69,7 @@ public final class Collisions {
      * middle and the end is enough.
      */
     boolean strikes(Body h, V3 a, V3 b) {
-        return hullTouch(h, new V3((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2), 1.5f) != null
+        return hullTouch(h, (a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2, 1.5f) != null
                 || hullTouch(h, b, 1.5f) != null;
     }
 
@@ -84,9 +105,8 @@ public final class Collisions {
                 continue;
             }
             if (b.solids != null) {
-                for (int k = 0;
-                        k < 2;
-                        k++) { // Twice, for a corner such as the one between a trench wall and its floor.
+                // Twice, for a corner such as the one between a trench wall and its floor.
+                for (int k = 0; k < 2; k++) {
                     float[] t = hullTouch(b, s.pos, World.SHIP_RADIUS);
                     if (t == null) {
                         break;
@@ -142,20 +162,7 @@ public final class Collisions {
         s.crashT = .6f;
         s.boundaryT = s.knockT = .5f;
         s.speed *= .5f;
-        if (!world.authoritative) {
-            return;
-        }
-        world.emit(
-                Event.HIT,
-                Event.HIT_CRASH,
-                s.id,
-                s.pos.x - n.x * World.SHIP_RADIUS,
-                s.pos.y - n.y * World.SHIP_RADIUS,
-                s.pos.z - n.z * World.SHIP_RADIUS,
-                -1,
-                0,
-                0);
-        world.damage.hurt(s, Math.min(25, into * .2f), Damage.CRASH, false);
+        crash(s, n, Math.min(25, into * .2f));
     }
 
     /**
@@ -270,20 +277,17 @@ public final class Collisions {
             return;
         }
         s.crashT = .6f;
+        crash(s, n, 10 + into * into / 78);
+    }
+
+    /** Sparks where it hit, and what it costs. Only the host decides that. */
+    private void crash(Ship s, V3 n, float cost) {
         if (!world.authoritative) {
             return;
         }
-        world.emit(
-                Event.HIT,
-                Event.HIT_CRASH,
-                s.id,
-                s.pos.x - n.x * World.SHIP_RADIUS,
-                s.pos.y - n.y * World.SHIP_RADIUS,
-                s.pos.z - n.z * World.SHIP_RADIUS,
-                -1,
-                0,
-                0);
-        world.damage.hurt(s, 10 + into * into / 78, Damage.CRASH, false);
+        float r = World.SHIP_RADIUS;
+        world.emit(Event.HIT, Event.HIT_CRASH, s.id, s.pos.x - n.x * r, s.pos.y - n.y * r, s.pos.z - n.z * r, -1, 0, 0);
+        world.damage.hurt(s, cost, Damage.CRASH, false);
     }
 
     private void bounce(Ship s, V3 c, float d) {

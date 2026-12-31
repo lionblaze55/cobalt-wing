@@ -41,7 +41,8 @@ it the match, the settings, the drawing tools, and the buttons, rows and headers
 
 | Class | What it does |
 |---|---|
-| `Menus`, `MissionMap`, `Hangar`, `Settings` | The title, briefing, daily patrol and instructions, the map, fitting ships, and the settings with the update popup. |
+| `Menus`, `MissionMap`, `Settings` | The title, briefing, daily patrol and instructions, the map, and the settings with the update popup. |
+| `Hangar`, `Picker`, `Loadouts`, `Question` | Fitting ships, the list of parts for one place, the loadouts saved under a name, and the box that asks before something is lost. |
 | `SetupScreen` | Setting up a match. Bot Battle and the host's lobby are the same screen. |
 | `Multiplayer` | Hosting, joining, the connection during a match, and the rematch vote. |
 | `Hud` | What you see while flying. Each piece is a class of its own: `Crosshair`, `Markers`, `Gauges`, `Radar`, `Comms`, `KillBanner`, `UpgradeCards`, `ZoneWarning`, `Awards`. |
