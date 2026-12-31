@@ -15,15 +15,21 @@ import java.util.List;
 
 /** Finding and hosting games, and the lobby. */
 final class Multiplayer extends Part {
-    Multiplayer(App a) {
-        super(a);
-    }
-
     Host host;
     Client client;
     Discovery discovery;
     String joinError = "";
+    private String pendingP2p;
+    private float connectT;
+    final Input idleInput = new Input();
 
+    Multiplayer(App a) {
+        super(a);
+    }
+
+    // ---- The first screen ----
+
+    /** Host or join, and what that takes. */
     void local(boolean back) {
         if (header("LOCAL MULTIPLAYER", back, App.Screen.TITLE)) {
             return;
@@ -63,6 +69,7 @@ final class Multiplayer extends Part {
         }
     }
 
+    /** Opens the port, forms a Wi-Fi Direct group and goes to the lobby. */
     private void startHosting() {
         try {
             host = new Host(prefs.callsign, prefs.hangar[prefs.currentShip], Protocol.GAME_PORT, app.dice());
@@ -74,6 +81,7 @@ final class Multiplayer extends Part {
         }
     }
 
+    /** Starts to look for hosts on the network and over Wi-Fi Direct. */
     private void startJoining() {
         try {
             discovery = new Discovery();
@@ -85,9 +93,9 @@ final class Multiplayer extends Part {
         }
     }
 
-    private String pendingP2p;
-    private float connectT;
+    // ---- Finding a game ----
 
+    /** The hosts found so far. */
     void join(float dt, boolean back) {
         if (header("JOIN A GAME", back, App.Screen.LOCAL)) {
             leave("");
@@ -127,6 +135,7 @@ final class Multiplayer extends Part {
         }
     }
 
+    /** Asks a host to let us in. The lobby shows what comes of it. */
     private void connectTo(InetAddress a) {
         try {
             client = new Client(a, Protocol.GAME_PORT, prefs.callsign, prefs.hangar[prefs.currentShip]);
@@ -141,57 +150,9 @@ final class Multiplayer extends Part {
         }
     }
 
-    void closeNet() {
-        if (host != null) {
-            host.close();
-            host = null;
-        }
-        if (client != null) {
-            client.close();
-            client = null;
-        }
-        if (discovery != null) {
-            discovery.close();
-            discovery = null;
-        }
-    }
+    // ---- The lobby ----
 
-    /**
-     * Moves the connection along. False if there is no lobby to show anymore: the match started, or the host is gone.
-     */
-    boolean tendLobby(float dt) {
-        if (host != null) {
-            host.setup.own().loadout = prefs.hangar[prefs.currentShip];
-            host.update(dt);
-            return true;
-        }
-        if (client == null) {
-            return true;
-        }
-        client.setLoadout(prefs.hangar[prefs.currentShip]);
-        client.update(dt, idleInput);
-        if (client.world != null) {
-            app.beginMatch(client.world, client.world.ships.get(client.myShip));
-            return false;
-        }
-        if (client.hostLeft) {
-            return leave(client.kicked ? "The host removed you from the game." : "The host closed the game.");
-        }
-        if (!client.connected && (connectT += dt) > 12) {
-            return leave("No answer from that phone. Its game may have started already, be full, or be a different"
-                    + " version.");
-        }
-        return true;
-    }
-
-    private boolean leave(String why) {
-        closeNet();
-        plat.p2pStop();
-        joinError = why;
-        app.screen = App.Screen.LOCAL;
-        return false;
-    }
-
+    /** The host sets up the match here. Guests see it, and can still change ships. */
     void lobby(float dt, boolean back) {
         if (header(host != null ? "HOST LOBBY" : "LOBBY", back, App.Screen.LOCAL)) {
             leave("");
@@ -236,6 +197,61 @@ final class Multiplayer extends Part {
     }
 
     /**
+     * Moves the connection along. False if there is no lobby to show anymore: the match started, or the host is gone.
+     */
+    boolean tendLobby(float dt) {
+        if (host != null) {
+            host.setup.own().loadout = prefs.hangar[prefs.currentShip];
+            host.update(dt);
+            return true;
+        }
+        if (client == null) {
+            return true;
+        }
+        client.setLoadout(prefs.hangar[prefs.currentShip]);
+        client.update(dt, idleInput);
+        if (client.world != null) {
+            app.beginMatch(client.world, client.world.ships.get(client.myShip));
+            return false;
+        }
+        if (client.hostLeft) {
+            return leave(client.kicked ? "The host removed you from the game." : "The host closed the game.");
+        }
+        if (!client.connected && (connectT += dt) > 12) {
+            return leave("No answer from that phone. Its game may have started already, be full, or be a different"
+                    + " version.");
+        }
+        return true;
+    }
+
+    /** Hangs up and goes back to the first screen, which shows why. */
+    private boolean leave(String why) {
+        closeNet();
+        plat.p2pStop();
+        joinError = why;
+        app.screen = App.Screen.LOCAL;
+        return false;
+    }
+
+    /** Hangs up, whatever was open. */
+    void closeNet() {
+        if (host != null) {
+            host.close();
+            host = null;
+        }
+        if (client != null) {
+            client.close();
+            client = null;
+        }
+        if (discovery != null) {
+            discovery.close();
+            discovery = null;
+        }
+    }
+
+    // ---- During a match ----
+
+    /**
      * Moves a shared match along. False when this frame is over: another match or the lobby has taken its place, or the
      * host is gone.
      */
@@ -264,6 +280,13 @@ final class Multiplayer extends Part {
         return false;
     }
 
+    // ---- After a match ----
+
+    /** Whether the results are in. A guest gets them from the host, a moment after the match. */
+    boolean resultsIn() {
+        return client == null || client.people > 0;
+    }
+
     // The rematch vote, the same to the score sheet on the host's phone and on a guest's.
     int votes() {
         return host != null ? host.votes() : client != null ? client.votes : 0;
@@ -281,6 +304,7 @@ final class Multiplayer extends Part {
         return host != null ? host.vote : client.vote;
     }
 
+    /** For a rematch, or against it. */
     void vote(boolean yes) {
         if (host != null) {
             host.vote = yes;
@@ -288,11 +312,4 @@ final class Multiplayer extends Part {
             client.vote = yes;
         }
     }
-
-    /** Whether the results are in. A guest gets them from the host, a moment after the match. */
-    boolean resultsIn() {
-        return client == null || client.people > 0;
-    }
-
-    final Input idleInput = new Input();
 }

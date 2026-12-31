@@ -12,6 +12,20 @@ import java.util.Random;
  * both fill one in, on the same screen.
  */
 public final class MatchSetup {
+    public static final int MAX_SHIPS = 16, TEAM_MAX = MAX_SHIPS / 2, SCORE_LIMIT = 15;
+    private static final String[] BOT_NAMES = {
+        "ARGUS", "BANE", "CINDER", "DUSK", "EMBER", "FLINT", "GALE", "HAVOC", "IRON", "JINX", "KNAVE", "LYNX", "MORROW",
+        "NOVA", "ONYX", "PYRE"
+    };
+
+    public int mode = World.MODE_TDM, env = Env.ORBIT;
+    /** What new bots get, and how hard the enemy is in co-op. */
+    public int difficulty;
+
+    public final ArrayList<Seat> seats = new ArrayList<>();
+    private int nextId;
+    private final Random dice;
+
     /** A place in the match, for a person or a bot. The first one belongs to whoever is setting it up. */
     public static final class Seat {
         public final int id;
@@ -33,20 +47,6 @@ public final class MatchSetup {
             addr = a;
         }
     }
-
-    public static final int MAX_SHIPS = 16, TEAM_MAX = MAX_SHIPS / 2, SCORE_LIMIT = 15;
-    private static final String[] BOT_NAMES = {
-        "ARGUS", "BANE", "CINDER", "DUSK", "EMBER", "FLINT", "GALE", "HAVOC", "IRON", "JINX", "KNAVE", "LYNX", "MORROW",
-        "NOVA", "ONYX", "PYRE"
-    };
-
-    public int mode = World.MODE_TDM, env = Env.ORBIT;
-    /** What new bots get, and how hard the enemy is in co-op. */
-    public int difficulty;
-
-    public final ArrayList<Seat> seats = new ArrayList<>();
-    private int nextId;
-    private final Random dice;
 
     public MatchSetup(String name, Loadout l, int difficulty, int bots, Random dice) {
         this.dice = dice;

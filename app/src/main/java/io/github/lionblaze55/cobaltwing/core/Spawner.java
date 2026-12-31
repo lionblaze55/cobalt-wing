@@ -16,6 +16,7 @@ public final class Spawner {
         this.world = world;
     }
 
+    /** Makes room for n enemies at once. The same ships come back as others, wave after wave. */
     void reservePool(int n) {
         firstEnemyPool = world.ships.size();
         enemyPool = n;
@@ -26,6 +27,7 @@ public final class Spawner {
         }
     }
 
+    /** Brings a ship in on its own side, whole and fully loaded. first is false when it comes back. */
     public void spawn(Ship s, boolean first) {
         float a = world.env.arena * (world.cfg.mode == World.MODE_DUEL ? .26f : .48f); // Duels start closer.
         float side = s.team == 0 ? 1 : -1;
@@ -86,6 +88,7 @@ public final class Spawner {
         s.in.throttle = .7f;
     }
 
+    /** Brings in one of the pool as a given class of ship. Null if all of them are flying. */
     Ship spawnEnemy(int cls) {
         for (int i = firstEnemyPool; i < firstEnemyPool + enemyPool; i++) {
             Ship s = world.ships.get(i);

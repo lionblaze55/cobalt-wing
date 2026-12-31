@@ -12,6 +12,20 @@ import io.github.lionblaze55.cobaltwing.render.Ui;
 
 /** Cameras that leave the ship: the mission opening, the look at a wreck and the replay of your last moments. */
 final class KillCam extends Part {
+    private static final float INTRO = 5.5f; // Seconds
+    float introT;
+    float camT, camLen = 1, finishT = -1, lastKillAt = -99, endHull;
+    int endDeaths;
+    boolean camBig;
+    final V3 camAt = new V3();
+    String camText = "";
+    static final int REPLAY_BEFORE = 165, REPLAY_AFTER = 18;
+    final Replay replay = new Replay();
+    float replayT = -1;
+    int diedAt = -1, killerId = -1;
+    String killedBy = "";
+    boolean wasRammed;
+
     KillCam(App a) {
         super(a);
     }
@@ -28,55 +42,7 @@ final class KillCam extends Part {
         introT = world.mission != null && !shared() ? INTRO : 0;
     }
 
-    private static final float INTRO = 5.5f; // Seconds
-    float introT;
-
-    /** Whether the world runs in slow motion for a look at something. */
-    boolean slow() {
-        return camT > 0 || finishT >= 0;
-    }
-
-    /** Once the match is decided: a look at the last blow, and then the score sheet. */
-    void watchForTheEnd(float dt) {
-        if (world.state == World.RUNNING) {
-            // A late word from the last match is not the end of this one.
-            finishT = -1;
-            return;
-        }
-        if (finishT < 0) {
-            float since = app.time - lastKillAt;
-            finishT = !prefs.killCam ? 0 : camBig && since < .5f ? 3.2f : 1.5f;
-            camT = 0;
-            endDeaths = me.deaths;
-            endHull = me.hull;
-            app.end.endTime = world.tick / 60f;
-            if (since > .5f) {
-                camAt.set(me.pos);
-                camBig = false;
-                camText = "";
-            }
-        }
-        finishT -= dt;
-        if (finishT <= 0) {
-            app.end.endMatch();
-        }
-    }
-
-    /** The time left for a look at a wreck. A tap ends it. */
-    void countDown(float dt) {
-        if (camT <= 0) {
-            return;
-        }
-        camT -= dt;
-        for (Touch t : touches) {
-            if (t.fresh && camT < camLen - .35f) {
-                camT = 0;
-            }
-        }
-        if (camT <= 0) {
-            scene.camera.snap(me);
-        }
-    }
+    // ---- A frame outside the cockpit ----
 
     /** Draws the kill or the replay of your last moments in place of the flight. False when there is neither. */
     boolean film(float dt) {
@@ -114,6 +80,13 @@ final class KillCam extends Part {
         ui.end();
         return true;
     }
+
+    /** Whether the world runs in slow motion for a look at something. */
+    boolean slow() {
+        return camT > 0 || finishT >= 0;
+    }
+
+    // ---- The flight around the ship at the start ----
 
     /** Mission opening: the camera sweeps around your ship while the title shows. The battle waits. */
     void introFrame(float dt) {
@@ -156,11 +129,7 @@ final class KillCam extends Part {
         }
     }
 
-    float camT, camLen = 1, finishT = -1, lastKillAt = -99, endHull;
-    int endDeaths;
-    boolean camBig;
-    final V3 camAt = new V3();
-    String camText = "";
+    // ---- A kill ----
 
     /** Notes where something died, in case it deserves the camera. */
     void filmKill(Event e, String text, boolean ace, boolean capital) {
@@ -209,12 +178,7 @@ final class KillCam extends Part {
         scene.camera.lookAt(p, at);
     }
 
-    static final int REPLAY_BEFORE = 165, REPLAY_AFTER = 18;
-    final Replay replay = new Replay();
-    float replayT = -1;
-    int diedAt = -1, killerId = -1;
-    String killedBy = "";
-    boolean wasRammed;
+    // ---- How you got shot down ----
 
     /** Shows your last three seconds, from behind whoever got you, while you wait to fly again. */
     boolean replaying(float dt) {
@@ -248,6 +212,7 @@ final class KillCam extends Part {
         return true;
     }
 
+    /** Behind whoever shot you down, looking past them at you. */
     void replayCamera() {
         Ship k = killerId >= 0 && killerId < world.ships.size() && killerId != me.id ? world.ships.get(killerId) : null;
         V3 at = me.pos, p;
@@ -263,5 +228,49 @@ final class KillCam extends Part {
             p.y = Math.max(p.y, world.height(p.x, p.z) + 8);
         }
         scene.camera.lookAt(p, at);
+    }
+
+    // ---- The end of the match ----
+
+    /** Once the match is decided: a look at the last blow, and then the score sheet. */
+    void watchForTheEnd(float dt) {
+        if (world.state == World.RUNNING) {
+            // A late word from the last match is not the end of this one.
+            finishT = -1;
+            return;
+        }
+        if (finishT < 0) {
+            float since = app.time - lastKillAt;
+            finishT = !prefs.killCam ? 0 : camBig && since < .5f ? 3.2f : 1.5f;
+            camT = 0;
+            endDeaths = me.deaths;
+            endHull = me.hull;
+            app.end.endTime = world.tick / 60f;
+            if (since > .5f) {
+                camAt.set(me.pos);
+                camBig = false;
+                camText = "";
+            }
+        }
+        finishT -= dt;
+        if (finishT <= 0) {
+            app.end.endMatch();
+        }
+    }
+
+    /** The time left for a look at a wreck. A tap ends it. */
+    void countDown(float dt) {
+        if (camT <= 0) {
+            return;
+        }
+        camT -= dt;
+        for (Touch t : touches) {
+            if (t.fresh && camT < camLen - .35f) {
+                camT = 0;
+            }
+        }
+        if (camT <= 0) {
+            scene.camera.snap(me);
+        }
     }
 }

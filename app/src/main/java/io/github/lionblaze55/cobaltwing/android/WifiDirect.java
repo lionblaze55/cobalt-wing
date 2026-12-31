@@ -77,15 +77,9 @@ final class WifiDirect {
         }
     }
 
-    static String neededPermission() {
-        // The app targets API 32, so Android uses the location permission for Wi-Fi Direct on every version.
-        return Manifest.permission.ACCESS_FINE_LOCATION;
-    }
+    // ---- Coming and going with the app ----
 
-    private boolean allowed() {
-        return activity.checkSelfPermission(neededPermission()) == PackageManager.PERMISSION_GRANTED;
-    }
-
+    /** Starts listening for news about Wi-Fi Direct. */
     void resume() {
         if (registered) {
             return;
@@ -106,6 +100,9 @@ final class WifiDirect {
         }
     }
 
+    // ---- Hosting ----
+
+    /** Forms a group for other phones to join. */
     @SuppressLint("MissingPermission")
     void startHost() {
         active = true;
@@ -137,6 +134,7 @@ final class WifiDirect {
         });
     }
 
+    /** The last step of startHost. */
     @SuppressLint("MissingPermission")
     private void createGroup() {
         try {
@@ -159,6 +157,9 @@ final class WifiDirect {
         }
     }
 
+    // ---- Looking for a host ----
+
+    /** Looks for phones that host a game. */
     void startScan() {
         active = true;
         hosting = false;
@@ -182,6 +183,7 @@ final class WifiDirect {
         });
     }
 
+    /** Asks Android to look around. It stops by itself after a while, so rescan calls this again. */
     @SuppressLint("MissingPermission")
     private void discover() {
         if (manager == null || !allowed()) {
@@ -204,6 +206,7 @@ final class WifiDirect {
         }
     }
 
+    /** Fetches the list of phones nearby. */
     @SuppressLint("MissingPermission")
     private void refreshPeers() {
         if (manager == null || !allowed()) {
@@ -244,6 +247,9 @@ final class WifiDirect {
         }
     }
 
+    // ---- Joining one ----
+
+    /** Joins the group of a phone from the list. */
     @SuppressLint("MissingPermission")
     void connect(final String address) {
         handler.post(() -> {
@@ -272,6 +278,7 @@ final class WifiDirect {
         });
     }
 
+    /** Finds out who the host is once the phones are connected. */
     private void refreshConnection() {
         if (manager == null) {
             return;
@@ -296,16 +303,9 @@ final class WifiDirect {
         return owner;
     }
 
-    String status() {
-        return status;
-    }
+    // ---- Either way ----
 
-    private void takeMulticast() {
-        if (multicast != null && !multicast.isHeld()) {
-            multicast.acquire();
-        }
-    }
-
+    /** Leaves the group and stops looking. */
     void stop() {
         boolean was = active;
         active = false;
@@ -334,5 +334,24 @@ final class WifiDirect {
             manager.cancelConnect(channel, quiet);
             manager.removeGroup(channel, quiet);
         });
+    }
+
+    String status() {
+        return status;
+    }
+
+    private boolean allowed() {
+        return activity.checkSelfPermission(neededPermission()) == PackageManager.PERMISSION_GRANTED;
+    }
+
+    static String neededPermission() {
+        // The app targets API 32, so Android uses the location permission for Wi-Fi Direct on every version.
+        return Manifest.permission.ACCESS_FINE_LOCATION;
+    }
+
+    private void takeMulticast() {
+        if (multicast != null && !multicast.isHeld()) {
+            multicast.acquire();
+        }
     }
 }

@@ -14,6 +14,8 @@ final class Builder {
         this.world = world;
     }
 
+    // ---- The arena ----
+
     void environment() {
         float a = world.env.arena;
         // Bodies come first so rocks can keep clear of them.
@@ -69,6 +71,13 @@ final class Builder {
         world.rocks.add(r);
     }
 
+    private float groundOffset(float x, float z) {
+        return world.env.ground ? world.height(x, z) : 0;
+    }
+
+    // ---- What the mode needs ----
+
+    /** Sets up what the mode is played with, once the people and bots of the roster are in. */
     void mode(int fixed) {
         switch (world.cfg.mode) {
             case World.MODE_CAMPAIGN -> mission();
@@ -91,9 +100,7 @@ final class Builder {
         }
     }
 
-    private float groundOffset(float x, float z) {
-        return world.env.ground ? world.height(x, z) : 0;
-    }
+    // ---- What a mission needs ----
 
     /** Puts everything a mission of the campaign asks for into the arena. */
     private void mission() {
@@ -118,6 +125,7 @@ final class Builder {
         world.comm("VARGA: " + m.brief);
     }
 
+    /** Who flies with you, in ships of their own. */
     private void wingmen(int count) {
         String[] names = {"VOSS", "TANAKA", "OKAFOR"};
         int[] ships = {ShipClass.TALON, ShipClass.BROADSIDE, ShipClass.BULWARK};

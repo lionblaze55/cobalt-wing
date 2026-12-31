@@ -38,6 +38,7 @@ final class Stick extends Part {
         return 52 * prefs.stickSize;
     }
 
+    /** Finds the thumb that steers, and follows it. */
     void update() {
         release();
         // If several fingers rest there, the one that has moved furthest from where it landed steers. That way a palm

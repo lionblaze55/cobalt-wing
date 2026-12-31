@@ -24,6 +24,7 @@ final class Turrets {
         return base.mul(Quat.axis(0, 1, 0, aim(w, b, slot)));
     }
 
+    /** Turns a turret toward the closest ship it could shoot at. Returns how far around it stands now. */
     float aim(World w, Body b, int slot) {
         Body h = b.parent >= 0 ? w.bodies.get(b.parent) : null;
         boolean under = h != null && b.local.y < -20;

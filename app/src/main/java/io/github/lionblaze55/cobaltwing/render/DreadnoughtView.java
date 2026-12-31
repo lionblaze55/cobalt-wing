@@ -62,6 +62,7 @@ final class DreadnoughtView {
         scene.lit.flash(0, 0, 0);
     }
 
+    /** One half of the ship, leaving out the slices that are out of view. */
     private void drawHalf(int half, Quat rot, V3 pos) {
         final float S = Dreadnought.SCALE;
         scene.lit.place(rot, pos, S);
@@ -83,6 +84,7 @@ final class DreadnoughtView {
         return b.pos.plus(b.rot.rot(0, -t * 4, (half == 0 ? -1 : 1) * t * 13));
     }
 
+    /** The flash it arrives in, its engines, the shield around the reactor, and the fire when it breaks up. */
     void drawGlow(World w, Body b) {
         if (!b.alive) {
             if (b.deadT > WRECK_TIME) {

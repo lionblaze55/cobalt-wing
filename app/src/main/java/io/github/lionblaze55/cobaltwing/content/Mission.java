@@ -233,6 +233,8 @@ public final class Mission {
         this.goal = goal;
     }
 
+    // ---- What the missions above are written with ----
+
     public Mission in(int env) {
         this.env = env;
         return this;

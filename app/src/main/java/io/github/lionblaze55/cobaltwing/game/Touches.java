@@ -4,6 +4,10 @@ import java.util.ArrayList;
 
 /** Fingers on the screen. Android reports them on its own thread; the game takes them in once a frame. */
 final class Touches {
+    private final ArrayList<Touch> touches;
+    private int touchKeys;
+    private final ArrayList<float[]> inbox = new ArrayList<>();
+
     public static final class Touch {
         /** What a finger does while flying, from when it lands until it lifts. */
         enum Job {
@@ -29,14 +33,9 @@ final class Touches {
         }
     }
 
-    private final ArrayList<Touch> touches;
-
     Touches(ArrayList<Touch> list) {
         touches = list;
     }
-
-    private int touchKeys;
-    private final ArrayList<float[]> inbox = new ArrayList<>();
 
     /**
      * kind: 0 down, 1 move, 2 up, 3 all fingers cancelled by the system, 4 only the fingers in the bit mask id are

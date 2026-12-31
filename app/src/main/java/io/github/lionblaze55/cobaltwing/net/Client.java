@@ -33,6 +33,12 @@ public final class Client {
     private int seq, builtMatch = -1;
     private final Snapshot snapshot = new Snapshot();
 
+    /** How long the railgun had charged when the thumb last came up. */
+    private float released;
+
+    /** The moment of the match that is on this screen, by the host's clock in ticks. */
+    private float shown;
+
     public Client(InetAddress addr, int port, String name, Loadout l) throws IOException {
         link = new Link(0);
         host = new InetSocketAddress(addr, port);
@@ -99,6 +105,7 @@ public final class Client {
         }
     }
 
+    /** Sorts what comes in from the host. */
     private void handle(Link.Packet p) {
         switch (Protocol.type(p.data())) {
             case Protocol.LOBBY -> lobby(p);
@@ -109,6 +116,7 @@ public final class Client {
         }
     }
 
+    /** Who is in and what will be played. When the match starts, it is built here from the same numbers. */
     private void lobby(Link.Packet p) {
         quiet = 0;
         connected = true;
@@ -130,6 +138,7 @@ public final class Client {
         }
     }
 
+    /** Where everything is, 20 times a second. */
     private void snapshot(Link.Packet p) {
         quiet = 0;
         connected = true;
@@ -139,6 +148,7 @@ public final class Client {
         }
     }
 
+    /** The numbers for the table after the match, and the votes for a rematch. */
     private void result(Link.Packet p) {
         quiet = 0;
         if (world == null || (p.data().get() & 255) != builtMatch) {
@@ -159,12 +169,6 @@ public final class Client {
         hostLeft = true;
         kicked = p.data().hasRemaining() && p.data().get() == 1;
     }
-
-    /** How long the railgun had charged when the thumb last came up. */
-    private float released;
-
-    /** The moment of the match that is on this screen, by the host's clock in ticks. */
-    private float shown;
 
     /** Advance visuals between snapshots. Call at the fixed simulation rate, before world.step(). */
     public void smooth(float dt) {

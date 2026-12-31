@@ -49,6 +49,9 @@ final class Controls extends Part {
         latch = 0;
     }
 
+    // ---- Once a frame ----
+
+    /** Turns touches and tilt into the controls of the player's ship. */
     void readControls(float dt) {
         int buttons = gauge() | buttons();
         Input in = me.in;
@@ -82,6 +85,19 @@ final class Controls extends Part {
         in.buttons = hold(gunReset(buttons), dt);
     }
 
+    /** Small dead zone and a gentle curve: fine aim near center, full stick at about 18 degrees. */
+    private float shapeTilt(float rad) {
+        // Players in StarPagga footage steer with 10 to 15 degrees.
+        float full = .31f / prefs.sensitivity, dead = .02f;
+        float a = Math.abs(rad);
+        if (a < dead) {
+            return 0;
+        }
+        float v = Math.min(1, (a - dead) / (full - dead));
+        v = v * (.45f + .55f * v);
+        return rad < 0 ? -v : v;
+    }
+
     /** Changes between interceptor and fighter. The next flight starts that way too. */
     void changeFlight() {
         prefs.fighter = !prefs.fighter;
@@ -90,22 +106,7 @@ final class Controls extends Part {
         app.hud.status(prefs.fighter ? "FIGHTER: ROLL AND PULL" : "INTERCEPTOR: BANK TO TURN", 1.6f);
     }
 
-    /** The speed gauge. A finger that lands on it stays with it. Pulling it well past full boosts. */
-    private int gauge() {
-        int buttons = 0;
-        for (Touch t : touches) {
-            if (t.fresh && t.x > ui.w - 58 && t.y > GAUGE_Y - 12 && t.y < GAUGE_Y + GAUGE_H + 6) {
-                t.job = Touch.Job.GAUGE;
-            }
-            if (t.job == Touch.Job.GAUGE && t.down) {
-                throttleSet = V3.clamp(1 - (t.y - GAUGE_Y - GAUGE_H * .14f) / (GAUGE_H * .86f), 0, 1);
-                if (t.y < GAUGE_Y + GAUGE_H * .05f) {
-                    buttons = Input.BOOST;
-                }
-            }
-        }
-        return buttons;
-    }
+    // ---- Buttons ----
 
     /**
      * The flight buttons. A finger belongs to the button it pressed until it is well clear of it, so a drifting thumb
@@ -160,6 +161,25 @@ final class Controls extends Part {
             case B_CLOAK -> me.st.cloak ? new float[] {w - 228, h - 104, 25} : null;
             default -> me.st.batteries > 0 ? new float[] {w - 228, h - 158, 25} : null;
         };
+    }
+
+    // ---- What they do ----
+
+    /** The speed gauge. A finger that lands on it stays with it. Pulling it well past full boosts. */
+    private int gauge() {
+        int buttons = 0;
+        for (Touch t : touches) {
+            if (t.fresh && t.x > ui.w - 58 && t.y > GAUGE_Y - 12 && t.y < GAUGE_Y + GAUGE_H + 6) {
+                t.job = Touch.Job.GAUGE;
+            }
+            if (t.job == Touch.Job.GAUGE && t.down) {
+                throttleSet = V3.clamp(1 - (t.y - GAUGE_Y - GAUGE_H * .14f) / (GAUGE_H * .86f), 0, 1);
+                if (t.y < GAUGE_Y + GAUGE_H * .05f) {
+                    buttons = Input.BOOST;
+                }
+            }
+        }
+        return buttons;
     }
 
     /** Hold boost, or tap it once and it runs until the tank is empty or you tap again. */
@@ -230,18 +250,5 @@ final class Controls extends Part {
             }
         }
         return buttons | latch;
-    }
-
-    /** Small dead zone and a gentle curve: fine aim near center, full stick at about 18 degrees. */
-    private float shapeTilt(float rad) {
-        // Players in StarPagga footage steer with 10 to 15 degrees.
-        float full = .31f / prefs.sensitivity, dead = .02f;
-        float a = Math.abs(rad);
-        if (a < dead) {
-            return 0;
-        }
-        float v = Math.min(1, (a - dead) / (full - dead));
-        v = v * (.45f + .55f * v);
-        return rad < 0 ? -v : v;
     }
 }

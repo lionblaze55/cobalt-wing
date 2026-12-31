@@ -18,6 +18,9 @@ import io.github.lionblaze55.cobaltwing.render.Ui;
 final class Hangar extends Part {
     private App.Screen cameFrom = App.Screen.TITLE;
 
+    /** The paint the ship next to all this wears: the fitted one, or the one under a finger. */
+    int paint;
+
     Hangar(App a) {
         super(a);
     }
@@ -34,6 +37,7 @@ final class Hangar extends Part {
         app.picker.close();
     }
 
+    /** The whole screen: tabs for the ships, and on the right the parts, a list to pick from, or the loadouts. */
     void hangar(boolean back) {
         Loadouts loadouts = app.loadouts;
         Picker picker = app.picker;
@@ -61,9 +65,7 @@ final class Hangar extends Part {
         paint = shown.paint;
     }
 
-    /** The paint the ship next to all this wears: the fitted one, or the one under a finger. */
-    int paint;
-
+    /** The four ships to choose from. */
     private void shipTabs(float x, float y, float width) {
         float w = Math.min(84, (width - 9) / 4);
         for (int i = 0; i < ShipClass.PLAYABLE; i++) {
@@ -110,6 +112,7 @@ final class Hangar extends Part {
         return y + 38;
     }
 
+    /** Asks, and puts the standard parts back on. */
     private void reset(Loadout l) {
         Loadout first = Loadout.standard(l.ship);
         first.paint = l.paint;
@@ -118,6 +121,7 @@ final class Hangar extends Part {
     }
 
     // ---- Stats ----
+
     /** The ship in numbers. While a list of parts is open, what it gains is green and what it loses is red. */
     private void stats(Loadout l, float x, float y) {
         Place place = app.picker.place;

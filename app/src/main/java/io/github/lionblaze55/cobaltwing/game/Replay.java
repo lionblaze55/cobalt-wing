@@ -12,18 +12,17 @@ import java.util.ArrayList;
  */
 final class Replay {
     private static final int FRAMES = 420, MAX_BOLTS = 100, MAX_MISSILES = 12, SHIP = 10, SHOT = 8;
-
-    private static final class Frame {
-        float[] ships = new float[0], bolts = new float[MAX_BOLTS * SHOT], missiles = new float[MAX_MISSILES * SHOT];
-        int nShips, nBolts, nMissiles;
-    }
-
     private final Frame[] ring = new Frame[FRAMES];
     private final Frame live = new Frame();
     private final ArrayList<Bolt> heldBolts = new ArrayList<>(), pool = new ArrayList<>();
     private final ArrayList<Missile> heldMissiles = new ArrayList<>();
     /** How many steps have been recorded in this match. */
     int count;
+
+    private static final class Frame {
+        float[] ships = new float[0], bolts = new float[MAX_BOLTS * SHOT], missiles = new float[MAX_MISSILES * SHOT];
+        int nShips, nBolts, nMissiles;
+    }
 
     void clear() {
         count = 0;
@@ -41,6 +40,7 @@ final class Replay {
         return step >= 0 && step < count && step > count - FRAMES;
     }
 
+    /** Copies where everything is into a frame. */
     private static void take(World w, Frame f) {
         f.nShips = w.ships.size();
         if (f.ships.length < f.nShips * SHIP) {
@@ -85,6 +85,7 @@ final class Replay {
         }
     }
 
+    /** Puts the ships back to where they were in a frame. */
     private static void putShips(World w, Frame f) {
         for (int i = 0, k = 0; i < f.nShips && i < w.ships.size(); i++) {
             Ship s = w.ships.get(i);

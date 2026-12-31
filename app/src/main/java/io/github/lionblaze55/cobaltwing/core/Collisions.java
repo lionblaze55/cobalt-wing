@@ -17,6 +17,8 @@ public final class Collisions {
         this.world = world;
     }
 
+    // ---- Shapes ----
+
     /**
      * How a sphere touches one of the big things: the way out in world space and how far, as {x, y, z, depth}. Null
      * when it doesn't. Only for bodies that have solids.
@@ -73,17 +75,9 @@ public final class Collisions {
                 || hullTouch(h, b, 1.5f) != null;
     }
 
-    /**
-     * The combat zone is a box around the middle of the arena: this far out along x, y and z. Its sides are solid.
-     * Over ground the floor is the ground itself, and the ceiling is a little higher.
-     */
-    public float[] zone() {
-        if (zone == null) {
-            zone = new float[] {world.env.arena, world.env.arena + (world.env.ground ? 150 : 0), world.env.arena};
-        }
-        return zone;
-    }
+    // ---- Rocks, hulls and the ground ----
 
+    /** Keeps a ship out of everything solid, and out of the ground. */
     void collide(Ship s) {
         for (int i = 0; i < world.rocks.size(); i++) {
             Rock r = world.rocks.get(i);
@@ -138,6 +132,106 @@ public final class Collisions {
     }
 
     /**
+     * Touching something solid. A glancing touch slides along it and costs next to nothing. Flying straight in is a
+     * crash: it stops you, and costs more the faster you went, up to everything you have at full boost.
+     */
+    private void scrape(Ship s, V3 n, float depth) {
+        s.pos.addScaled(n, depth + .3f);
+        float into = -s.vel.dot(n);
+        if (into <= 0) {
+            return;
+        }
+        boolean hard = into > .45f * s.vel.len();
+        s.vel.addScaled(n, into * (hard ? 1.6f : 1.15f));
+        if (hard) {
+            s.speed *= .4f;
+        }
+        deflect(s, n, .35f);
+        if (into <= 10) {
+            return;
+        }
+        if (!hard) {
+            if (world.authoritative) {
+                world.damage.hurt(s, 1.5f, Damage.CRASH, false);
+            }
+            return;
+        }
+        // Still the same crash.
+        if (s.crashT > 0) {
+            return;
+        }
+        s.crashT = .6f;
+        crash(s, n, 10 + into * into / 78);
+    }
+
+    /** Off a rock, seen as a ball with its middle at c. */
+    private void bounce(Ship s, V3 c, float d) {
+        V3 n = s.pos.minus(c).norm();
+        s.pos.set(c.plus(n.times(d + 1)));
+        float into = -s.vel.dot(n);
+        if (into > 0) {
+            s.vel.addScaled(n, into * 1.6f);
+        }
+        s.speed *= .6f;
+        deflect(s, n, .4f);
+        if (world.authoritative && into > 10) {
+            world.damage.hurt(s, Math.min(40, into * .35f), Damage.CRASH, false);
+        }
+    }
+
+    /**
+     * Turns the nose away from something it ran into, just far enough to fly along it and never more than max. The turn
+     * is spread over the next moments (see flight), and a new knock replaces the last one instead of adding to it, so
+     * a ship that slides or bounces along a wall doesn't get thrown around.
+     */
+    private static void deflect(Ship s, V3 n, float max) {
+        float into = (float) Math.asin(V3.clamp(-s.rot.forward().dot(n), -1, 1));
+        // Already pointing away.
+        if (into <= 0) {
+            return;
+        }
+        float turn = Math.min(max, into + .05f), side = n.dot(s.rot.right()), up = s.fighter ? n.dot(s.rot.up()) : n.y;
+        // Head on: pick a side.
+        if (side * side + up * up < .1f) {
+            side = side < 0 ? -1 : 1;
+        }
+        float l = Math.max(Math.abs(side), Math.abs(up));
+        s.kickYaw = -turn * side / l;
+        s.kickPitch = turn * up / l;
+    }
+
+    /** Sparks where it hit, and what it costs. Only the host decides that. */
+    private void crash(Ship s, V3 n, float cost) {
+        if (!world.authoritative) {
+            return;
+        }
+        float r = World.SHIP_RADIUS;
+        world.emit(Event.HIT, Event.HIT_CRASH, s.id, s.pos.x - n.x * r, s.pos.y - n.y * r, s.pos.z - n.z * r, -1, 0, 0);
+        world.damage.hurt(s, cost, Damage.CRASH, false);
+    }
+
+    /** What being thrown aside does to a ship: it loses half its speed and slides for a moment. */
+    static void knocked(Ship s, V3 n) {
+        s.crashT = .6f;
+        s.knockT = .5f;
+        s.speed *= .5f;
+        deflect(s, n, .6f);
+    }
+
+    // ---- The edge of the zone ----
+
+    /**
+     * The combat zone is a box around the middle of the arena: this far out along x, y and z. Its sides are solid.
+     * Over ground the floor is the ground itself, and the ceiling is a little higher.
+     */
+    public float[] zone() {
+        if (zone == null) {
+            zone = new float[] {world.env.arena, world.env.arena + (world.env.ground ? 150 : 0), world.env.arena};
+        }
+        return zone;
+    }
+
+    /**
      * The sides of the combat zone. Flying into one throws the ship back, turns its nose and costs some hull. At a
      * shallow angle it only slides along.
      */
@@ -164,6 +258,13 @@ public final class Collisions {
         s.speed *= .5f;
         crash(s, n, Math.min(25, into * .2f));
     }
+
+    boolean outside(V3 p) {
+        float[] lim = zone();
+        return Math.abs(p.x) > lim[0] || Math.abs(p.y) > lim[1] || Math.abs(p.z) > lim[2];
+    }
+
+    // ---- Ship against ship ----
 
     /**
      * Ships are solid to each other. Two enemies that fly into each other both pay the same, and more the faster they
@@ -212,95 +313,5 @@ public final class Collisions {
 
     private boolean doomed(Ship s, float d) {
         return s.hull + s.shield <= d * (world.cfg.twist == Daily.GLASS ? s.human ? 1.5f : 2 : 1);
-    }
-
-    static void knocked(Ship s, V3 n) {
-        s.crashT = .6f;
-        s.knockT = .5f;
-        s.speed *= .5f;
-        deflect(s, n, .6f);
-    }
-
-    boolean outside(V3 p) {
-        float[] lim = zone();
-        return Math.abs(p.x) > lim[0] || Math.abs(p.y) > lim[1] || Math.abs(p.z) > lim[2];
-    }
-
-    /**
-     * Turns the nose away from something it ran into, just far enough to fly along it and never more than max. The turn
-     * is spread over the next moments (see flight), and a new knock replaces the last one instead of adding to it, so
-     * a ship that slides or bounces along a wall doesn't get thrown around.
-     */
-    private static void deflect(Ship s, V3 n, float max) {
-        float into = (float) Math.asin(V3.clamp(-s.rot.forward().dot(n), -1, 1));
-        // Already pointing away.
-        if (into <= 0) {
-            return;
-        }
-        float turn = Math.min(max, into + .05f), side = n.dot(s.rot.right()), up = s.fighter ? n.dot(s.rot.up()) : n.y;
-        // Head on: pick a side.
-        if (side * side + up * up < .1f) {
-            side = side < 0 ? -1 : 1;
-        }
-        float l = Math.max(Math.abs(side), Math.abs(up));
-        s.kickYaw = -turn * side / l;
-        s.kickPitch = turn * up / l;
-    }
-
-    /**
-     * Touching something solid. A glancing touch slides along it and costs next to nothing. Flying straight in is a
-     * crash: it stops you, and costs more the faster you went, up to everything you have at full boost.
-     */
-    private void scrape(Ship s, V3 n, float depth) {
-        s.pos.addScaled(n, depth + .3f);
-        float into = -s.vel.dot(n);
-        if (into <= 0) {
-            return;
-        }
-        boolean hard = into > .45f * s.vel.len();
-        s.vel.addScaled(n, into * (hard ? 1.6f : 1.15f));
-        if (hard) {
-            s.speed *= .4f;
-        }
-        deflect(s, n, .35f);
-        if (into <= 10) {
-            return;
-        }
-        if (!hard) {
-            if (world.authoritative) {
-                world.damage.hurt(s, 1.5f, Damage.CRASH, false);
-            }
-            return;
-        }
-        // Still the same crash.
-        if (s.crashT > 0) {
-            return;
-        }
-        s.crashT = .6f;
-        crash(s, n, 10 + into * into / 78);
-    }
-
-    /** Sparks where it hit, and what it costs. Only the host decides that. */
-    private void crash(Ship s, V3 n, float cost) {
-        if (!world.authoritative) {
-            return;
-        }
-        float r = World.SHIP_RADIUS;
-        world.emit(Event.HIT, Event.HIT_CRASH, s.id, s.pos.x - n.x * r, s.pos.y - n.y * r, s.pos.z - n.z * r, -1, 0, 0);
-        world.damage.hurt(s, cost, Damage.CRASH, false);
-    }
-
-    private void bounce(Ship s, V3 c, float d) {
-        V3 n = s.pos.minus(c).norm();
-        s.pos.set(c.plus(n.times(d + 1)));
-        float into = -s.vel.dot(n);
-        if (into > 0) {
-            s.vel.addScaled(n, into * 1.6f);
-        }
-        s.speed *= .6f;
-        deflect(s, n, .4f);
-        if (world.authoritative && into > 10) {
-            world.damage.hurt(s, Math.min(40, into * .35f), Damage.CRASH, false);
-        }
     }
 }

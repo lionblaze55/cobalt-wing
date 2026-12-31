@@ -116,6 +116,7 @@ public final class Survival {
         return out;
     }
 
+    /** Gives a ship one upgrade, and at once what it adds. */
     private void takePerk(Ship s, int k) {
         s.perkWave = world.wave;
         float hull = s.st.hull, shield = s.st.shield;

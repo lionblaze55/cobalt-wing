@@ -5,6 +5,14 @@ package io.github.lionblaze55.cobaltwing.game;
  * android/Releases and android/Installer); the game reads it every frame.
  */
 public final class Update {
+    public volatile State state = State.NONE;
+    /** The new version and its release notes. Set before the state becomes AVAILABLE. */
+    public volatile String version = "", notes = "";
+    /** Download progress, 0 to 1. */
+    public volatile float progress;
+    /** Why it failed, for the player. */
+    public volatile String error = "";
+
     /** NONE: nothing to show. The rest follow in order; FAILED can come after any of them. */
     public enum State {
         NONE,
@@ -15,14 +23,6 @@ public final class Update {
         INSTALLING,
         FAILED
     }
-
-    public volatile State state = State.NONE;
-    /** The new version and its release notes. Set before the state becomes AVAILABLE. */
-    public volatile String version = "", notes = "";
-    /** Download progress, 0 to 1. */
-    public volatile float progress;
-    /** Why it failed, for the player. */
-    public volatile String error = "";
 
     public void fail(String why) {
         error = why;

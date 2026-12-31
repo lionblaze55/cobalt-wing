@@ -37,24 +37,9 @@ final class Hud extends Part {
         statusT = 0;
     }
 
-    void addToFeed(String killer, String victim) {
-        feed.add(new String[] {killer, victim});
-        feedT.add(4f);
-        if (feed.size() > 3) {
-            feed.remove(0);
-            feedT.remove(0);
-        }
-    }
+    // ---- The whole of it ----
 
-    void status(String s) {
-        status(s, 3);
-    }
-
-    void status(String s, float seconds) {
-        statusLine = s;
-        statusT = seconds;
-    }
-
+    /** Draws the whole display. The order matters: later things cover earlier ones. */
     void draw(float dt) {
         if (!me.alive) {
             deadOverlay();
@@ -84,40 +69,31 @@ final class Hud extends Part {
         ui.outline = 0;
     }
 
-    private void hurtGlow(float dt) {
-        float W = ui.w, H = ui.h;
-        app.sounds.hurtFlash = Math.max(0, app.sounds.hurtFlash - dt * 2.5f);
-        if (app.sounds.hurtFlash > 0) {
-            ui.gradH(0, 0, 70, H, Ui.RED, app.sounds.hurtFlash * .45f, 0);
-            ui.gradH(W - 70, 0, 70, H, Ui.RED, 0, app.sounds.hurtFlash * .45f);
-            ui.gradV(0, 0, W, 50, Ui.RED, app.sounds.hurtFlash * .35f, 0);
-            ui.gradV(0, H - 50, W, 50, Ui.RED, 0, app.sounds.hurtFlash * .35f);
-        }
+    // ---- Lines of text ----
+
+    void status(String s) {
+        status(s, 3);
     }
 
-    private void lockWarning() {
-        float W = ui.w, H = ui.h;
-        if (app.sounds.missileWarn > 0 && ((int) (app.time * 6)) % 2 == 0) {
-            ui.text("MISSILE", W / 2, H * .68f, 15, Ui.RED, 1, 1);
-        }
-        // How close they are to a lock, before there is a missile to run from. Under the ship, not on it.
-        if (app.sounds.missileWarn <= 0 && app.sounds.locker != null) {
-            boolean full = app.sounds.lockerT >= 1;
-            int c = full ? Ui.RED : Ui.AMBER;
-            float y = prefs.view == 1 ? H * .69f : H * .775f, half = 34;
-            ui.plate(W / 2 - 58, y - 5, 116, 25, 6, Ui.BOX, .6f);
-            if (!full || (app.time * 3) % 1 < .75f) {
-                ui.text(full ? "LOCKED ON YOU" : "ENEMY LOCKING", W / 2, y, 9, c, 1, 1);
-            }
-            ui.rect(W / 2 - half, y + 13, half * 2, 2, Ui.TRACK, .85f);
-            ui.rect(W / 2 - half * app.sounds.lockerT, y + 13, half * 2 * app.sounds.lockerT, 2, c, 1);
-        }
+    void status(String s, float seconds) {
+        statusLine = s;
+        statusT = seconds;
     }
 
     /** A line of news under the score. Several at once stack up instead of printing over each other. */
     void notice(String s, float size, int color, float alpha) {
         ui.text(s, ui.w / 2, noticeY, size, color, alpha, 1);
         noticeY += size + 5;
+    }
+
+    /** A line at the side about who shot down whom. */
+    void addToFeed(String killer, String victim) {
+        feed.add(new String[] {killer, victim});
+        feedT.add(4f);
+        if (feed.size() > 3) {
+            feed.remove(0);
+            feedT.remove(0);
+        }
     }
 
     /** Bottom center: the thing this mission is about, and how much of it is left. */
@@ -184,6 +160,7 @@ final class Hud extends Part {
         ui.rect(W / 2 - bw / 2, H - 23, bw * Math.min(1, hp / max), 3, color, 1);
     }
 
+    /** The line at the top: score, time, and what is left to do. */
     private void topInfo(float dt) {
         float W = ui.w;
         World w = world;
@@ -229,6 +206,41 @@ final class Hud extends Part {
         }
     }
 
+    // ---- Trouble ----
+
+    /** The edges of the screen flash red when you are hit. */
+    private void hurtGlow(float dt) {
+        float W = ui.w, H = ui.h;
+        app.sounds.hurtFlash = Math.max(0, app.sounds.hurtFlash - dt * 2.5f);
+        if (app.sounds.hurtFlash > 0) {
+            ui.gradH(0, 0, 70, H, Ui.RED, app.sounds.hurtFlash * .45f, 0);
+            ui.gradH(W - 70, 0, 70, H, Ui.RED, 0, app.sounds.hurtFlash * .45f);
+            ui.gradV(0, 0, W, 50, Ui.RED, app.sounds.hurtFlash * .35f, 0);
+            ui.gradV(0, H - 50, W, 50, Ui.RED, 0, app.sounds.hurtFlash * .35f);
+        }
+    }
+
+    /** Warns of missiles, and of anyone who is about to have a lock. */
+    private void lockWarning() {
+        float W = ui.w, H = ui.h;
+        if (app.sounds.missileWarn > 0 && ((int) (app.time * 6)) % 2 == 0) {
+            ui.text("MISSILE", W / 2, H * .68f, 15, Ui.RED, 1, 1);
+        }
+        // How close they are to a lock, before there is a missile to run from. Under the ship, not on it.
+        if (app.sounds.missileWarn <= 0 && app.sounds.locker != null) {
+            boolean full = app.sounds.lockerT >= 1;
+            int c = full ? Ui.RED : Ui.AMBER;
+            float y = prefs.view == 1 ? H * .69f : H * .775f, half = 34;
+            ui.plate(W / 2 - 58, y - 5, 116, 25, 6, Ui.BOX, .6f);
+            if (!full || (app.time * 3) % 1 < .75f) {
+                ui.text(full ? "LOCKED ON YOU" : "ENEMY LOCKING", W / 2, y, 9, c, 1, 1);
+            }
+            ui.rect(W / 2 - half, y + 13, half * 2, 2, Ui.TRACK, .85f);
+            ui.rect(W / 2 - half * app.sounds.lockerT, y + 13, half * 2 * app.sounds.lockerT, 2, c, 1);
+        }
+    }
+
+    /** While you wait for your next ship. */
     private void deadOverlay() {
         float W = ui.w, H = ui.h;
         ui.rect(0, 0, W, H, 0x180000, .35f);

@@ -43,6 +43,8 @@ final class Music {
     private int ep, echoLen = 1;
     private float ml, mr, mk = 1;
 
+    // ---- The piece that plays ----
+
     /** piece is a Score number. heat, tension and muffle run from 0 to 1. */
     void set(int piece, float heat, float tension, float muffle) {
         want = piece;
@@ -51,24 +53,7 @@ final class Music {
         muffleTo = muffle;
     }
 
-    private static float hz(float midi) {
-        return 440 * (float) Math.pow(2, (midi - 69) / 12.0);
-    }
-
-    private static float smooth(float lo, float hi, float x) {
-        float v = V3.clamp((x - lo) / (hi - lo), 0, 1);
-        return v * v * (3 - 2 * v);
-    }
-
-    private float noise() {
-        seed = seed * 1664525 + 1013904223;
-        return seed / 2147483648f;
-    }
-
-    private static char at(String[] p, int bar, int s) {
-        return p[bar % p.length].charAt(s);
-    }
-
+    /** Starts a piece from its beginning. */
     private void load(int piece) {
         cur = piece;
         t = TRACKS[piece];
@@ -89,140 +74,17 @@ final class Music {
         Arrays.fill(gain, 0);
     }
 
-    /** How loud a layer is for the current heat. Each one has its own point where it comes in. */
-    private float layer(int k) {
-        if ((t.mask[bar] >> k & 1) == 0) {
-            return 0;
-        }
-        if (t.fixed) {
-            return 1;
-        }
-        switch (k) {
-            case BASS -> {
-                return smooth(.08f, .35f, heat);
+    /** Fades out, loads the piece that is wanted, and fades in. */
+    private void changePiece() {
+        if (want != cur) {
+            fade -= 1f / (RATE * .3f);
+            if (fade <= 0) {
+                fade = 0;
+                load(want);
             }
-            case ARP -> {
-                return smooth(.15f, .5f, heat);
-            }
-            case KICK -> {
-                return smooth(.2f, .45f, heat);
-            }
-            case HAT -> {
-                return smooth(.3f, .6f, heat);
-            }
-            case SNARE -> {
-                return smooth(.45f, .75f, heat);
-            }
-            case LEAD -> {
-                return smooth(.35f, .7f, heat);
-            }
-            // The lead takes the tune over from the bells.
-            case BELL -> {
-                return 1 - .85f * smooth(.35f, .7f, heat);
-            }
-            default -> {
-                return 1;
-            }
+        } else if (fade < 1) {
+            fade = Math.min(1, fade + 1f / (RATE * .08f));
         }
-    }
-
-    /** The next sixteenth of the piece: which instruments start a note, and which. */
-    private void nextStep() {
-        step++;
-        if (step >= t.bars * 16) {
-            step = t.loopFrom * 16;
-        }
-        bar = step >> 4;
-        int s = step & 15;
-        for (int k = 0; k < LAYERS; k++) {
-            gainTo[k] = layer(k);
-        }
-        if (s == 0) {
-            for (int v = 0; v < 4; v++) {
-                padHz[v] = hz(t.pad[bar][v]);
-            }
-            rootHz = hz(t.root[bar]);
-        }
-        startBass(at(t.bass, bar, s), s);
-        startArp(at(t.arp, bar, s), s);
-        if (t.note[step] > 0) {
-            startMelody(t.note[step]);
-        }
-        startDrums(s);
-    }
-
-    /** The letters are explained at the top of Score. */
-    private void startBass(char c, int s) {
-        if (c == '.') {
-            return;
-        }
-        bassHz = hz(t.root[bar])
-                * switch (c) {
-                    case 'R' -> 2;
-                    case 'f' -> 1.4983f;
-                    case 's' -> 1.7818f;
-                    case 't' -> t.third[bar];
-                    default -> 1;
-                };
-        bassEnv = (s & 7) == 0 ? 1 : .78f;
-    }
-
-    private void startArp(char c, int s) {
-        if (c == '.') {
-            return;
-        }
-        boolean high = c >= 'a';
-        arpHz = hz(t.pad[bar][(high ? c - 'a' : c - '0') & 3] + t.arpShift + (high ? 12 : 0));
-        arpEnv = (s & 3) == 0 ? 1 : .8f;
-        arpAtk = 0;
-        arpPan = 1 - arpPan;
-    }
-
-    /** The bells and the lead play the same tune. */
-    private void startMelody(int n) {
-        // Two bells take turns, so a note rings on under the next one.
-        int b = bellNext;
-        bellNext = 1 - bellNext;
-        bellHz[b] = hz(n + t.bellShift);
-        bellEnv[b] = 1;
-        bellP[b] = bellM[b] = 0;
-        bellAtk[b] = 0;
-        leadTo = hz(n + t.leadShift);
-        // Slides only between joined notes.
-        if (leadGate <= 0) {
-            leadHz = leadTo;
-        }
-        leadGate = t.len[step] * stepLen - Math.min(stepLen * .5f, 1800);
-        leadAge = 0;
-        leadFEnv = 1;
-    }
-
-    private void startDrums(int s) {
-        char c = at(t.kick, bar, s);
-        if (c != '.') {
-            kickEnv = c == 'x' ? 1 : .6f;
-            kickP = 0;
-            kickHz = 260;
-            duck = .9f * gain[KICK];
-        }
-        c = at(t.snare, bar, s);
-        if (c != '.') {
-            snareEnv = c == 'x' ? 1 : .5f;
-        }
-        c = at(t.hat, bar, s);
-        if (c != '.') {
-            hatEnv = c == '-' ? .45f : c == 'o' ? .9f : .8f;
-            hatDecay = c == 'o' ? .9996f : .9988f;
-        } else if (tension > .4f && (s & 1) == 1) {
-            // Busier hats when an ace is about.
-            hatEnv = .4f * tension;
-            hatDecay = .9988f;
-        }
-    }
-
-    /** A phase that goes round from 0 to 1. */
-    private static float wrap(float p) {
-        return p >= 1 ? p - 1 : p;
     }
 
     /** One sample. Leaves it in left and right, and what goes to the reverb in send. */
@@ -267,18 +129,146 @@ final class Music {
         send = ((padL + padR) * .22f + (bellsL + bellsR) * .5f + lead * .35f + snare * .3f + arp * .25f) * out;
     }
 
-    /** Fades out, loads the piece that is wanted, and fades in. */
-    private void changePiece() {
-        if (want != cur) {
-            fade -= 1f / (RATE * .3f);
-            if (fade <= 0) {
-                fade = 0;
-                load(want);
+    // ---- The next notes ----
+
+    /** The next sixteenth of the piece: which instruments start a note, and which. */
+    private void nextStep() {
+        step++;
+        if (step >= t.bars * 16) {
+            step = t.loopFrom * 16;
+        }
+        bar = step >> 4;
+        int s = step & 15;
+        for (int k = 0; k < LAYERS; k++) {
+            gainTo[k] = layer(k);
+        }
+        if (s == 0) {
+            for (int v = 0; v < 4; v++) {
+                padHz[v] = hz(t.pad[bar][v]);
             }
-        } else if (fade < 1) {
-            fade = Math.min(1, fade + 1f / (RATE * .08f));
+            rootHz = hz(t.root[bar]);
+        }
+        startBass(at(t.bass, bar, s), s);
+        startArp(at(t.arp, bar, s), s);
+        if (t.note[step] > 0) {
+            startMelody(t.note[step]);
+        }
+        startDrums(s);
+    }
+
+    /** The letters are explained at the top of Score. */
+    private void startBass(char c, int s) {
+        if (c == '.') {
+            return;
+        }
+        bassHz = hz(t.root[bar])
+                * switch (c) {
+                    case 'R' -> 2;
+                    case 'f' -> 1.4983f;
+                    case 's' -> 1.7818f;
+                    case 't' -> t.third[bar];
+                    default -> 1;
+                };
+        bassEnv = (s & 7) == 0 ? 1 : .78f;
+    }
+
+    /** Digits pick a note of the chord, letters the same an octave up. */
+    private void startArp(char c, int s) {
+        if (c == '.') {
+            return;
+        }
+        boolean high = c >= 'a';
+        arpHz = hz(t.pad[bar][(high ? c - 'a' : c - '0') & 3] + t.arpShift + (high ? 12 : 0));
+        arpEnv = (s & 3) == 0 ? 1 : .8f;
+        arpAtk = 0;
+        arpPan = 1 - arpPan;
+    }
+
+    /** The bells and the lead play the same tune. */
+    private void startMelody(int n) {
+        // Two bells take turns, so a note rings on under the next one.
+        int b = bellNext;
+        bellNext = 1 - bellNext;
+        bellHz[b] = hz(n + t.bellShift);
+        bellEnv[b] = 1;
+        bellP[b] = bellM[b] = 0;
+        bellAtk[b] = 0;
+        leadTo = hz(n + t.leadShift);
+        // Slides only between joined notes.
+        if (leadGate <= 0) {
+            leadHz = leadTo;
+        }
+        leadGate = t.len[step] * stepLen - Math.min(stepLen * .5f, 1800);
+        leadAge = 0;
+        leadFEnv = 1;
+    }
+
+    /** x is a loud kick or snare. For the hat, - is soft and o rings on. */
+    private void startDrums(int s) {
+        char c = at(t.kick, bar, s);
+        if (c != '.') {
+            kickEnv = c == 'x' ? 1 : .6f;
+            kickP = 0;
+            kickHz = 260;
+            duck = .9f * gain[KICK];
+        }
+        c = at(t.snare, bar, s);
+        if (c != '.') {
+            snareEnv = c == 'x' ? 1 : .5f;
+        }
+        c = at(t.hat, bar, s);
+        if (c != '.') {
+            hatEnv = c == '-' ? .45f : c == 'o' ? .9f : .8f;
+            hatDecay = c == 'o' ? .9996f : .9988f;
+        } else if (tension > .4f && (s & 1) == 1) {
+            // Busier hats when an ace is about.
+            hatEnv = .4f * tension;
+            hatDecay = .9988f;
         }
     }
+
+    /** How loud a layer is for the current heat. Each one has its own point where it comes in. */
+    private float layer(int k) {
+        if ((t.mask[bar] >> k & 1) == 0) {
+            return 0;
+        }
+        if (t.fixed) {
+            return 1;
+        }
+        switch (k) {
+            case BASS -> {
+                return smooth(.08f, .35f, heat);
+            }
+            case ARP -> {
+                return smooth(.15f, .5f, heat);
+            }
+            case KICK -> {
+                return smooth(.2f, .45f, heat);
+            }
+            case HAT -> {
+                return smooth(.3f, .6f, heat);
+            }
+            case SNARE -> {
+                return smooth(.45f, .75f, heat);
+            }
+            case LEAD -> {
+                return smooth(.35f, .7f, heat);
+            }
+            // The lead takes the tune over from the bells.
+            case BELL -> {
+                return 1 - .85f * smooth(.35f, .7f, heat);
+            }
+            default -> {
+                return 1;
+            }
+        }
+    }
+
+    private static char at(String[] p, int bar, int s) {
+        return p[bar % p.length].charAt(s);
+    }
+
+    // ---- Instruments ----
 
     /** How bright each instrument is, brought up to date every 64 samples. */
     private void openFilters() {
@@ -407,5 +397,26 @@ final class Music {
             x += Synth.saw(leadC, f * .5f / RATE) * tension * .5f;
         }
         return leadF.step(x) * leadEnv * .09f * t.leadLevel * gain[LEAD];
+    }
+
+    // ---- Helpers ----
+
+    private static float hz(float midi) {
+        return 440 * (float) Math.pow(2, (midi - 69) / 12.0);
+    }
+
+    private static float smooth(float lo, float hi, float x) {
+        float v = V3.clamp((x - lo) / (hi - lo), 0, 1);
+        return v * v * (3 - 2 * v);
+    }
+
+    private float noise() {
+        seed = seed * 1664525 + 1013904223;
+        return seed / 2147483648f;
+    }
+
+    /** A phase that goes round from 0 to 1. */
+    private static float wrap(float p) {
+        return p >= 1 ? p - 1 : p;
     }
 }

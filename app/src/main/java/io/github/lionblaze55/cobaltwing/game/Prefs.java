@@ -34,9 +34,6 @@ public final class Prefs {
 
     public int currentShip = 1;
     public final Loadout[] hangar = new Loadout[ShipClass.PLAYABLE];
-    /** Loadouts kept under a name, for any ship. */
-    record Saved(String name, Loadout fit) {}
-
     static final int MOST_SAVED = 5; // For each ship
     final ArrayList<Saved> saved = new ArrayList<>();
     /** The name of the saved loadout each ship was last fitted from, or nothing. */
@@ -48,6 +45,11 @@ public final class Prefs {
     int dailyBest, dailyStreak;
     int resets; // Guns reset on time so far: the first few come with instructions.
     static final int AWARD_COUNT = 8;
+
+    /** Loadouts kept under a name, for any ship. */
+    record Saved(String name, Loadout fit) {}
+
+    // ---- Asking about it ----
 
     int awardsHeld() {
         return Integer.bitCount(awards & ((1 << AWARD_COUNT) - 1));
@@ -68,12 +70,15 @@ public final class Prefs {
         return find(ship, from[ship]);
     }
 
+    // ---- Reading the save ----
+
     /** Whether some text is a save of this game, and not just any file. */
     static boolean isSave(String text) {
         Lines s = new Lines(text);
         return s.has("save") && s.has("control") && s.has("load0");
     }
 
+    /** Reads a save. What is missing or makes no sense keeps its standard value, so older saves work. */
     void read(String text) {
         for (int i = 0; i < hangar.length; i++) {
             hangar[i] = Loadout.standard(i);
@@ -89,6 +94,7 @@ public final class Prefs {
         readShips(s, old);
     }
 
+    /** Names and limits of the settings. write has the same names. */
     private void readSettings(Lines s) {
         control = s.number("control", control, CTRL_TILT, CTRL_TOUCH);
         sensitivity = s.number("sens", sensitivity, .5f, 1.75f);
@@ -116,6 +122,7 @@ public final class Prefs {
         difficulty = s.number("difficulty", difficulty, 0, 2);
     }
 
+    /** Medals, records and awards. */
     private void readProgress(Lines s, boolean old) {
         totalKills = s.number("kills", 0, 0, Integer.MAX_VALUE);
         awards = s.number("awards", 0, 0, Integer.MAX_VALUE);
@@ -172,6 +179,58 @@ public final class Prefs {
         return mission == 1 ? 0 : mission >= Mission.FIRST ? mission - 2 : -1;
     }
 
+    /**
+     * The lines of a save. A value that can't be read falls back to its default on its own, so one bad line never costs
+     * the rest.
+     */
+    private static final class Lines {
+        private final HashMap<String, String> map = new HashMap<>();
+
+        Lines(String text) {
+            for (String line : text.split("\r?\n")) {
+                int e = line.indexOf('=');
+                if (e > 0) {
+                    map.put(line.substring(0, e), line.substring(e + 1));
+                }
+            }
+        }
+
+        boolean has(String name) {
+            return map.containsKey(name);
+        }
+
+        String get(String name, String other) {
+            String v = map.get(name);
+            return v == null ? other : v;
+        }
+
+        boolean on(String name, boolean other) {
+            String v = map.get(name);
+            return "1".equals(v) || other && !"0".equals(v);
+        }
+
+        int number(String name, int other, int min, int max) {
+            try {
+                return Math.max(
+                        min, Math.min(max, Integer.parseInt(get(name, "").trim())));
+            } catch (NumberFormatException e) {
+                return other;
+            }
+        }
+
+        float number(String name, float other, float min, float max) {
+            try {
+                float v = Float.parseFloat(get(name, "").trim());
+                return Float.isNaN(v) ? other : V3.clamp(v, min, max);
+            } catch (NumberFormatException e) {
+                return other;
+            }
+        }
+    }
+
+    // ---- Writing it ----
+
+    /** Everything as lines of name=value. */
     String write() {
         StringBuilder s = new StringBuilder();
         put(s, "save", 2);
@@ -222,54 +281,5 @@ public final class Prefs {
                 .append('=')
                 .append(value instanceof Boolean ? (Boolean) value ? 1 : 0 : value)
                 .append('\n');
-    }
-
-    /**
-     * The lines of a save. A value that can't be read falls back to its default on its own, so one bad line never costs
-     * the rest.
-     */
-    private static final class Lines {
-        private final HashMap<String, String> map = new HashMap<>();
-
-        Lines(String text) {
-            for (String line : text.split("\r?\n")) {
-                int e = line.indexOf('=');
-                if (e > 0) {
-                    map.put(line.substring(0, e), line.substring(e + 1));
-                }
-            }
-        }
-
-        boolean has(String name) {
-            return map.containsKey(name);
-        }
-
-        String get(String name, String other) {
-            String v = map.get(name);
-            return v == null ? other : v;
-        }
-
-        boolean on(String name, boolean other) {
-            String v = map.get(name);
-            return "1".equals(v) || other && !"0".equals(v);
-        }
-
-        int number(String name, int other, int min, int max) {
-            try {
-                return Math.max(
-                        min, Math.min(max, Integer.parseInt(get(name, "").trim())));
-            } catch (NumberFormatException e) {
-                return other;
-            }
-        }
-
-        float number(String name, float other, float min, float max) {
-            try {
-                float v = Float.parseFloat(get(name, "").trim());
-                return Float.isNaN(v) ? other : V3.clamp(v, min, max);
-            } catch (NumberFormatException e) {
-                return other;
-            }
-        }
     }
 }

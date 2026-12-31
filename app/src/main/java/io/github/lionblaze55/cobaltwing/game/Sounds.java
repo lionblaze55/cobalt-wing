@@ -19,6 +19,40 @@ import io.github.lionblaze55.cobaltwing.sound.Synth;
 
 /** Plays the sounds and picks the music for what is happening. */
 final class Sounds extends Part {
+    /** Which battle piece plays in each arena, in the order of Env.ALL. */
+    private static final int[] BATTLE_MUSIC = {
+        Synth.M_INTERCEPT,
+        Synth.M_SLINGSHOT,
+        Synth.M_INTERCEPT,
+        Synth.M_DRIFT,
+        Synth.M_SLINGSHOT,
+        Synth.M_DRIFT,
+        Synth.M_SIEGE,
+        Synth.M_SIEGE
+    };
+
+    /** Who is closing a lock on you, how far along they are, and how long they have held it. */
+    Ship locker;
+
+    float lockerT, lockerHeld, lockerSoundT;
+    float missileWarn, lockSoundT, hurtFlash;
+    private boolean wasLocked;
+
+    private boolean wasBoosting;
+    // What the ship was doing last frame, so a change can be given its sound.
+    float heardShield, heardSpeed, lastGunAt = -9, lastOtherShotAt = -9, lastWhizAt = -9, myLaunchAt = -9;
+    boolean heardAlive = true, heardCloak, heardLowHull, heardVent;
+    int heardButtons, heardNear;
+
+    /** When the railgun's coils tick on the way to a full charge, closer and closer together. */
+    private static final float[] COILS = {0, .24f, .43f, .58f, .7f, .79f, .86f, .92f};
+
+    private float heardCharge;
+    private float lastAimedAt = -9;
+
+    /** In the order of Gun.ALL. */
+    private static final Sound[] GUNS = {Sound.PULSE, Sound.BEAM, Sound.SCATTER, Sound.LANCE};
+
     Sounds(App a) {
         super(a);
     }
@@ -33,17 +67,7 @@ final class Sounds extends Part {
         heardButtons = heardNear = 0;
     }
 
-    /** Which battle piece plays in each arena, in the order of Env.ALL. */
-    private static final int[] BATTLE_MUSIC = {
-        Synth.M_INTERCEPT,
-        Synth.M_SLINGSHOT,
-        Synth.M_INTERCEPT,
-        Synth.M_DRIFT,
-        Synth.M_SLINGSHOT,
-        Synth.M_DRIFT,
-        Synth.M_SIEGE,
-        Synth.M_SIEGE
-    };
+    // ---- Music ----
 
     /** Picks the piece of music for where the player is. How hot a battle piece plays is set in updateAudio. */
     void updateMusic() {
@@ -102,18 +126,7 @@ final class Sounds extends Part {
         synth.muffle = app.screen == App.Screen.PAUSE && app.settings.musicTest < 0 ? 1 : 0;
     }
 
-    /** Who is closing a lock on you, how far along they are, and how long they have held it. */
-    Ship locker;
-
-    float lockerT, lockerHeld, lockerSoundT;
-    float missileWarn, lockSoundT, hurtFlash;
-    private boolean wasLocked;
-
-    private boolean wasBoosting;
-    // What the ship was doing last frame, so a change can be given its sound.
-    float heardShield, heardSpeed, lastGunAt = -9, lastOtherShotAt = -9, lastWhizAt = -9, myLaunchAt = -9;
-    boolean heardAlive = true, heardCloak, heardLowHull, heardVent;
-    int heardButtons, heardNear;
+    // ---- Your own ship ----
 
     /**
      * The sounds that follow from what the ship is doing, rather than from an event: the engine, boost, the
@@ -145,6 +158,7 @@ final class Sounds extends Part {
         enemyLock(dt);
     }
 
+    /** How loud and how high the engine sounds, from throttle, speed and boost. */
     private void engine() {
         synth.engineLevel = me.alive ? .55f + me.throttle * .45f : 0;
         synth.engineBoost = me.alive && me.boosting ? 1 : 0;
@@ -175,6 +189,7 @@ final class Sounds extends Part {
         synth.intensity += (Math.min(1, danger) - synth.intensity) * Math.min(1, dt * .8f);
     }
 
+    /** The shield breaking and coming back, the guns cooking off, the alarm when the hull is low, and bumps. */
     private void shieldAndHull() {
         if (heardShield > 0 && me.shield <= 0) {
             synth.play(Sound.SHIELD_DOWN, .8f);
@@ -223,6 +238,46 @@ final class Sounds extends Part {
         }
     }
 
+    /** Your own lock: pips that climb as it closes, and a chime once it holds. */
+    private void ownLock(float dt) {
+        lockSoundT -= dt;
+        if (me.alive && me.lockT > 0 && me.lockT < 1 && lockSoundT <= 0) {
+            lockSoundT = .32f - me.lockT * .22f;
+            synth.play(Sound.LOCK, .5f, 0, 1 + me.lockT * .25f);
+        }
+        boolean locked = me.alive && me.lockT >= 1;
+        if (locked && !wasLocked) {
+            synth.play(Sound.LOCKED, .7f);
+        }
+        wasLocked = locked;
+    }
+
+    /** Your own railgun charging, and the hum of someone else's that is pointed at you. */
+    private void railCharge() {
+        for (int i = 0; i < COILS.length; i++) {
+            if (me.charge > COILS[i] * Secondary.CHARGE && heardCharge <= COILS[i] * Secondary.CHARGE) {
+                synth.play(Sound.COIL, .4f + .03f * i, 0, .8f + .1f * i);
+            }
+        }
+        if (me.charge >= Secondary.CHARGE && heardCharge < Secondary.CHARGE) {
+            synth.play(Sound.CHARGED, .6f);
+            buzz(20);
+        }
+        heardCharge = me.charge;
+        for (Ship s : world.ships) {
+            if (s.team != me.team && s.alive && me.alive && s.charge > .1f && app.time - lastAimedAt > .3f) {
+                V3 to = me.pos.minus(s.pos);
+                float d = to.len();
+                if (to.dot(s.rot.forward()) > d * .97f) {
+                    lastAimedAt = app.time;
+                    synth.play(Sound.COIL, .5f, V3.clamp(-to.dot(scene.camera.right) / d, -1, 1), .7f + .5f * s.charge);
+                }
+            }
+        }
+    }
+
+    // ---- What comes at you ----
+
     /** Enemy shots passing close by. */
     private void nearMisses() {
         int near = 0;
@@ -238,20 +293,6 @@ final class Sounds extends Part {
             lastWhizAt = app.time;
         }
         heardNear = near;
-    }
-
-    /** Your own lock: pips that climb as it closes, and a chime once it holds. */
-    private void ownLock(float dt) {
-        lockSoundT -= dt;
-        if (me.alive && me.lockT > 0 && me.lockT < 1 && lockSoundT <= 0) {
-            lockSoundT = .32f - me.lockT * .22f;
-            synth.play(Sound.LOCK, .5f, 0, 1 + me.lockT * .25f);
-        }
-        boolean locked = me.alive && me.lockT >= 1;
-        if (locked && !wasLocked) {
-            synth.play(Sound.LOCKED, .7f);
-        }
-        wasLocked = locked;
     }
 
     /** The harsh alarm while a missile is on its way to you. */
@@ -290,36 +331,7 @@ final class Sounds extends Part {
         }
     }
 
-    /** When the railgun's coils tick on the way to a full charge, closer and closer together. */
-    private static final float[] COILS = {0, .24f, .43f, .58f, .7f, .79f, .86f, .92f};
-
-    private float heardCharge;
-
-    /** Your own railgun charging, and the hum of someone else's that is pointed at you. */
-    private void railCharge() {
-        for (int i = 0; i < COILS.length; i++) {
-            if (me.charge > COILS[i] * Secondary.CHARGE && heardCharge <= COILS[i] * Secondary.CHARGE) {
-                synth.play(Sound.COIL, .4f + .03f * i, 0, .8f + .1f * i);
-            }
-        }
-        if (me.charge >= Secondary.CHARGE && heardCharge < Secondary.CHARGE) {
-            synth.play(Sound.CHARGED, .6f);
-            buzz(20);
-        }
-        heardCharge = me.charge;
-        for (Ship s : world.ships) {
-            if (s.team != me.team && s.alive && me.alive && s.charge > .1f && app.time - lastAimedAt > .3f) {
-                V3 to = me.pos.minus(s.pos);
-                float d = to.len();
-                if (to.dot(s.rot.forward()) > d * .97f) {
-                    lastAimedAt = app.time;
-                    synth.play(Sound.COIL, .5f, V3.clamp(-to.dot(scene.camera.right) / d, -1, 1), .7f + .5f * s.charge);
-                }
-            }
-        }
-    }
-
-    private float lastAimedAt = -9;
+    // ---- What happens in the world ----
 
     /** The sounds of things that happen in the world, placed left or right and quieter with distance. */
     void reactToEvents() {
@@ -369,9 +381,7 @@ final class Sounds extends Part {
         return id >= 0 && id < world.ships.size() ? world.ships.get(id) : null;
     }
 
-    /** In the order of Gun.ALL. */
-    private static final Sound[] GUNS = {Sound.PULSE, Sound.BEAM, Sound.SCATTER, Sound.LANCE};
-
+    /** Somebody fired. d is how far away, g how loud that makes it, and pan which side it comes from. */
     private void gunshot(Event e, Ship by, float d, float g, float pan) {
         int kind = e.b & 15, team = (e.b >> 4) & 15;
         if (e.a == me.id) {
@@ -399,6 +409,7 @@ final class Sounds extends Part {
             }
         }
     }
+
     /** Bigger enemies fire deeper: drones yap, hunters and aces bark, turrets thud. by is null for a turret. */
     private static float enemyPitch(Ship by) {
         if (by == null) {
@@ -412,6 +423,7 @@ final class Sounds extends Part {
         return by.ace ? pitch * .85f : pitch;
     }
 
+    /** Something hit something. The kinds are in Event. */
     private void hit(Event e, float d, float g, float pan) {
         if (e.a >= Event.HIT_SHIP && e.b == me.id) {
             // Something hit me: the shield takes it with a buzz, the hull with a crunch.
@@ -437,6 +449,7 @@ final class Sounds extends Part {
         }
     }
 
+    /** The crack of a railgun. */
     private void rail(Event e, float g, float pan) {
         boolean mine = e.a == me.id;
         if (mine) {
@@ -449,6 +462,7 @@ final class Sounds extends Part {
         synth.play(Sound.RAIL, mine ? 1 : g * .7f, mine ? 0 : pan, e.b == 1 ? .88f : 1);
     }
 
+    /** A missile or torpedo leaving its pylon. */
     private void launch(Event e, float g, float pan) {
         boolean mine = e.a == me.id;
         if (mine) {
@@ -459,20 +473,6 @@ final class Sounds extends Part {
                 mine ? .9f : g * .5f,
                 mine ? 0 : pan,
                 e.b == Secondary.ANTIMATTER ? .8f : 1);
-    }
-
-    private void round(Event e) {
-        if (e.a == Event.ROUND_START) {
-            app.hud.status("FIGHT");
-        } else if (e.a == Event.ROUND_DRAWN) {
-            app.hud.status("ROUND DRAWN");
-        } else {
-            app.hud.status(e.a == me.team ? "YOU TAKE THE ROUND" : "ROUND LOST");
-        }
-        synth.play(e.a == Event.ROUND_START ? Sound.LOCKED : e.a == me.team ? Sound.AWARD : Sound.EDGE, .8f);
-        if (e.a == Event.ROUND_START) {
-            scene.camera.snap(me);
-        }
     }
 
     /** Something was shot down: a ship, or a body such as a turret or an engine. by is null for a crash. */
@@ -507,6 +507,21 @@ final class Sounds extends Part {
                 body != null && body.kind == Body.CAPITAL);
         if (mine && ship != null && ship.team != me.team) {
             app.hud.awards.countKill();
+        }
+    }
+
+    /** A duel's round starts or ends. */
+    private void round(Event e) {
+        if (e.a == Event.ROUND_START) {
+            app.hud.status("FIGHT");
+        } else if (e.a == Event.ROUND_DRAWN) {
+            app.hud.status("ROUND DRAWN");
+        } else {
+            app.hud.status(e.a == me.team ? "YOU TAKE THE ROUND" : "ROUND LOST");
+        }
+        synth.play(e.a == Event.ROUND_START ? Sound.LOCKED : e.a == me.team ? Sound.AWARD : Sound.EDGE, .8f);
+        if (e.a == Event.ROUND_START) {
+            scene.camera.snap(me);
         }
     }
 }

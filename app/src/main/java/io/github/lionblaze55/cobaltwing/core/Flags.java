@@ -10,6 +10,7 @@ public final class Flags {
         this.world = world;
     }
 
+    /** Takes, returns or captures a flag, if the ship is close enough to one. */
     void ship(Ship s) {
         int enemyFlag = 1 - s.team, own = s.team;
         if (carrier[enemyFlag] < 0 && s.pos.dist(pos[enemyFlag]) < 28) {

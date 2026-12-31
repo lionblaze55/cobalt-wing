@@ -31,6 +31,25 @@ abstract class Part {
 
     Ship me;
 
+    /**
+     * How loud the two menu sounds play. They are heard more than any other sound, so they stay well under the rest.
+     */
+    static final float TAP_VOL = .3f, CONFIRM_VOL = .38f;
+
+    /** The height of a row in a list and the gap under it, and of the buttons along the bottom and where they start. */
+    static final float ROW = 36, STEP = ROW + 5, BAR = 44;
+
+    int sliderTouch = -1;
+
+    /** A row was tapped, and the setting it stands for has to be saved once it is changed. */
+    boolean dirty;
+
+    private static final String[] MEDALS = {"BRONZE", "SILVER", "GOLD"},
+            MEDAL_FOR = {"Complete the mission.", "Lose no ships.", "Also keep half your hull, on Pilot or Ace."};
+
+    static final int[] TEAM_COLOR = {0xA0C8FF, 0xFF9A90};
+    static final String[] TEAM_NAME = {"BLUE", "RED"};
+
     Part(App a) {
         app = a;
         plat = a.plat;
@@ -49,23 +68,39 @@ abstract class Part {
         touches = new ArrayList<>();
     }
 
-    void save() {
-        plat.writeSave(prefs.write());
-    }
+    // ---- What every part can do ----
 
     /** A match has started: forget the last one. */
     void begin() {}
 
+    void save() {
+        plat.writeSave(prefs.write());
+    }
+
+    void saveIfDirty() {
+        if (dirty) {
+            dirty = false;
+            save();
+        }
+    }
+
+    /** Vibrates, if the setting is on. */
     void buzz(int ms) {
         if (prefs.vibration) {
             plat.vibrate(ms);
         }
     }
 
-    /**
-     * How loud the two menu sounds play. They are heard more than any other sound, so they stay well under the rest.
-     */
-    static final float TAP_VOL = .3f, CONFIRM_VOL = .38f;
+    /** Playing with other phones, where nobody can stop the clock. */
+    boolean shared() {
+        return app.net.host != null || app.net.client != null;
+    }
+
+    boolean tilting() {
+        return prefs.control == Prefs.CTRL_TILT && plat.tilt() != null;
+    }
+
+    // ---- Touch ----
 
     boolean tappedIn(float x, float y, float w, float h) {
         return tappedIn(x, y, w, h, false);
@@ -96,6 +131,7 @@ abstract class Part {
         return false;
     }
 
+    /** Whether a finger is on it right now, to light it up. */
     boolean hovering(float x, float y, float w, float h) {
         for (Touch t : touches) {
             if (t.down && t.x >= x && t.x <= x + w && t.y >= y && t.y <= y + h) {
@@ -105,23 +141,18 @@ abstract class Part {
         return false;
     }
 
-    /** Flat button with two cut corners. Primary buttons are filled with their color. */
-    boolean button(String label, float x, float y, float w, float h, int color, boolean primary) {
-        drawButton(label, x, y, w, h, color, primary, hovering(x, y, w, h));
-        return tappedIn(x, y, w, h, primary);
-    }
+    // ---- Where things go ----
 
     /** How far menus stay from the sides. Long phones have a camera hole there. */
     float edge() {
         return ui.w > 700 ? 34 : 14;
     }
 
-    /** The height of a row in a list and the gap under it, and of the buttons along the bottom and where they start. */
-    static final float ROW = 36, STEP = ROW + 5, BAR = 44;
-
     float barY() {
         return ui.h - BAR - 10;
     }
+
+    // ---- The top of a screen ----
 
     /** The top of every menu: its name and a way back, which Android's back button also takes. True if it was taken. */
     boolean header(String title, boolean back, App.Screen backTo) {
@@ -143,17 +174,12 @@ abstract class Part {
         ui.text(s, ui.w - edge(), 19, 7.5f, color, 1, 2);
     }
 
-    void drawButton(String label, float x, float y, float w, float h, int color, boolean primary, boolean press) {
-        float c = Math.min(8, h * .28f);
-        if (primary) {
-            ui.plate(x, y, w, h, c, press ? Ui.mix(color, 0xFFFFFF, .3f) : color, .94f);
-        } else {
-            ui.plate(x, y, w, h, c, press ? Ui.PRESSED : Ui.PANEL, press ? .95f : .8f);
-            ui.plateLine(x, y, w, h, c, 1, color, press ? 1 : .7f);
-        }
-        float size = Math.min(Math.min(h * .32f, 20), Math.max(7, Ui.fit(label, 99, w - 16)));
-        // Dark lettering on the filled buttons: it reads better than white on blue or amber.
-        ui.textT(label, x + w / 2, y + h / 2 - size / 2, size, primary ? 0x041226 : Ui.INK, 1, 1, primary ? 1.25f : 1);
+    // ---- Buttons and rows ----
+
+    /** Flat button with two cut corners. Primary buttons are filled with their color. */
+    boolean button(String label, float x, float y, float w, float h, int color, boolean primary) {
+        drawButton(label, x, y, w, h, color, primary, hovering(x, y, w, h));
+        return tappedIn(x, y, w, h, primary);
     }
 
     /** A button that is grayed out when there is nothing for it to do. */
@@ -166,19 +192,36 @@ abstract class Part {
         return false;
     }
 
-    /** The box of a popup and its title, over a dimmed screen. */
-    void popupBox(String title, float x, float y, float w, float h) {
-        ui.rect(0, 0, ui.w, ui.h, Ui.SHADE, .72f);
-        ui.plate(x, y, w, h, 12, Ui.BOX, .98f);
-        ui.plateLine(x, y, w, h, 12, 1, Ui.COBALT, .9f);
-        ui.text(title, x + 20, y + 20, Ui.fit(title, 15, w - 40), Ui.INK, 1, 0);
+    /**
+     * The buttons along the bottom. The last one is the way on, the first the way out, which Android's back button also
+     * takes.
+     */
+    int buttons(boolean back, String... names) {
+        float gap = 8,
+                w = Math.min(170, (ui.w - 24 - gap * (names.length - 1)) / names.length),
+                x = ui.w / 2 - (w * names.length + gap * (names.length - 1)) / 2;
+        int hit = back ? 0 : -1;
+        for (int i = 0; i < names.length; i++) {
+            boolean on = i == names.length - 1 && names.length > 1 && !names[i].startsWith("CANCEL");
+            if (button(names[i], x + i * (w + gap), barY(), w, BAR, on ? Ui.AMBER : Ui.COBALT, on)) {
+                hit = i;
+            }
+        }
+        return hit;
     }
 
-    /** What every row in a list lies on: a dark strip with a line under it and a colored edge on the left. */
-    void rowBack(float x, float y, float w, float h, boolean press, int edge) {
-        ui.rect(x, y, w, h, press ? Ui.PRESSED : Ui.PANEL, press ? .9f : .62f);
-        ui.rect(x, y + h - 1, w, 1, Ui.COBALT, press ? 1 : .4f);
-        ui.rect(x, y, 2, h, edge, .9f);
+    /** Draws a button without asking whether it was tapped. */
+    void drawButton(String label, float x, float y, float w, float h, int color, boolean primary, boolean press) {
+        float c = Math.min(8, h * .28f);
+        if (primary) {
+            ui.plate(x, y, w, h, c, press ? Ui.mix(color, 0xFFFFFF, .3f) : color, .94f);
+        } else {
+            ui.plate(x, y, w, h, c, press ? Ui.PRESSED : Ui.PANEL, press ? .95f : .8f);
+            ui.plateLine(x, y, w, h, c, 1, color, press ? 1 : .7f);
+        }
+        float size = Math.min(Math.min(h * .32f, 20), Math.max(7, Ui.fit(label, 99, w - 16)));
+        // Dark lettering on the filled buttons: it reads better than white on blue or amber.
+        ui.textT(label, x + w / 2, y + h / 2 - size / 2, size, primary ? 0x041226 : Ui.INK, 1, 1, primary ? 1.25f : 1);
     }
 
     /** Label on the left, current value on the right. */
@@ -193,7 +236,12 @@ abstract class Part {
         return tappedIn(x, y, w, h);
     }
 
-    int sliderTouch = -1;
+    /** What every row in a list lies on: a dark strip with a line under it and a colored edge on the left. */
+    void rowBack(float x, float y, float w, float h, boolean press, int edge) {
+        ui.rect(x, y, w, h, press ? Ui.PRESSED : Ui.PANEL, press ? .9f : .62f);
+        ui.rect(x, y + h - 1, w, 1, Ui.COBALT, press ? 1 : .4f);
+        ui.rect(x, y, 2, h, edge, .9f);
+    }
 
     /** Draggable slider. Returns the new value, and saves when the finger lifts. */
     float slider(String label, String value, float v, float min, float max, float x, float y, float w, float h) {
@@ -234,15 +282,15 @@ abstract class Part {
         return !on;
     }
 
-    /** A row was tapped, and the setting it stands for has to be saved once it is changed. */
-    boolean dirty;
-
-    void saveIfDirty() {
-        if (dirty) {
-            dirty = false;
-            save();
-        }
+    /** The box of a popup and its title, over a dimmed screen. */
+    void popupBox(String title, float x, float y, float w, float h) {
+        ui.rect(0, 0, ui.w, ui.h, Ui.SHADE, .72f);
+        ui.plate(x, y, w, h, 12, Ui.BOX, .98f);
+        ui.plateLine(x, y, w, h, 12, 1, Ui.COBALT, .9f);
+        ui.text(title, x + 20, y + 20, Ui.fit(title, 15, w - 40), Ui.INK, 1, 0);
     }
+
+    // ---- Rows that more than one screen has ----
 
     // Rows that more than one screen has.
     void shipRow(float x, float y, float w) {
@@ -251,6 +299,7 @@ abstract class Part {
         }
     }
 
+    /** The row that switches between CADET, PILOT and ACE. */
     void difficultyRow(float x, float y, float w) {
         if (row("DIFFICULTY", Difficulty.ALL[prefs.difficulty].name, x, y, w, ROW)) {
             prefs.difficulty = (prefs.difficulty + 1) % 3;
@@ -258,8 +307,6 @@ abstract class Part {
         }
     }
 
-    private static final String[] MEDALS = {"BRONZE", "SILVER", "GOLD"},
-            MEDAL_FOR = {"Complete the mission.", "Lose no ships.", "Also keep half your hull, on Pilot or Ace."};
     /**
      * What each medal takes, lit up to the one that was earned: a line each where there is room, two where there is
      * not. Returns where it ends.
@@ -285,42 +332,12 @@ abstract class Part {
         return y;
     }
 
-    /** Playing with other phones, where nobody can stop the clock. */
-    boolean shared() {
-        return app.net.host != null || app.net.client != null;
-    }
-
     static int medalColor(int m) {
         return m == 3 ? 0xFFD54A : m == 2 ? 0xC8D4E0 : 0xC9803F;
     }
 
-    boolean tilting() {
-        return prefs.control == Prefs.CTRL_TILT && plat.tilt() != null;
-    }
-
-    static final int[] TEAM_COLOR = {0xA0C8FF, 0xFF9A90};
-    static final String[] TEAM_NAME = {"BLUE", "RED"};
-
     static String clock(float t) {
         int s = Math.max(0, (int) t);
         return s / 60 + ":" + (s % 60 < 10 ? "0" : "") + s % 60;
-    }
-
-    /**
-     * The buttons along the bottom. The last one is the way on, the first the way out, which Android's back button also
-     * takes.
-     */
-    int buttons(boolean back, String... names) {
-        float gap = 8,
-                w = Math.min(170, (ui.w - 24 - gap * (names.length - 1)) / names.length),
-                x = ui.w / 2 - (w * names.length + gap * (names.length - 1)) / 2;
-        int hit = back ? 0 : -1;
-        for (int i = 0; i < names.length; i++) {
-            boolean on = i == names.length - 1 && names.length > 1 && !names[i].startsWith("CANCEL");
-            if (button(names[i], x + i * (w + gap), barY(), w, BAR, on ? Ui.AMBER : Ui.COBALT, on)) {
-                hit = i;
-            }
-        }
-        return hit;
     }
 }

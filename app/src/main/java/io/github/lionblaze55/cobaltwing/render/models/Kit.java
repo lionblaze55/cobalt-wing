@@ -48,6 +48,8 @@ public final class Kit {
     private float[] t;
     private boolean mirrored;
 
+    // ---- Colors ----
+
     static float[] c(float r, float g, float b) {
         return new float[] {r, g, b, 0};
     }
@@ -57,6 +59,17 @@ public final class Kit {
     }
 
     /**
+     * Paints each facet of a shell in one color, from the top down. The last color is for all that are left, and for the
+     * ends.
+     */
+    Paint stripes(float[]... colors) {
+        int rest = colors.length - 1;
+        return (x, y, z) -> colors[facet < 0 || facet > rest ? rest : facet];
+    }
+
+    // ---- Cross-sections ----
+
+    /**
      * A cross-section of a body: z, half width, height above and below the center line, center height, squareness (2 is
      * an ellipse).
      */
@@ -64,13 +77,14 @@ public final class Kit {
         return new float[] {z, w, top, bottom, y, square};
     }
 
-    /**
-     * Paints each facet of a shell in one color, from the top down. The last color is for all that are left, and for the
-     * ends.
-     */
-    Paint stripes(float[]... colors) {
-        int rest = colors.length - 1;
-        return (x, y, z) -> colors[facet < 0 || facet > rest ? rest : facet];
+    /** A cross-section for shell(): z, half width, height above and below the center line, center height. */
+    static float[] h(float z, float w, float top, float bottom, float y) {
+        return new float[] {z, w, top, bottom, y};
+    }
+
+    /** A section of a blade: x, y, z of the leading and trailing edge, half thickness. */
+    static float[] b(float x, float y, float lead, float trail, float thick) {
+        return new float[] {x, y, lead, trail, thick};
     }
 
     /** Adds a thin band of cross-sections at each z, so a seam can be painted there. */
@@ -107,6 +121,7 @@ public final class Kit {
         return out.toArray(new float[0][]);
     }
 
+    /** Whether z is on one of the seams. */
     static boolean on(float z, float... at) {
         for (float a : at) {
             if (Math.abs(z - a) < SEAM) {
@@ -116,22 +131,7 @@ public final class Kit {
         return false;
     }
 
-    /** A cross-section for shell(): z, half width, height above and below the center line, center height. */
-    static float[] h(float z, float w, float top, float bottom, float y) {
-        return new float[] {z, w, top, bottom, y};
-    }
-
-    /** A section of a blade: x, y, z of the leading and trailing edge, half thickness. */
-    static float[] b(float x, float y, float lead, float trail, float thick) {
-        return new float[] {x, y, lead, trail, thick};
-    }
-
-    /** Faces are turned to point away from this spot (or toward it, with inward set). */
-    void ref(float x, float y, float z) {
-        rx = x;
-        ry = y;
-        rz = z;
-    }
+    // ---- Turning and moving what follows ----
 
     /**
      * Until reset(), everything is built in its own frame: its X, Y and Z axes point along ax, ay and az, and its
@@ -168,73 +168,21 @@ public final class Kit {
         mirrored = false;
     }
 
-    private void v(float[] p, float[] col) {
-        if (n + 7 > d.length) {
-            d = Arrays.copyOf(d, d.length * 2);
-            cr = Arrays.copyOf(cr, cr.length * 2);
-        }
-        cr[n / 7] = crease;
-        if (t == null) {
-            d[n++] = p[0];
-            d[n++] = p[1];
-            d[n++] = p[2];
-        } else {
-            for (int r = 0; r < 12; r += 4) {
-                d[n++] = t[r] * p[0] + t[r + 1] * p[1] + t[r + 2] * p[2] + t[r + 3];
-            }
-        }
-        d[n++] = col[0];
-        d[n++] = col[1];
-        d[n++] = col[2];
-        d[n++] = col[3];
+    /** Faces are turned to point away from this spot (or toward it, with inward set). */
+    void ref(float x, float y, float z) {
+        rx = x;
+        ry = y;
+        rz = z;
     }
 
-    void tri(float[] a, float[] b, float[] q, float[] col) {
-        float ux = b[0] - a[0],
-                uy = b[1] - a[1],
-                uz = b[2] - a[2],
-                vx = q[0] - a[0],
-                vy = q[1] - a[1],
-                vz = q[2] - a[2];
-        float nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
-        if (nx * nx + ny * ny + nz * nz < 1e-12f) {
-            return;
-        }
-        float mx = (a[0] + b[0] + q[0]) / 3 - rx,
-                my = (a[1] + b[1] + q[1]) / 3 - ry,
-                mz = (a[2] + b[2] + q[2]) / 3 - rz;
-        boolean flip = (nx * mx + ny * my + nz * mz < 0) != inward;
-        if (mirrored) {
-            flip = !flip;
-        }
-        v(a, col);
-        if (flip) {
-            v(q, col);
-            v(b, col);
-        } else {
-            v(b, col);
-            v(q, col);
-        }
-    }
-
-    void quad(float[] a, float[] b, float[] q, float[] e, float[] col) {
-        tri(a, b, q, col);
-        tri(a, q, e, col);
-    }
-
-    private static float[] ring(float xo, float[] st, int k, int sides) {
-        double t = (k + .5) * 2 * Math.PI / sides;
-        float co = (float) Math.cos(t), si = (float) Math.sin(t), e = 2 / st[5];
-        float cx = Math.signum(co) * (float) Math.pow(Math.abs(co), e),
-                cy = Math.signum(si) * (float) Math.pow(Math.abs(si), e);
-        return new float[] {xo + st[1] * cx, st[4] + (cy > 0 ? st[2] : st[3]) * cy, st[0]};
-    }
+    // ---- Hulls ----
 
     /** A solid, rounded skin through cross-sections along Z, centered on x = xo. */
     void body(float xo, float[][] st, int sides, Paint p) {
         body(xo, st, sides, p, true, true);
     }
 
+    /** The same, choosing which ends are closed. */
     void body(float xo, float[][] st, int sides, Paint p, boolean capFront, boolean capBack) {
         float[][][] r = new float[st.length][sides][];
         for (int i = 0; i < st.length; i++) {
@@ -254,6 +202,7 @@ public final class Kit {
         shell(xo, half, st, p, true, true);
     }
 
+    /** The same, choosing which ends are closed. */
     void shell(float xo, float[][] half, float[][] st, Paint p, boolean capFront, boolean capBack) {
         int m = half.length, sides = m * 2;
         float[][][] r = new float[st.length][sides][];
@@ -271,6 +220,7 @@ public final class Kit {
         crease = keep;
     }
 
+    /** Stretches a skin over rows of points, and closes the ends. m is half the sides of a shell, or -1. */
     private void skin(float xo, float[][][] r, float[][] st, Paint p, boolean capFront, boolean capBack, int m) {
         int sides = r[0].length;
         for (int i = 0; i + 1 < st.length; i++) {
@@ -314,54 +264,15 @@ public final class Kit {
         frontCap = backCap = null;
     }
 
-    void tube(float x, float y, float z0, float z1, float r0, float r1, int sides, final float[] col) {
-        body(x, new float[][] {s(z0, r0, r0, r0, y, 2), s(z1, r1, r1, r1, y, 2)}, sides, (px, py, pz) -> col);
+    private static float[] ring(float xo, float[] st, int k, int sides) {
+        double t = (k + .5) * 2 * Math.PI / sides;
+        float co = (float) Math.cos(t), si = (float) Math.sin(t), e = 2 / st[5];
+        float cx = Math.signum(co) * (float) Math.pow(Math.abs(co), e),
+                cy = Math.signum(si) * (float) Math.pow(Math.abs(si), e);
+        return new float[] {xo + st[1] * cx, st[4] + (cy > 0 ? st[2] : st[3]) * cy, st[0]};
     }
 
-    /**
-     * A ring around a line along Z through (x, y): an outer skin from radius a0 at z0 to a1 at z1, a hole of radius
-     * hole through it, and a rim at each end.
-     */
-    void hoop(
-            float x,
-            float y,
-            float z0,
-            float z1,
-            float a0,
-            float a1,
-            float hole,
-            int sides,
-            float[] outer,
-            float[] inner,
-            float[] rim) {
-        for (int k = 0; k < sides; k++) {
-            double t0 = k * 2 * Math.PI / sides, t1 = (k + 1) * 2 * Math.PI / sides;
-            float c0 = (float) Math.cos(t0),
-                    s0 = (float) Math.sin(t0),
-                    c1 = (float) Math.cos(t1),
-                    s1 = (float) Math.sin(t1);
-            float[] of0 = {x + c0 * a0, y + s0 * a0, z0},
-                    of1 = {x + c1 * a0, y + s1 * a0, z0},
-                    ob0 = {x + c0 * a1, y + s0 * a1, z1},
-                    ob1 = {x + c1 * a1, y + s1 * a1, z1};
-            float[] if0 = {x + c0 * hole, y + s0 * hole, z0},
-                    if1 = {x + c1 * hole, y + s1 * hole, z0},
-                    ib0 = {x + c0 * hole, y + s0 * hole, z1},
-                    ib1 = {x + c1 * hole, y + s1 * hole, z1};
-            ref(x, y, (z0 + z1) / 2);
-            quad(of0, of1, ob1, ob0, outer);
-            inward = true;
-            quad(if0, if1, ib1, ib0, inner);
-            inward = false;
-            float keep = crease;
-            crease = .95f;
-            ref(x, y, z0 + 9);
-            quad(of0, of1, if1, if0, rim);
-            ref(x, y, z1 - 9);
-            quad(ob0, ob1, ib1, ib0, rim);
-            crease = keep;
-        }
-    }
+    // ---- Wings and plates ----
 
     /**
      * A wing, fin or claw through any number of sections from root to tip: {x, y, z of the leading edge, z of the
@@ -424,6 +335,7 @@ public final class Kit {
         }
     }
 
+    /** The middle of one or two rows of points. */
     private static float[] middle(float[][] a, float[][] b) {
         float[] m = new float[3];
         for (float[] q : a) {
@@ -443,14 +355,6 @@ public final class Kit {
         m[1] /= count;
         m[2] /= count;
         return m;
-    }
-
-    /** Closes a blade's end. The reference spot is still the middle of the piece next to it. */
-    private void cap(float[][] q, float[] col) {
-        float[] m = middle(q, null);
-        for (int k = 0; k < q.length; k++) {
-            tri(m, q[k], q[(k + 1) % q.length], col);
-        }
     }
 
     /**
@@ -485,6 +389,17 @@ public final class Kit {
         crease = keep;
     }
 
+    /** Closes a blade's end. The reference spot is still the middle of the piece next to it. */
+    private void cap(float[][] q, float[] col) {
+        float[] m = middle(q, null);
+        for (int k = 0; k < q.length; k++) {
+            tri(m, q[k], q[(k + 1) % q.length], col);
+        }
+    }
+
+    // ---- Simple shapes ----
+
+    /** A plain box: its middle and half its size. */
     void box(float cx, float cy, float cz, float hx, float hy, float hz, float[] col) {
         ref(cx, cy, cz);
         float[][] q = new float[8][];
@@ -550,6 +465,57 @@ public final class Kit {
         quad(a[0], a[1], a[2], a[3], col);
         quad(b[0], b[1], b[2], b[3], col);
     }
+
+    void tube(float x, float y, float z0, float z1, float r0, float r1, int sides, final float[] col) {
+        body(x, new float[][] {s(z0, r0, r0, r0, y, 2), s(z1, r1, r1, r1, y, 2)}, sides, (px, py, pz) -> col);
+    }
+
+    /**
+     * A ring around a line along Z through (x, y): an outer skin from radius a0 at z0 to a1 at z1, a hole of radius
+     * hole through it, and a rim at each end.
+     */
+    void hoop(
+            float x,
+            float y,
+            float z0,
+            float z1,
+            float a0,
+            float a1,
+            float hole,
+            int sides,
+            float[] outer,
+            float[] inner,
+            float[] rim) {
+        for (int k = 0; k < sides; k++) {
+            double t0 = k * 2 * Math.PI / sides, t1 = (k + 1) * 2 * Math.PI / sides;
+            float c0 = (float) Math.cos(t0),
+                    s0 = (float) Math.sin(t0),
+                    c1 = (float) Math.cos(t1),
+                    s1 = (float) Math.sin(t1);
+            float[] of0 = {x + c0 * a0, y + s0 * a0, z0},
+                    of1 = {x + c1 * a0, y + s1 * a0, z0},
+                    ob0 = {x + c0 * a1, y + s0 * a1, z1},
+                    ob1 = {x + c1 * a1, y + s1 * a1, z1};
+            float[] if0 = {x + c0 * hole, y + s0 * hole, z0},
+                    if1 = {x + c1 * hole, y + s1 * hole, z0},
+                    ib0 = {x + c0 * hole, y + s0 * hole, z1},
+                    ib1 = {x + c1 * hole, y + s1 * hole, z1};
+            ref(x, y, (z0 + z1) / 2);
+            quad(of0, of1, ob1, ob0, outer);
+            inward = true;
+            quad(if0, if1, ib1, ib0, inner);
+            inward = false;
+            float keep = crease;
+            crease = .95f;
+            ref(x, y, z0 + 9);
+            quad(of0, of1, if1, if0, rim);
+            ref(x, y, z1 - 9);
+            quad(ob0, ob1, ib1, ib0, rim);
+            crease = keep;
+        }
+    }
+
+    // ---- Details ----
 
     /** A small lamp. */
     void light(float x, float y, float z, float r, float[] col) {
@@ -632,6 +598,66 @@ public final class Kit {
             tri(mid, ring(x, core, k, sides), ring(x, core, m, sides), hot);
         }
     }
+
+    // ---- Triangles ----
+
+    void quad(float[] a, float[] b, float[] q, float[] e, float[] col) {
+        tri(a, b, q, col);
+        tri(a, q, e, col);
+    }
+
+    /** One triangle, turned to face away from the point ref set. */
+    void tri(float[] a, float[] b, float[] q, float[] col) {
+        float ux = b[0] - a[0],
+                uy = b[1] - a[1],
+                uz = b[2] - a[2],
+                vx = q[0] - a[0],
+                vy = q[1] - a[1],
+                vz = q[2] - a[2];
+        float nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+        if (nx * nx + ny * ny + nz * nz < 1e-12f) {
+            return;
+        }
+        float mx = (a[0] + b[0] + q[0]) / 3 - rx,
+                my = (a[1] + b[1] + q[1]) / 3 - ry,
+                mz = (a[2] + b[2] + q[2]) / 3 - rz;
+        boolean flip = (nx * mx + ny * my + nz * mz < 0) != inward;
+        if (mirrored) {
+            flip = !flip;
+        }
+        v(a, col);
+        if (flip) {
+            v(q, col);
+            v(b, col);
+        } else {
+            v(b, col);
+            v(q, col);
+        }
+    }
+
+    /** Adds one corner, turned and moved as frame says. */
+    private void v(float[] p, float[] col) {
+        if (n + 7 > d.length) {
+            d = Arrays.copyOf(d, d.length * 2);
+            cr = Arrays.copyOf(cr, cr.length * 2);
+        }
+        cr[n / 7] = crease;
+        if (t == null) {
+            d[n++] = p[0];
+            d[n++] = p[1];
+            d[n++] = p[2];
+        } else {
+            for (int r = 0; r < 12; r += 4) {
+                d[n++] = t[r] * p[0] + t[r + 1] * p[1] + t[r + 2] * p[2] + t[r + 3];
+            }
+        }
+        d[n++] = col[0];
+        d[n++] = col[1];
+        d[n++] = col[2];
+        d[n++] = col[3];
+    }
+
+    // ---- The result ----
 
     /**
      * Turns the faces into a mesh. A corner is shaded smoothly with the neighbouring faces that meet it at

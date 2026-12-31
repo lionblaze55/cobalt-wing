@@ -7,179 +7,13 @@ import java.util.Locale;
 
 /** The settings screen, and everything about updates. */
 final class Settings extends Part {
-    Settings(App a) {
-        super(a);
-    }
-
     static final String[] VIEW_NAMES = {"FIRST PERSON", "COCKPIT", "CHASE"}, VIEW_SHORT = {"1ST", "COCKPIT", "CHASE"};
     // Keeps far away from GitHub's limit of 60 requests an hour.
     private static final long CHECK_GAP_MS = 6 * 3600 * 1000L;
     boolean checkedThisRun, askedByHand;
-
-    /**
-     * Looks for an update when the game opens on the title screen. After LATER it stays quiet for six hours. A failed
-     * check is silent.
-     */
-    void autoCheck() {
-        if (checkedThisRun) {
-            return;
-        }
-        checkedThisRun = true;
-        if (prefs.autoUpdate && Math.abs(System.currentTimeMillis() - prefs.lastCheck) > CHECK_GAP_MS) {
-            askedByHand = false;
-            plat.checkForUpdate();
-        }
-    }
-
-    /** The first time the game opens, ask for a callsign: the name other players see. It only asks once. */
-    void askName() {
-        if (prefs.named) {
-            return;
-        }
-        prefs.named = true;
-        if (prefs.callsign.equals("PILOT")) {
-            askCallsign("Choose your callsign", "");
-        }
-        save();
-    }
-
-    boolean updatePopupOpen() {
-        Update.State s = plat.update().state;
-        return s == Update.State.AVAILABLE
-                || s == Update.State.DOWNLOADING
-                || s == Update.State.INSTALLING
-                || s == Update.State.FAILED && askedByHand;
-    }
-
-    private void closeUpdate() {
-        plat.update().state = Update.State.NONE;
-        prefs.lastCheck = System.currentTimeMillis();
-        save();
-    }
-
-    void updatePopup(boolean back) {
-        Update u = plat.update();
-        float W = ui.w, H = ui.h, w = Math.min(520, W - 40), h = 300, x = (W - w) / 2, y = (H - h) / 2, by = y + h - 52;
-        popupBox(u.state == Update.State.FAILED ? "UPDATE FAILED" : "COBALT WING " + u.version + " IS OUT", x, y, w, h);
-        boolean busy = u.state == Update.State.DOWNLOADING || u.state == Update.State.INSTALLING;
-        if (u.state == Update.State.FAILED) {
-            ui.wrapped(u.error, x + 20, y + 56, w - 40, 10, Ui.INK, 1);
-            if (button("CLOSE", x + w - 160, by, 140, 38, Ui.COBALT, true) || back) {
-                u.state = Update.State.NONE;
-            }
-            return;
-        }
-        ui.text("YOU HAVE " + plat.version(), x + 20, y + 44, 8, Ui.DIM, 1, 0);
-        float ny = y + 66, end = by - 20;
-        notes:
-        for (String para : u.notes.split("\n")) {
-            for (String line : Ui.lines(para, w - 40, 8)) {
-                if (ny > end) {
-                    ui.text("MORE IN THE CHANGELOG ON THE WEBSITE", x + 20, ny, 6, Ui.DIM, 1, 0);
-                    break notes;
-                }
-                ui.text(line, x + 20, ny, 8, Ui.INK, 1, 0);
-                ny += 12.5f;
-            }
-            ny += 4;
-        }
-        if (busy) {
-            float p = u.state == Update.State.INSTALLING ? 1 : u.progress, pw = p < 1 ? w - 40 : w - 200;
-            // Android doesn't always say when its installer was left without an answer, so there has to be a way out.
-            if (u.state == Update.State.INSTALLING
-                    && (button("CLOSE", x + w - 160, by, 140, 38, Ui.COBALT, false) || back)) {
-                closeUpdate();
-                return;
-            }
-            ui.text(
-                    p < 1 ? "DOWNLOADING " + Math.round(p * 100) + "%" : "OPENING THE INSTALLER",
-                    x + 20,
-                    by + 2,
-                    8,
-                    Ui.AMBER,
-                    1,
-                    0);
-            ui.rect(x + 20, by + 20, pw, 3, Ui.TRACK, 1);
-            ui.rect(x + 20, by + 20, pw * p, 3, Ui.COBALT, 1);
-            return;
-        }
-        float bw = (w - 56) / 3;
-        if (button("LATER", x + 20, by, bw, 38, Ui.COBALT, false) || back) {
-            closeUpdate();
-        } else if (button("DON'T ASK AGAIN", x + 28 + bw, by, bw, 38, Ui.COBALT, false)) {
-            prefs.autoUpdate = false;
-            closeUpdate();
-        } else if (button("UPDATE", x + 36 + 2 * bw, by, bw, 38, Ui.COBALT, true)) {
-            // From here on a failure has to be told.
-            askedByHand = true;
-            plat.installUpdate();
-        }
-    }
-
-    // ---- The save as a file ----
     private boolean filesOpen;
     /** How the last export or import went. */
     private String fileNote = "";
-
-    boolean popupOpen() {
-        return filesOpen || updatePopupOpen();
-    }
-
-    void popup(boolean back) {
-        if (filesOpen) {
-            filePopup(back);
-        } else {
-            updatePopup(back);
-        }
-    }
-
-    private void filePopup(boolean back) {
-        float W = ui.w, H = ui.h, w = Math.min(480, W - 40), h = 200, x = (W - w) / 2, y = (H - h) / 2, by = y + h - 56;
-        popupBox("SAVE FILE", x, y, w, h);
-        ui.wrapped(
-                "Settings, ships, saved loadouts, medals and records, all in one file. Use it as a backup or to move to"
-                        + " another phone.",
-                x + 20,
-                y + 52,
-                w - 40,
-                9,
-                Ui.INK,
-                1);
-        ui.text(fileNote, x + 20, by - 20, 8, Ui.AMBER, 1, 0);
-        float bw = (w - 56) / 3;
-        if (button("CLOSE", x + 20, by, bw, 38, Ui.COBALT, false) || back) {
-            filesOpen = false;
-        } else if (button("IMPORT", x + 28 + bw, by, bw, 38, Ui.COBALT, false)) {
-            fileNote = "";
-            plat.importFile(this::imported);
-        } else if (button("EXPORT", x + 36 + 2 * bw, by, bw, 38, Ui.COBALT, true)) {
-            fileNote = "";
-            plat.exportFile(
-                    "cobalt-wing-save.txt", prefs.write(), ok -> fileNote = ok ? "EXPORTED." : "NOTHING EXPORTED.");
-        }
-    }
-
-    private void imported(String text) {
-        if (text == null || !Prefs.isSave(text)) {
-            fileNote = text == null ? "NOTHING IMPORTED." : "THAT IS NOT A COBALT WING SAVE.";
-            return;
-        }
-        app.question.ask(
-                "REPLACE EVERYTHING?",
-                "The settings, loadouts and progress on this phone are replaced by the ones in the file.",
-                "REPLACE",
-                () -> {
-                    prefs.read(text);
-                    fileNote = "IMPORTED.";
-                    applyAudio();
-                    plat.setMaxRefresh(prefs.maxRefresh);
-                });
-    }
-
-    void applyAudio() {
-        synth.masterVolume = prefs.volume;
-        synth.musicVolume = prefs.musicVol;
-    }
 
     /** When the stick's size was last changed. */
     private float sizeShown = -9;
@@ -187,6 +21,13 @@ final class Settings extends Part {
     // The piece picked in Settings, or -1.
     int musicTest = -1;
     float musicTestAt;
+    boolean pauseSettings; // The pause menu is showing the settings screen.
+
+    Settings(App a) {
+        super(a);
+    }
+
+    // ---- The screen ----
 
     /** The settings screen: two columns, and a row of buttons under them. */
     void settings(boolean back) {
@@ -328,17 +169,6 @@ final class Settings extends Part {
         }
     }
 
-    private static String percent(float v) {
-        return Math.round(v * 100) + "%";
-    }
-
-    private void askCallsign(String title, String now) {
-        plat.promptText(title, now, s -> {
-            prefs.callsign = Names.pilot(s);
-            save();
-        });
-    }
-
     /** Inverts one axis of whichever control is in use. Tilt and the stick each remember their own. */
     private void invertRow(boolean vertical, float x, float y, float w) {
         boolean t = tilting(),
@@ -366,5 +196,187 @@ final class Settings extends Part {
         save();
     }
 
-    boolean pauseSettings; // The pause menu is showing the settings screen.
+    private static String percent(float v) {
+        return Math.round(v * 100) + "%";
+    }
+
+    void applyAudio() {
+        synth.masterVolume = prefs.volume;
+        synth.musicVolume = prefs.musicVol;
+    }
+
+    // ---- Your name ----
+
+    /** The first time the game opens, ask for a callsign: the name other players see. It only asks once. */
+    void askName() {
+        if (prefs.named) {
+            return;
+        }
+        prefs.named = true;
+        if (prefs.callsign.equals("PILOT")) {
+            askCallsign("Choose your callsign", "");
+        }
+        save();
+    }
+
+    /** Opens Android's box to type a name in. */
+    private void askCallsign(String title, String now) {
+        plat.promptText(title, now, s -> {
+            prefs.callsign = Names.pilot(s);
+            save();
+        });
+    }
+
+    // ---- Boxes over the screen ----
+
+    boolean popupOpen() {
+        return filesOpen || updatePopupOpen();
+    }
+
+    /** Draws whichever box is open. */
+    void popup(boolean back) {
+        if (filesOpen) {
+            filePopup(back);
+        } else {
+            updatePopup(back);
+        }
+    }
+
+    // ---- The save as a file ----
+
+    /** Export or import the save. */
+    private void filePopup(boolean back) {
+        float W = ui.w, H = ui.h, w = Math.min(480, W - 40), h = 200, x = (W - w) / 2, y = (H - h) / 2, by = y + h - 56;
+        popupBox("SAVE FILE", x, y, w, h);
+        ui.wrapped(
+                "Settings, ships, saved loadouts, medals and records, all in one file. Use it as a backup or to move to"
+                        + " another phone.",
+                x + 20,
+                y + 52,
+                w - 40,
+                9,
+                Ui.INK,
+                1);
+        ui.text(fileNote, x + 20, by - 20, 8, Ui.AMBER, 1, 0);
+        float bw = (w - 56) / 3;
+        if (button("CLOSE", x + 20, by, bw, 38, Ui.COBALT, false) || back) {
+            filesOpen = false;
+        } else if (button("IMPORT", x + 28 + bw, by, bw, 38, Ui.COBALT, false)) {
+            fileNote = "";
+            plat.importFile(this::imported);
+        } else if (button("EXPORT", x + 36 + 2 * bw, by, bw, 38, Ui.COBALT, true)) {
+            fileNote = "";
+            plat.exportFile(
+                    "cobalt-wing-save.txt", prefs.write(), ok -> fileNote = ok ? "EXPORTED." : "NOTHING EXPORTED.");
+        }
+    }
+
+    /** What to do with a file the player picked. */
+    private void imported(String text) {
+        if (text == null || !Prefs.isSave(text)) {
+            fileNote = text == null ? "NOTHING IMPORTED." : "THAT IS NOT A COBALT WING SAVE.";
+            return;
+        }
+        app.question.ask(
+                "REPLACE EVERYTHING?",
+                "The settings, loadouts and progress on this phone are replaced by the ones in the file.",
+                "REPLACE",
+                () -> {
+                    prefs.read(text);
+                    fileNote = "IMPORTED.";
+                    applyAudio();
+                    plat.setMaxRefresh(prefs.maxRefresh);
+                });
+    }
+
+    // ---- Updates ----
+
+    /**
+     * Looks for an update when the game opens on the title screen. After LATER it stays quiet for six hours. A failed
+     * check is silent.
+     */
+    void autoCheck() {
+        if (checkedThisRun) {
+            return;
+        }
+        checkedThisRun = true;
+        if (prefs.autoUpdate && Math.abs(System.currentTimeMillis() - prefs.lastCheck) > CHECK_GAP_MS) {
+            askedByHand = false;
+            plat.checkForUpdate();
+        }
+    }
+
+    boolean updatePopupOpen() {
+        Update.State s = plat.update().state;
+        return s == Update.State.AVAILABLE
+                || s == Update.State.DOWNLOADING
+                || s == Update.State.INSTALLING
+                || s == Update.State.FAILED && askedByHand;
+    }
+
+    private void closeUpdate() {
+        plat.update().state = Update.State.NONE;
+        prefs.lastCheck = System.currentTimeMillis();
+        save();
+    }
+
+    /** What is new, and a button to install it. */
+    void updatePopup(boolean back) {
+        Update u = plat.update();
+        float W = ui.w, H = ui.h, w = Math.min(520, W - 40), h = 300, x = (W - w) / 2, y = (H - h) / 2, by = y + h - 52;
+        popupBox(u.state == Update.State.FAILED ? "UPDATE FAILED" : "COBALT WING " + u.version + " IS OUT", x, y, w, h);
+        boolean busy = u.state == Update.State.DOWNLOADING || u.state == Update.State.INSTALLING;
+        if (u.state == Update.State.FAILED) {
+            ui.wrapped(u.error, x + 20, y + 56, w - 40, 10, Ui.INK, 1);
+            if (button("CLOSE", x + w - 160, by, 140, 38, Ui.COBALT, true) || back) {
+                u.state = Update.State.NONE;
+            }
+            return;
+        }
+        ui.text("YOU HAVE " + plat.version(), x + 20, y + 44, 8, Ui.DIM, 1, 0);
+        float ny = y + 66, end = by - 20;
+        notes:
+        for (String para : u.notes.split("\n")) {
+            for (String line : Ui.lines(para, w - 40, 8)) {
+                if (ny > end) {
+                    ui.text("MORE IN THE CHANGELOG ON THE WEBSITE", x + 20, ny, 6, Ui.DIM, 1, 0);
+                    break notes;
+                }
+                ui.text(line, x + 20, ny, 8, Ui.INK, 1, 0);
+                ny += 12.5f;
+            }
+            ny += 4;
+        }
+        if (busy) {
+            float p = u.state == Update.State.INSTALLING ? 1 : u.progress, pw = p < 1 ? w - 40 : w - 200;
+            // Android doesn't always say when its installer was left without an answer, so there has to be a way out.
+            if (u.state == Update.State.INSTALLING
+                    && (button("CLOSE", x + w - 160, by, 140, 38, Ui.COBALT, false) || back)) {
+                closeUpdate();
+                return;
+            }
+            ui.text(
+                    p < 1 ? "DOWNLOADING " + Math.round(p * 100) + "%" : "OPENING THE INSTALLER",
+                    x + 20,
+                    by + 2,
+                    8,
+                    Ui.AMBER,
+                    1,
+                    0);
+            ui.rect(x + 20, by + 20, pw, 3, Ui.TRACK, 1);
+            ui.rect(x + 20, by + 20, pw * p, 3, Ui.COBALT, 1);
+            return;
+        }
+        float bw = (w - 56) / 3;
+        if (button("LATER", x + 20, by, bw, 38, Ui.COBALT, false) || back) {
+            closeUpdate();
+        } else if (button("DON'T ASK AGAIN", x + 28 + bw, by, bw, 38, Ui.COBALT, false)) {
+            prefs.autoUpdate = false;
+            closeUpdate();
+        } else if (button("UPDATE", x + 36 + 2 * bw, by, bw, 38, Ui.COBALT, true)) {
+            // From here on a failure has to be told.
+            askedByHand = true;
+            plat.installUpdate();
+        }
+    }
 }

@@ -31,6 +31,11 @@ final class Score {
     static final int PAD = 0, SUB = 1, BASS = 2, ARP = 3, BELL = 4, LEAD = 5, KICK = 6, SNARE = 7, HAT = 8, LAYERS = 9;
     private static final String LAYER_KEYS = "pubamlksh";
     private static final String NONE = "................";
+    static final Track[] TRACKS = new Track[COUNT];
+
+    private Score() {}
+
+    // ---- How a piece is written ----
 
     static final class Track {
         final String name;
@@ -224,6 +229,7 @@ final class Score {
         }
     }
 
+    /** A note's name as a number from 0 to 11. */
     private static int pitch(String n) {
         int p = "c d ef g a b".indexOf(Character.toLowerCase(n.charAt(0)));
         if (p < 0) {
@@ -251,7 +257,7 @@ final class Score {
         return out.toArray(new String[0]);
     }
 
-    static final Track[] TRACKS = new Track[COUNT];
+    // ---- The pieces ----
 
     static {
         // The mood is dark and tense throughout: minor keys, the flat second (Eb over D) and minor chords a third
@@ -393,6 +399,4 @@ final class Score {
                 .tone(550, .99994f)
                 .shift(-12, 0);
     }
-
-    private Score() {}
 }

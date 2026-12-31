@@ -27,11 +27,6 @@ final class Installer {
     private final Releases releases = new Releases(Releases.LATEST);
     private boolean busy;
 
-    Installer(Activity a, Update u) {
-        activity = a;
-        update = u;
-    }
-
     private final BroadcastReceiver status = new BroadcastReceiver() {
         @Override
         public void onReceive(Context c, Intent i) {
@@ -55,6 +50,11 @@ final class Installer {
             }
         }
     };
+
+    Installer(Activity a, Update u) {
+        activity = a;
+        update = u;
+    }
 
     @SuppressLint("UnspecifiedRegisterReceiverFlag") // The flag it asks for only exists since Android 13.
     void register() {
@@ -95,6 +95,7 @@ final class Installer {
         });
     }
 
+    /** Hands a downloaded update to Android, which asks the player. */
     private void install(File apk) throws IOException {
         PackageInstaller pi = activity.getPackageManager().getPackageInstaller();
         PackageInstaller.SessionParams params =

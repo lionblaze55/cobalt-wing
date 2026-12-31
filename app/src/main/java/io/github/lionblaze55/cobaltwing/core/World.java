@@ -93,11 +93,9 @@ public final class World {
         }
     }
 
-    /** The next mode in menus. The campaign is not one of them. */
-    public static int nextMode(int m) {
-        return m >= MODE_DUEL ? MODE_SURVIVAL : m + 1;
-    }
+    // ---- Setting up ----
 
+    /** Adds a ship and its pilot. They only fly once Spawner has brought them in. */
     public Ship addShip(String name, int team, Loadout l, boolean bot) {
         Ship s = new Ship();
         s.id = ships.size();
@@ -113,6 +111,7 @@ public final class World {
         return s;
     }
 
+    /** Adds anything that isn't a fighter. Its solid parts come from Hulls. */
     public Body addBody(int kind, int team, float x, float y, float z, float radius, float hp, String name) {
         Body b = new Body();
         b.id = bodies.size();
@@ -130,44 +129,12 @@ public final class World {
         return b;
     }
 
-    public void comm(String s) {
-        comm.add(s);
-        commSeq++;
-        if (comm.size() > 8) {
-            comm.remove(0);
-        }
+    /** The next mode in menus. The campaign is not one of them. */
+    public static int nextMode(int m) {
+        return m >= MODE_DUEL ? MODE_SURVIVAL : m + 1;
     }
 
-    /** Terrain height for ground environments. */
-    public float height(float x, float z) {
-        return -140
-                + 75 * (float) (Math.sin(x * .0041 + 1) * Math.cos(z * .0033))
-                + 42 * (float) Math.sin(x * .011 + z * .007)
-                + 18 * (float) (Math.sin(x * .031) * Math.cos(z * .027));
-    }
-
-    /** The ships in the order they did best: by what wins the mode, then kills, then damage. */
-    public ArrayList<Ship> standings() {
-        ArrayList<Ship> list = new ArrayList<>();
-        for (Ship s : ships) {
-            if (s.active && (s.team == 0 || cfg.mode != MODE_CAMPAIGN && cfg.mode != MODE_SURVIVAL)) {
-                list.add(s);
-            }
-        }
-        list.sort((a, b) -> {
-            if ((int) a.goals != (int) b.goals) {
-                return (int) b.goals - (int) a.goals;
-            }
-            if (a.kills != b.kills) {
-                return b.kills - a.kills;
-            }
-            if ((int) a.dealt != (int) b.dealt) {
-                return (int) b.dealt - (int) a.dealt;
-            }
-            return a.deaths != b.deaths ? a.deaths - b.deaths : a.id - b.id;
-        });
-        return list;
-    }
+    // ---- One step ----
 
     /** Moves the whole match along by 1/60 second. The order matters: a client runs the same steps as the host. */
     public void step() {
@@ -252,21 +219,7 @@ public final class World {
         }
     }
 
-    /** How good a computer pilot is: its own skill if it was given one, or the difficulty of the match. */
-    int skill(Ship s) {
-        return s != null && s.bot && s.skill >= 0 ? s.skill : cfg.difficulty;
-    }
-
-    /** How many turrets still feed the shield around the citadel's core. */
-    public int coreTurrets() {
-        int n = 0;
-        for (Body b : bodies) {
-            if (b.kind == Body.TURRET && b.parent < 0 && b.alive) {
-                n++;
-            }
-        }
-        return n;
-    }
+    // ---- Freighters, stations and guns ----
 
     /** Everything that isn't a fighter: freighters, stations, turrets and the big ship. */
     private void stepBodies() {
@@ -346,6 +299,20 @@ public final class World {
         return best;
     }
 
+    /** How many turrets still feed the shield around the citadel's core. */
+    public int coreTurrets() {
+        int n = 0;
+        for (Body b : bodies) {
+            if (b.kind == Body.TURRET && b.parent < 0 && b.alive) {
+                n++;
+            }
+        }
+        return n;
+    }
+
+    // ---- Rules ----
+
+    /** Keeps the score and decides whether somebody has won. */
     private void rules() {
         if (state != RUNNING) {
             return;
@@ -405,6 +372,7 @@ public final class World {
         return Math.max(0, 3 + humans * 2 - deaths);
     }
 
+    /** How many of this wave are left. */
     public int enemiesAlive() {
         int n = 0;
         for (int i = spawner.firstEnemyPool; i < spawner.firstEnemyPool + spawner.enemyPool; i++) {
@@ -415,6 +383,7 @@ public final class World {
         return n;
     }
 
+    /** The player in a solo game, or null. */
     public Ship human() {
         for (Ship s : ships) {
             if (s.human) {
@@ -424,6 +393,37 @@ public final class World {
         return null;
     }
 
+    /** How good a computer pilot is: its own skill if it was given one, or the difficulty of the match. */
+    int skill(Ship s) {
+        return s != null && s.bot && s.skill >= 0 ? s.skill : cfg.difficulty;
+    }
+
+    /** The ships in the order they did best: by what wins the mode, then kills, then damage. */
+    public ArrayList<Ship> standings() {
+        ArrayList<Ship> list = new ArrayList<>();
+        for (Ship s : ships) {
+            if (s.active && (s.team == 0 || cfg.mode != MODE_CAMPAIGN && cfg.mode != MODE_SURVIVAL)) {
+                list.add(s);
+            }
+        }
+        list.sort((a, b) -> {
+            if ((int) a.goals != (int) b.goals) {
+                return (int) b.goals - (int) a.goals;
+            }
+            if (a.kills != b.kills) {
+                return b.kills - a.kills;
+            }
+            if ((int) a.dealt != (int) b.dealt) {
+                return (int) b.dealt - (int) a.dealt;
+            }
+            return a.deaths != b.deaths ? a.deaths - b.deaths : a.id - b.id;
+        });
+        return list;
+    }
+
+    // ---- Events and messages ----
+
+    /** Tells the sound, the pictures and the network that something happened. The kinds are in Event. */
     public Event emit(int type, int a, int b, float x, float y, float z, float vx, float vy, float vz) {
         Event e = new Event();
         e.seq = ++eventSeq;
@@ -466,5 +466,24 @@ public final class World {
             s.vel.set(v);
             Collisions.knocked(s, n);
         }
+    }
+
+    /** Shows a line of radio over the match. Only the last few are kept. */
+    public void comm(String s) {
+        comm.add(s);
+        commSeq++;
+        if (comm.size() > 8) {
+            comm.remove(0);
+        }
+    }
+
+    // ---- The ground ----
+
+    /** Terrain height for ground environments. */
+    public float height(float x, float z) {
+        return -140
+                + 75 * (float) (Math.sin(x * .0041 + 1) * Math.cos(z * .0033))
+                + 42 * (float) Math.sin(x * .011 + z * .007)
+                + 18 * (float) (Math.sin(x * .031) * Math.cos(z * .027));
     }
 }

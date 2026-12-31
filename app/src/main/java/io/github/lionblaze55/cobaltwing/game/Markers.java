@@ -15,52 +15,9 @@ final class Markers extends Part {
         super(a);
     }
 
-    /** King of the hill: where the hill is and how far, on screen or as an arrow at the edge. */
-    void hill() {
-        if (world.cfg.mode != World.MODE_KOTH || !me.alive) {
-            return;
-        }
-        float d = world.hill.pos.dist(me.pos);
-        int c = Ui.RED;
-        if (world.hill.owner == me.team) {
-            c = Ui.COBALT;
-        } else if (world.hill.owner < 0) {
-            c = Ui.INK;
-        } else if (world.hill.owner == 2) {
-            c = Ui.AMBER; // Both teams are in it.
-        }
-        if (d < Hill.RADIUS) {
-            app.hud.notice(world.hill.owner == 2 ? "CONTESTED" : "HOLDING THE HILL", 9, c, 1);
-            return;
-        }
-        V3 rel = world.hill.pos.minus(scene.camera.pos);
-        float x = rel.dot(scene.camera.right), y = rel.dot(scene.camera.up);
-        float[] p = scene.camera.project(world.hill.pos);
-        if (p[2] > 1 && p[0] > .17f && p[0] < .76f && p[1] > .22f && p[1] < .86f) {
-            float px = p[0] * ui.w, py = p[1] * ui.h;
-            ui.quad(px, py - 7, px + 7, py, px, py + 7, px - 7, py, c, .8f);
-            ui.text("HILL " + (int) d + "M", px, py + 11, 6.5f, c, 1, 1);
-        } else {
-            float l = Math.max(1, (float) Math.sqrt(x * x + y * y)),
-                    ux = x / l,
-                    uy = -y / l,
-                    px = ui.w / 2 + ux * ui.w * .36f,
-                    py = ui.h / 2 + uy * ui.h * .3f;
-            ui.quad(
-                    px + ux * 11,
-                    py + uy * 11,
-                    px - uy * 7,
-                    py + ux * 7,
-                    px - ux * 3,
-                    py - uy * 3,
-                    px + uy * 7,
-                    py - ux * 7,
-                    c,
-                    1);
-            ui.text("HILL", px, py + 13, 6.5f, c, 1, 1);
-        }
-    }
+    // ---- Everyone in view ----
 
+    /** Marks everyone in view, and your target last so it stays on top. */
     void targets() {
         for (Ship s : world.ships) {
             if (s.alive && s.active && s != me && !s.cloaked() && s.id != me.target) {
@@ -77,6 +34,7 @@ final class Markers extends Part {
         }
     }
 
+    /** Corners around a fighter: blue for friends, red for enemies, amber for aces. */
     private void ship(Ship s) {
         float[] p = scene.camera.project(s.pos);
         if (p[2] < 1 || p[0] < -.1f || p[0] > 1.1f || p[1] < -.1f || p[1] > 1.1f) {
@@ -129,6 +87,21 @@ final class Markers extends Part {
         }
     }
 
+    /** The four corners of a square with its middle at x, y. */
+    private void bracket(float x, float y, float r, int c, float a) {
+        float l = Math.max(3, r * .45f);
+        ui.line(x - r, y - r, x - r + l, y - r, 1.1f, c, a);
+        ui.line(x - r, y - r, x - r, y - r + l, 1.1f, c, a);
+        ui.line(x + r, y - r, x + r - l, y - r, 1.1f, c, a);
+        ui.line(x + r, y - r, x + r, y - r + l, 1.1f, c, a);
+        ui.line(x - r, y + r, x - r + l, y + r, 1.1f, c, a);
+        ui.line(x - r, y + r, x - r, y + r - l, 1.1f, c, a);
+        ui.line(x + r, y + r, x + r - l, y + r, 1.1f, c, a);
+        ui.line(x + r, y + r, x + r, y + r - l, 1.1f, c, a);
+    }
+
+    // ---- Your target ----
+
     /** Everything about the one you are after. */
     private void target() {
         V3 at = world.targeting.pos(me.target);
@@ -177,11 +150,6 @@ final class Markers extends Part {
         }
     }
 
-    private void bar(float x, float y, float w, float h, float part, int color) {
-        ui.rect(x, y, w, h, Ui.TRACK, 1);
-        ui.rect(x, y, w * V3.clamp(part, 0, 1), h, color, 1);
-    }
-
     /** Where to point so that a bolt fired now meets the target. Green while the soft lock is on. */
     private void leadBox(boolean open) {
         V3 lead = world.targeting.intercept(me, me.target);
@@ -193,17 +161,12 @@ final class Markers extends Part {
         }
     }
 
-    private void bracket(float x, float y, float r, int c, float a) {
-        float l = Math.max(3, r * .45f);
-        ui.line(x - r, y - r, x - r + l, y - r, 1.1f, c, a);
-        ui.line(x - r, y - r, x - r, y - r + l, 1.1f, c, a);
-        ui.line(x + r, y - r, x + r - l, y - r, 1.1f, c, a);
-        ui.line(x + r, y - r, x + r, y - r + l, 1.1f, c, a);
-        ui.line(x - r, y + r, x - r + l, y + r, 1.1f, c, a);
-        ui.line(x - r, y + r, x - r, y + r - l, 1.1f, c, a);
-        ui.line(x + r, y + r, x + r - l, y + r, 1.1f, c, a);
-        ui.line(x + r, y + r, x + r, y + r - l, 1.1f, c, a);
+    private void bar(float x, float y, float w, float h, float part, int color) {
+        ui.rect(x, y, w, h, Ui.TRACK, 1);
+        ui.rect(x, y, w * V3.clamp(part, 0, 1), h, color, 1);
     }
+
+    // ---- Out of view ----
 
     /** Red arrows at the edge of a ring point toward enemies that are off screen. */
     void arrows() {
@@ -235,6 +198,54 @@ final class Markers extends Part {
                     ay - ny * 5 * big,
                     s == app.sounds.locker && app.sounds.lockerT < 1 ? Ui.AMBER : Ui.RED,
                     .9f);
+        }
+    }
+
+    // ---- The hill ----
+
+    /** King of the hill: where the hill is and how far, on screen or as an arrow at the edge. */
+    void hill() {
+        if (world.cfg.mode != World.MODE_KOTH || !me.alive) {
+            return;
+        }
+        float d = world.hill.pos.dist(me.pos);
+        int c = Ui.RED;
+        if (world.hill.owner == me.team) {
+            c = Ui.COBALT;
+        } else if (world.hill.owner < 0) {
+            c = Ui.INK;
+        } else if (world.hill.owner == 2) {
+            c = Ui.AMBER; // Both teams are in it.
+        }
+        if (d < Hill.RADIUS) {
+            app.hud.notice(world.hill.owner == 2 ? "CONTESTED" : "HOLDING THE HILL", 9, c, 1);
+            return;
+        }
+        V3 rel = world.hill.pos.minus(scene.camera.pos);
+        float x = rel.dot(scene.camera.right), y = rel.dot(scene.camera.up);
+        float[] p = scene.camera.project(world.hill.pos);
+        if (p[2] > 1 && p[0] > .17f && p[0] < .76f && p[1] > .22f && p[1] < .86f) {
+            float px = p[0] * ui.w, py = p[1] * ui.h;
+            ui.quad(px, py - 7, px + 7, py, px, py + 7, px - 7, py, c, .8f);
+            ui.text("HILL " + (int) d + "M", px, py + 11, 6.5f, c, 1, 1);
+        } else {
+            float l = Math.max(1, (float) Math.sqrt(x * x + y * y)),
+                    ux = x / l,
+                    uy = -y / l,
+                    px = ui.w / 2 + ux * ui.w * .36f,
+                    py = ui.h / 2 + uy * ui.h * .3f;
+            ui.quad(
+                    px + ux * 11,
+                    py + uy * 11,
+                    px - uy * 7,
+                    py + ux * 7,
+                    px - ux * 3,
+                    py - uy * 3,
+                    px + uy * 7,
+                    py - ux * 7,
+                    c,
+                    1);
+            ui.text("HILL", px, py + 13, 6.5f, c, 1, 1);
         }
     }
 }

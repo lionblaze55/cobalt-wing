@@ -16,10 +16,6 @@ import java.util.List;
  * is picked along the bottom. Bot Battle is this screen on its own. The multiplayer lobby adds the network to it.
  */
 final class SetupScreen extends Part {
-    SetupScreen(App a) {
-        super(a);
-    }
-
     private static final String[] MODE_INFO = {
         "",
         "Hold out together. Pick an upgrade after every wave. A dreadnought joins every fifth.",
@@ -33,6 +29,12 @@ final class SetupScreen extends Part {
     private MatchSetup bots;
     private int picked = -1;
 
+    SetupScreen(App a) {
+        super(a);
+    }
+
+    // ---- Bot Battle ----
+
     /** The Bot Battle as it was last set up, with the player's present name and ship. */
     MatchSetup botBattle() {
         if (bots == null) {
@@ -43,6 +45,7 @@ final class SetupScreen extends Part {
         return bots;
     }
 
+    /** The match on one side, who flies on the other, and the button to start. */
     void botBattle(boolean back) {
         if (header("BOT BATTLE", back, App.Screen.TITLE)) {
             return;
@@ -57,17 +60,21 @@ final class SetupScreen extends Part {
         }
     }
 
-    float rightW() {
-        return V3.clamp(ui.w * .28f, 178, 220);
+    // ---- Columns ----
+
+    private float leftW() {
+        return rightX() - 12 - edge();
     }
 
     float rightX() {
         return ui.w - edge() - rightW();
     }
 
-    private float leftW() {
-        return rightX() - 12 - edge();
+    float rightW() {
+        return V3.clamp(ui.w * .28f, 178, 220);
     }
+
+    // ---- The match ----
 
     /** The rows on the right. Returns where the next thing can go. */
     float options(MatchSetup s) {
@@ -89,6 +96,8 @@ final class SetupScreen extends Part {
         y += STEP + 2;
         return y + ui.wrapped(MODE_INFO[s.mode], x, y, w, 7.5f, Ui.INK, 1) + 6;
     }
+
+    // ---- Who flies ----
 
     /** Both sides, the buttons for the name that is picked, and START. True when it is pressed. */
     boolean edit(MatchSetup s) {
@@ -145,6 +154,7 @@ final class SetupScreen extends Part {
         }
     }
 
+    /** One pilot. Tapping it opens the buttons for that seat. Says whether it was tapped. */
     private boolean seatRow(Slot o, boolean you, boolean first, boolean on, float x, float y, float w, float h) {
         float ty = y + (h - 8.5f) / 2;
         ui.rect(x, y, w, h, on ? Ui.PRESSED : you ? Ui.MINE : Ui.PANEL, on ? .95f : .72f);
@@ -218,6 +228,7 @@ final class SetupScreen extends Part {
         }
     }
 
+    /** Takes a bot out, or sends a person away. The question has been asked by now. */
     private void kick(MatchSetup s, Seat p) {
         if (app.net.host != null) {
             app.net.host.kick(p);

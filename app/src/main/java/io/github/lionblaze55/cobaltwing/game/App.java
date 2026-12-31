@@ -42,52 +42,13 @@ public final class App extends Part {
     /** For the tests and the screenshots. The game itself never sets anything here. */
     public final Debug debug = new Debug(this);
 
-    /** The match everything else looks at, or nulls when there is none. */
-    void match(World w, Ship m) {
-        world = w;
-        me = m;
-        for (Part p : parts) {
-            p.world = w;
-            p.me = m;
-        }
-    }
-
-    public void touchEvent(int kind, int id, float px, float py) {
-        fingers.touchEvent(kind, id, px, py);
-    }
-
     private volatile boolean backPressed;
-
-    public void back() {
-        backPressed = true;
-    }
-
-    /** True when the back button should leave the game. */
-    public boolean atTitle() {
-        return screen == Screen.TITLE && !settings.updatePopupOpen();
-    }
-
-    enum Screen {
-        TITLE,
-        CAMPAIGN,
-        BRIEFING,
-        HANGAR,
-        SETTINGS,
-        HOWTO,
-        DAILY,
-        SKIRMISH,
-        LOCAL,
-        JOIN,
-        LOBBY,
-        PLAY,
-        PAUSE,
-        RESULT
-    }
-
     Screen screen = Screen.TITLE;
     private int pxW = 1, pxH = 1;
     float time, acc;
     int missionIdx;
+    private boolean wasFlying;
+    private Screen touchScreen = Screen.TITLE;
 
     public App(Platform p) {
         super(p);
@@ -96,6 +57,9 @@ public final class App extends Part {
         plat.setMaxRefresh(prefs.maxRefresh);
     }
 
+    // ---- From Android ----
+
+    /** Android made a new surface to draw on: at the start, and at times when the game comes back. */
     public void surfaceCreated() {
         ui = new Ui();
         scene = new Scene();
@@ -119,6 +83,37 @@ public final class App extends Part {
         glViewport(0, 0, w, h);
     }
 
+    public void touchEvent(int kind, int id, float px, float py) {
+        fingers.touchEvent(kind, id, px, py);
+    }
+
+    public void back() {
+        backPressed = true;
+    }
+
+    /** True when the back button should leave the game. */
+    public boolean atTitle() {
+        return screen == Screen.TITLE && !settings.updatePopupOpen();
+    }
+
+    /** Called when the app goes to the background. */
+    public void onPause() {
+        save();
+        synth.engineLevel = 0;
+        if (screen == Screen.PLAY && !shared()) {
+            pause();
+        }
+        touchEvent(3, 0, 0, 0);
+    }
+
+    /** Lets go of the network when Android closes the game, so the next start can open the same port. */
+    public void shutdown() {
+        net.closeNet();
+    }
+
+    // ---- A frame ----
+
+    /** Called for every frame. dt is the time since the last one, in seconds. */
     public void frame(float dt) {
         dt = Math.min(dt, .1f);
         time += dt;
@@ -151,9 +146,7 @@ public final class App extends Part {
         }
     }
 
-    private boolean wasFlying;
-    private Screen touchScreen = Screen.TITLE;
-
+    /** A frame of any screen but the match itself. */
     private void frameMenu(float dt, boolean back) {
         if (screen == Screen.HANGAR) {
             net.tendLobby(dt); // The lobby stays connected while a player is fitting a ship.
@@ -224,64 +217,14 @@ public final class App extends Part {
         ui.end();
     }
 
-    Random dice() {
-        return debug.seed >= 0 ? new Random(debug.seed) : new Random();
+    /** Takes the fingers off the screen, so what is drawn next gets no input. The caller puts them back. */
+    private ArrayList<Touch> holdTouches() {
+        ArrayList<Touch> held = new ArrayList<>(touches);
+        touches.clear();
+        return held;
     }
 
-    /** Starts the same solo game over. */
-    private void restart() {
-        if (menus.inDaily) {
-            menus.startDaily();
-        } else if (world.mission != null) {
-            startMission(missionIdx);
-        } else {
-            startSkirmish();
-        }
-    }
-
-    void startMission(int m) {
-        Config c = new Config();
-        c.mode = World.MODE_CAMPAIGN;
-        c.mission = m;
-        c.difficulty = prefs.difficulty;
-        c.seed = 1000 + m;
-        Loadout l = Loadout.decode(prefs.hangar[prefs.currentShip].encode());
-        if (m == Mission.DOGFIGHTING && Secondary.ALL[l.secondary].lock == 0) {
-            l.secondary = Secondary.MISSILE; // This one teaches how to lock on.
-        }
-        c.roster.add(new Slot(prefs.callsign, 0, l, false));
-        World w = new World(c, true);
-        Ship p = w.ships.get(0);
-        p.lives = w.mission.objective == Mission.FREE ? -1 : 3 - prefs.difficulty;
-        beginMatch(w, p);
-    }
-
-    void startSkirmish() {
-        World w = new World(setupScreen.botBattle().config(dice().nextInt(0x10000)), true);
-        beginMatch(w, w.ships.get(0));
-    }
-
-    void beginMatch(World w, Ship m) {
-        match(w, m);
-        acc = 0;
-        screen = Screen.PLAY;
-        menus.inDaily = false;
-        settings.pauseSettings = false;
-        for (Part p : parts) {
-            p.begin();
-        }
-        m.in.pick = 0;
-        m.in.pickWave = 0;
-        scene.loadEnv(w.mission != null ? w.mission.env : w.cfg.env, w);
-        scene.camera.snap(m);
-        plat.recenterTilt();
-    }
-
-    void pause() {
-        screen = Screen.PAUSE;
-        // Reaching for the pause button is not firing.
-        me.charge = 0;
-    }
+    // ---- A frame of a match ----
 
     private void frameGame(float dt, boolean back) {
         // The settings screen handles going back itself.
@@ -402,13 +345,107 @@ public final class App extends Part {
         ui.end();
     }
 
-    /** Takes the fingers off the screen, so what is drawn next gets no input. The caller puts them back. */
-    private ArrayList<Touch> holdTouches() {
-        ArrayList<Touch> held = new ArrayList<>(touches);
-        touches.clear();
-        return held;
+    // ---- Starting and ending matches ----
+
+    /** Starts a mission of the campaign with the ship as it is fitted. */
+    void startMission(int m) {
+        Config c = new Config();
+        c.mode = World.MODE_CAMPAIGN;
+        c.mission = m;
+        c.difficulty = prefs.difficulty;
+        c.seed = 1000 + m;
+        Loadout l = Loadout.decode(prefs.hangar[prefs.currentShip].encode());
+        if (m == Mission.DOGFIGHTING && Secondary.ALL[l.secondary].lock == 0) {
+            l.secondary = Secondary.MISSILE; // This one teaches how to lock on.
+        }
+        c.roster.add(new Slot(prefs.callsign, 0, l, false));
+        World w = new World(c, true);
+        Ship p = w.ships.get(0);
+        p.lives = w.mission.objective == Mission.FREE ? -1 : 3 - prefs.difficulty;
+        beginMatch(w, p);
     }
 
+    void startSkirmish() {
+        World w = new World(setupScreen.botBattle().config(dice().nextInt(0x10000)), true);
+        beginMatch(w, w.ships.get(0));
+    }
+
+    /** Starts the same solo game over. */
+    private void restart() {
+        if (menus.inDaily) {
+            menus.startDaily();
+        } else if (world.mission != null) {
+            startMission(missionIdx);
+        } else {
+            startSkirmish();
+        }
+    }
+
+    /** Starts flying in a match that was just built. m is the player's ship. */
+    void beginMatch(World w, Ship m) {
+        match(w, m);
+        acc = 0;
+        screen = Screen.PLAY;
+        menus.inDaily = false;
+        settings.pauseSettings = false;
+        for (Part p : parts) {
+            p.begin();
+        }
+        m.in.pick = 0;
+        m.in.pickWave = 0;
+        scene.loadEnv(w.mission != null ? w.mission.env : w.cfg.env, w);
+        scene.camera.snap(m);
+        plat.recenterTilt();
+    }
+
+    /** The match everything else looks at, or nulls when there is none. */
+    void match(World w, Ship m) {
+        world = w;
+        me = m;
+        for (Part p : parts) {
+            p.world = w;
+            p.me = m;
+        }
+    }
+
+    /** Leaves a match before its end, back to the screen it came from. msg shows on the multiplayer screen. */
+    void endToMenu(String msg) {
+        end.recordWave();
+        save();
+        // Back to where the match was picked.
+        Screen from = menus.inDaily
+                ? Screen.DAILY
+                : world != null && world.mission != null ? Screen.CAMPAIGN : Screen.SKIRMISH;
+        synth.engineLevel = 0;
+        synth.intensity = 0;
+        boolean shared = shared();
+        net.closeNet();
+        if (shared) {
+            plat.p2pStop();
+        }
+        net.joinError = msg;
+        leaveMatch(shared ? Screen.LOCAL : from);
+    }
+
+    void leaveMatch(Screen to) {
+        match(null, null);
+        screen = to;
+        scene.loadEnv(menus.titleEnv, null);
+    }
+
+    Random dice() {
+        return debug.seed >= 0 ? new Random(debug.seed) : new Random();
+    }
+
+    // ---- Pausing ----
+
+    void pause() {
+        screen = Screen.PAUSE;
+        // Reaching for the pause button is not firing.
+        me.charge = 0;
+    }
+
+    /** Back from the pause menu. */
     private void resume() {
         screen = Screen.PLAY;
         settings.pauseSettings = false;
@@ -416,6 +453,7 @@ public final class App extends Part {
         controls.boostLatch = false;
     }
 
+    /** Resume, restart, settings, exit. */
     private void pauseMenu() {
         float W = ui.w, H = ui.h;
         ui.rect(0, 0, W, H, Ui.SHADE, .88f);
@@ -453,42 +491,21 @@ public final class App extends Part {
         }
     }
 
-    void endToMenu(String msg) {
-        end.recordWave();
-        save();
-        // Back to where the match was picked.
-        Screen from = menus.inDaily
-                ? Screen.DAILY
-                : world != null && world.mission != null ? Screen.CAMPAIGN : Screen.SKIRMISH;
-        synth.engineLevel = 0;
-        synth.intensity = 0;
-        boolean shared = shared();
-        net.closeNet();
-        if (shared) {
-            plat.p2pStop();
-        }
-        net.joinError = msg;
-        leaveMatch(shared ? Screen.LOCAL : from);
-    }
-
-    void leaveMatch(Screen to) {
-        match(null, null);
-        screen = to;
-        scene.loadEnv(menus.titleEnv, null);
-    }
-
-    /** Lets go of the network when Android closes the game, so the next start can open the same port. */
-    public void shutdown() {
-        net.closeNet();
-    }
-
-    /** Called when the app goes to the background. */
-    public void onPause() {
-        save();
-        synth.engineLevel = 0;
-        if (screen == Screen.PLAY && !shared()) {
-            pause();
-        }
-        touchEvent(3, 0, 0, 0);
+    /** Every screen there is. A new one also needs a line in frameMenu. */
+    enum Screen {
+        TITLE,
+        CAMPAIGN,
+        BRIEFING,
+        HANGAR,
+        SETTINGS,
+        HOWTO,
+        DAILY,
+        SKIRMISH,
+        LOCAL,
+        JOIN,
+        LOBBY,
+        PLAY,
+        PAUSE,
+        RESULT
     }
 }

@@ -55,6 +55,7 @@ public final class Loadout {
         return decode(encode());
     }
 
+    /** Whether a module is in one of the bays this ship has. */
     public boolean has(int mod) {
         int slots = ShipClass.ALL[ship].modules;
         for (int i = 0; i < slots && i < 4; i++) {
@@ -100,6 +101,7 @@ public final class Loadout {
                 + (fighter ? 1 : 0) + "," + paint;
     }
 
+    /** Reads what encode wrote. Whatever makes no sense is replaced by something standard. */
     public static Loadout decode(String s) {
         Loadout l = new Loadout();
         int flight = -1;

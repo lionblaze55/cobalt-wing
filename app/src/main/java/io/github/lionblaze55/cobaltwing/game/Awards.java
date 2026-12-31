@@ -19,6 +19,7 @@ final class Awards extends Part {
         left = 0;
     }
 
+    /** Gives an award, if it isn't there yet. bit is its place in the save. */
     void unlock(int bit, String name) {
         if ((prefs.awards >> bit & 1) != 0) {
             return;
@@ -30,6 +31,7 @@ final class Awards extends Part {
         save();
     }
 
+    /** The banner for a new award. */
     void draw(float dt) {
         float W = ui.w;
         if (left > 0) {
@@ -49,6 +51,7 @@ final class Awards extends Part {
         }
     }
 
+    /** Counts every kill there ever was, for the awards. */
     void countKill() {
         prefs.totalKills++;
         for (int k = 0; k < KILLS.length; k++) {

@@ -26,12 +26,18 @@ final class Snapshot {
     private int lastEvent;
     private final ArrayList<Event> pending = new ArrayList<>();
 
+    /** The host's clock when the last one was sent. */
+    int tick;
+
+    // ---- The whole of it ----
+
     /** A new match counts its events from the start. */
     void reset() {
         lastEvent = 0;
         tick = 0;
     }
 
+    /** Everything a guest has to know about the match right now. read takes it in the same order. */
     static void write(ByteBuffer b, World w) {
         b.putInt(w.tick)
                 .put((byte) w.state)
@@ -66,9 +72,7 @@ final class Snapshot {
         writeEvents(b, w);
     }
 
-    /** The host's clock when the last one was sent. */
-    int tick;
-
+    /** The other end of write. myShip is the one that is steered here. */
     void read(ByteBuffer b, World w, int myShip) {
         tick = b.getInt();
         w.state = b.get();
@@ -98,6 +102,9 @@ final class Snapshot {
         readEvents(b, w);
     }
 
+    // ---- Ships ----
+
+    /** Numbers are squeezed: a turn into 16 bits, parts of 1 into hundredths. */
     private static void writeShip(ByteBuffer b, Ship s) {
         int flags = (s.alive ? 1 : 0) | (s.cloaked() ? 2 : 0) | (s.boosting ? 4 : 0) | (s.ace ? 8 : 0);
         b.put((byte) s.id).put((byte) flags).put((byte) s.loadout.ship);
@@ -120,6 +127,7 @@ final class Snapshot {
         b.put((byte) Math.max(0, s.cloakCd)).put((byte) Math.min(100, s.charge * 50));
     }
 
+    /** All of it is read first, so that a ship that isn't known here doesn't upset the rest. */
     private static void readShip(ByteBuffer b, World w, int myShip) {
         int id = b.get() & 255;
         Ship s = id < w.ships.size() ? w.ships.get(id) : null;
@@ -196,6 +204,7 @@ final class Snapshot {
         }
     }
 
+    /** Works out climb and heading again from how the ship is turned. */
     private static void syncFlightAngles(Ship s, Quat q) {
         Flight.level(s, q);
         s.bank = 0;
@@ -205,6 +214,9 @@ final class Snapshot {
         }
     }
 
+    // ---- Missiles and everything else that flies ----
+
+    /** The first dozen will do. */
     private static void writeMissiles(ByteBuffer b, World w) {
         int nm = Math.min(w.missiles.size(), 12);
         b.put((byte) nm);
@@ -216,6 +228,7 @@ final class Snapshot {
         }
     }
 
+    /** Keeps the ones that were already flying, so that they move smoothly. */
     private static void readMissiles(ByteBuffer b, World w) {
         int nm = b.get() & 255;
         ArrayList<Missile> old = new ArrayList<>(w.missiles);
@@ -247,6 +260,7 @@ final class Snapshot {
         }
     }
 
+    /** Only what is left of them. All but the dreadnought are where they were put. */
     private static void writeBodies(ByteBuffer b, World w) {
         b.put((byte) w.bodies.size());
         for (Body o : w.bodies) {
@@ -257,6 +271,7 @@ final class Snapshot {
         }
     }
 
+    /** Also says over the radio what happened to the dreadnought, since the host's radio isn't sent. */
     private static void readBodies(ByteBuffer b, World w) {
         int nb = b.get() & 255;
         for (int i = 0; i < nb && i < w.bodies.size(); i++) {
@@ -286,6 +301,9 @@ final class Snapshot {
         }
     }
 
+    // ---- Survival upgrades ----
+
+    /** Which upgrades each person has taken, three bits for each. */
     private static void writeUpgrades(ByteBuffer b, World w) {
         b.putFloat(w.waveDelay);
         for (Ship s : w.ships) {
@@ -296,6 +314,7 @@ final class Snapshot {
         b.put((byte) -1);
     }
 
+    /** The other end of writeUpgrades. */
     private static void readUpgrades(ByteBuffer b, World w) {
         w.waveDelay = b.getFloat();
         for (int id = b.get(); id >= 0; id = b.get()) {
@@ -328,6 +347,8 @@ final class Snapshot {
         return v;
     }
 
+    // ---- Events ----
+
     /** The last few events. Each goes out in several snapshots, in case one is lost. */
     private static void writeEvents(ByteBuffer b, World w) {
         int nPos = b.position();
@@ -346,6 +367,7 @@ final class Snapshot {
         b.put(nPos, (byte) count);
     }
 
+    /** Each event comes several times. Only new ones count. */
     private void readEvents(ByteBuffer b, World w) {
         int ne = b.get() & 255;
         pending.clear();
@@ -373,6 +395,8 @@ final class Snapshot {
         }
     }
 
+    // ---- The table after the match ----
+
     /** What each pilot did in the match, for the table after it. */
     static void writeRecords(ByteBuffer b, World world) {
         int at = b.position(), n = 0;
@@ -394,6 +418,7 @@ final class Snapshot {
         b.put(at, (byte) n);
     }
 
+    /** The other end of writeRecords. */
     static void readRecords(ByteBuffer b, World world) {
         int pilots = b.get() & 255;
         for (int i = 0; i < pilots; i++) {

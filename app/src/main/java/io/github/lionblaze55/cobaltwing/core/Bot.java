@@ -12,55 +12,9 @@ public final class Bot {
 
     private Bot() {}
 
-    /** Returns {pitch, roll} that turn the ship toward a world point, for either flight model. */
-    public static float[] steer(Ship s, V3 p) {
-        if (!s.fighter) {
-            // Interceptors fly on heading and climb angle, so steer on those directly.
-            V3 d = p.minus(s.pos).norm();
-            float wantYaw = (float) Math.atan2(-d.x, -d.z);
-            float err = wantYaw - s.yaw;
-            while (err > Math.PI) {
-                err -= 2 * Math.PI;
-            }
-            while (err < -Math.PI) {
-                err += 2 * Math.PI;
-            }
-            float wantPitch = (float) Math.asin(V3.clamp(d.y, -1, 1));
-            return new float[] {V3.clamp((wantPitch - s.pitch) * 3.5f, -1, 1), V3.clamp(-err * 2.4f, -1, 1)};
-        }
-        // Fighter: roll the target onto the vertical axis, then pull.
-        V3 d = s.rot.conj().rot(p.minus(s.pos)).norm();
-        float ang = (float) Math.acos(V3.clamp(-d.z, -1, 1));
-        float rollErr = (float) Math.atan2(d.x, d.y);
-        float roll, pitch;
-        if (Math.abs(rollErr) > 2.3f && ang < .5f) {
-            // Target is just below the nose: push instead of rolling over.
-            roll = V3.clamp((rollErr > 0 ? rollErr - (float) Math.PI : rollErr + (float) Math.PI) * 2, -1, 1);
-            pitch = V3.clamp(-ang * 3f, -1, 1);
-        } else {
-            roll = V3.clamp(rollErr * 2.2f, -1, 1);
-            pitch = V3.clamp(ang * 3f, 0, 1) * (Math.abs(rollErr) < 1.0f ? 1 : .3f);
-        }
-        roll *= Math.min(1, ang * 5); // Stop the wobble when the target is almost centered.
-        return new float[] {pitch, roll};
-    }
+    // ---- One step of a computer pilot ----
 
-    /** What a pilot is up to this tick. */
-    private static final class Plan {
-        /** Where to point the nose, and how far away that was before any evading. */
-        V3 aimAt;
-
-        float dist;
-        /** After an enemy, and not just on the way somewhere. */
-        boolean combat;
-        /** Flying away to turn back in for another pass, or out of someone's sights. */
-        boolean extending, breaking;
-        /** The pilot to stay with, or null. */
-        Ship boss;
-        /** How straight the nose is on it: 1 is dead on. */
-        float nose;
-    }
-
+    /** Decides what a computer pilot does with its controls for the next step. */
     static void think(World w, Ship s, float dt) {
         Input in = s.in;
         s.thinkT -= dt;
@@ -103,6 +57,22 @@ public final class Bot {
         }
         boolean rollNow = jink(w, s);
         in.buttons = guns(w, s, p) | missiles(w, s, p) | defences(w, s, rollNow) | boost(s, p);
+    }
+
+    /** What a pilot is up to this tick. */
+    private static final class Plan {
+        /** Where to point the nose, and how far away that was before any evading. */
+        V3 aimAt;
+
+        float dist;
+        /** After an enemy, and not just on the way somewhere. */
+        boolean combat;
+        /** Flying away to turn back in for another pass, or out of someone's sights. */
+        boolean extending, breaking;
+        /** The pilot to stay with, or null. */
+        Ship boss;
+        /** How straight the nose is on it: 1 is dead on. */
+        float nose;
     }
 
     /** Where to go: a flag, the hill, the enemy it picked, its place in formation, or the middle. */
@@ -169,6 +139,7 @@ public final class Bot {
         }
     }
 
+    /** Full speed to get away or to catch up, slower right behind a target or to bring the nose around. */
     private static void throttle(Input in, Plan p) {
         if (p.extending || p.breaking) {
             in.throttle = 1;
@@ -181,43 +152,7 @@ public final class Bot {
         }
     }
 
-    /** Beats everything else. */
-    private static void dodgeObstacles(World w, Ship s, float dt) {
-        s.dodgeT -= dt;
-        if (s.dodgeT <= 0) {
-            float[] away = avoid(w, s);
-            if (away != null) {
-                s.dodgeX = away[0];
-                s.dodgeY = away[1];
-                s.dodgeT = .45f;
-            }
-        }
-        if (s.dodgeT > 0) {
-            s.in.pitch = s.dodgeX;
-            s.in.roll = s.dodgeY;
-            s.in.throttle = .75f;
-        }
-    }
-
-    /**
-     * Taking hits: often jink for a moment, and sometimes roll out of the way, which is when this is true. Better pilots
-     * do it more.
-     */
-    private static boolean jink(World w, Ship s) {
-        boolean rollNow = false;
-        if (s.hitFlash > .95f && s.jinkT < -2 && (w.tick + s.id * 13) % 100 < s.aim * 33) {
-            s.jinkT = .7f;
-            s.jinkX = (w.tick & 1) == 0 ? 1 : -1;
-            s.jinkY = (w.tick & 2) == 0 ? 1 : -1;
-            rollNow = (w.tick & 4) == 0;
-        }
-        if (s.jinkT > 0 && s.dodgeT <= 0) {
-            s.in.pitch = s.jinkX;
-            s.in.roll = s.jinkY;
-            s.in.throttle = 1;
-        }
-        return rollNow;
-    }
+    // ---- Fighting ----
 
     private static int guns(World w, Ship s, Plan p) {
         // How far the shot would pass from the aim point.
@@ -235,6 +170,7 @@ public final class Bot {
         return s.heat < .9f && (w.tick + s.id * 37) % 90 < 40 + s.aim * 50 ? Input.FIRE : 0;
     }
 
+    /** Presses the missile button once there is a lock. */
     private static int missiles(World w, Ship s, Plan p) {
         Ship person = s.target >= 0 && s.target < World.BODY_ID ? w.ships.get(s.target) : null;
         boolean ready = s.missileCd <= 0 && s.aim > 0, fire;
@@ -267,12 +203,14 @@ public final class Bot {
         return b;
     }
 
+    /** Boosts out of trouble, or to get far. */
     private static int boost(Ship s, Plan p) {
         boolean fuel = s.boosting ? s.fuel > .03f : s.fuel > .5f;
         boolean far = p.nose > .9f && p.dist > (p.boss != null ? 420 : 600);
         return fuel && (p.breaking || p.extending || far) ? Input.BOOST : 0;
     }
 
+    /** How far away the gun is any use. */
     private static float rangeOf(Ship s) {
         int g = s.loadout.gun;
         return Gun.ALL[g].speed * Gun.ALL[g].life * .85f;
@@ -319,48 +257,37 @@ public final class Bot {
         return false;
     }
 
-    /** The pilot a bot has been told to stay with, or null. */
-    private static Ship escort(World w, Ship s) {
-        if (w.orders.given[s.team] < Orders.COVER) {
-            return null;
+    /** Whether a missile is about to hit it. */
+    private static boolean missileInbound(World w, Ship s) {
+        for (Missile m : w.missiles) {
+            if (m.target == s.id && m.pos.dist(s.pos) < 260) {
+                return true;
+            }
         }
-        int by = w.orders.by[s.team];
-        Ship o = by >= 0 && by < w.ships.size() ? w.ships.get(by) : null;
-        return o != null && o.alive && o != s ? o : null;
+        return false;
     }
 
-    /** A bot's place in formation: behind its leader, on alternate sides. */
-    private static V3 station(World w, Ship s, Ship boss) {
-        int rank = 1;
-        for (Ship o : w.ships) {
-            if (o == s) {
-                break;
-            }
-            if (o.team == s.team && o.bot && o.active && o.alive) {
-                rank++;
-            }
+    /**
+     * Taking hits: often jink for a moment, and sometimes roll out of the way, which is when this is true. Better pilots
+     * do it more.
+     */
+    private static boolean jink(World w, Ship s) {
+        boolean rollNow = false;
+        if (s.hitFlash > .95f && s.jinkT < -2 && (w.tick + s.id * 13) % 100 < s.aim * 33) {
+            s.jinkT = .7f;
+            s.jinkX = (w.tick & 1) == 0 ? 1 : -1;
+            s.jinkY = (w.tick & 2) == 0 ? 1 : -1;
+            rollNow = (w.tick & 4) == 0;
         }
-        float side = (rank & 1) == 1 ? 1 : -1;
-        return boss.pos
-                .plus(boss.rot.rot(side * (26 + rank * 9), 4 * rank, 18 + rank * 8))
-                .plus(boss.vel.times(1.1f));
+        if (s.jinkT > 0 && s.dodgeT <= 0) {
+            s.in.pitch = s.jinkX;
+            s.in.roll = s.jinkY;
+            s.in.throttle = 1;
+        }
+        return rollNow;
     }
 
-    /** Bots fly in pairs. Every second one on a team follows the one before it. */
-    private static Ship leader(World w, Ship s) {
-        int rank = 0;
-        Ship prev = null;
-        for (Ship o : w.ships) {
-            if (o == s) {
-                break;
-            }
-            if (o.team == s.team && o.bot && o.active && o.alive) {
-                rank++;
-                prev = o;
-            }
-        }
-        return (rank & 1) == 1 ? prev : null;
-    }
+    // ---- Picking a target ----
 
     /** Who or what to go after: the closest enemy, where some seem closer than they are. An id, or -1. */
     private static int chooseGoal(World w, Ship s) {
@@ -434,6 +361,84 @@ public final class Bot {
         };
     }
 
+    /** Bots fly in pairs. Every second one on a team follows the one before it. */
+    private static Ship leader(World w, Ship s) {
+        int rank = 0;
+        Ship prev = null;
+        for (Ship o : w.ships) {
+            if (o == s) {
+                break;
+            }
+            if (o.team == s.team && o.bot && o.active && o.alive) {
+                rank++;
+                prev = o;
+            }
+        }
+        return (rank & 1) == 1 ? prev : null;
+    }
+
+    /** The pilot a bot has been told to stay with, or null. */
+    private static Ship escort(World w, Ship s) {
+        if (w.orders.given[s.team] < Orders.COVER) {
+            return null;
+        }
+        int by = w.orders.by[s.team];
+        Ship o = by >= 0 && by < w.ships.size() ? w.ships.get(by) : null;
+        return o != null && o.alive && o != s ? o : null;
+    }
+
+    // ---- Where to fly ----
+
+    /** Returns {pitch, roll} that turn the ship toward a world point, for either flight model. */
+    public static float[] steer(Ship s, V3 p) {
+        if (!s.fighter) {
+            // Interceptors fly on heading and climb angle, so steer on those directly.
+            V3 d = p.minus(s.pos).norm();
+            float wantYaw = (float) Math.atan2(-d.x, -d.z);
+            float err = wantYaw - s.yaw;
+            while (err > Math.PI) {
+                err -= 2 * Math.PI;
+            }
+            while (err < -Math.PI) {
+                err += 2 * Math.PI;
+            }
+            float wantPitch = (float) Math.asin(V3.clamp(d.y, -1, 1));
+            return new float[] {V3.clamp((wantPitch - s.pitch) * 3.5f, -1, 1), V3.clamp(-err * 2.4f, -1, 1)};
+        }
+        // Fighter: roll the target onto the vertical axis, then pull.
+        V3 d = s.rot.conj().rot(p.minus(s.pos)).norm();
+        float ang = (float) Math.acos(V3.clamp(-d.z, -1, 1));
+        float rollErr = (float) Math.atan2(d.x, d.y);
+        float roll, pitch;
+        if (Math.abs(rollErr) > 2.3f && ang < .5f) {
+            // Target is just below the nose: push instead of rolling over.
+            roll = V3.clamp((rollErr > 0 ? rollErr - (float) Math.PI : rollErr + (float) Math.PI) * 2, -1, 1);
+            pitch = V3.clamp(-ang * 3f, -1, 1);
+        } else {
+            roll = V3.clamp(rollErr * 2.2f, -1, 1);
+            pitch = V3.clamp(ang * 3f, 0, 1) * (Math.abs(rollErr) < 1.0f ? 1 : .3f);
+        }
+        roll *= Math.min(1, ang * 5); // Stop the wobble when the target is almost centered.
+        return new float[] {pitch, roll};
+    }
+
+    /** A bot's place in formation: behind its leader, on alternate sides. */
+    private static V3 station(World w, Ship s, Ship boss) {
+        int rank = 1;
+        for (Ship o : w.ships) {
+            if (o == s) {
+                break;
+            }
+            if (o.team == s.team && o.bot && o.active && o.alive) {
+                rank++;
+            }
+        }
+        float side = (rank & 1) == 1 ? 1 : -1;
+        return boss.pos
+                .plus(boss.rot.rot(side * (26 + rank * 9), 4 * rank, 18 + rank * 8))
+                .plus(boss.vel.times(1.1f));
+    }
+
     /**
      * Where to fly in Capture the Flag: home with their flag, or to it for every second pilot. Null to fight, going
      * after whoever has ours.
@@ -451,6 +456,26 @@ public final class Bot {
             s.goal = w.flags.carrier[s.team];
         }
         return null;
+    }
+
+    // ---- Not flying into things ----
+
+    /** Beats everything else. */
+    private static void dodgeObstacles(World w, Ship s, float dt) {
+        s.dodgeT -= dt;
+        if (s.dodgeT <= 0) {
+            float[] away = avoid(w, s);
+            if (away != null) {
+                s.dodgeX = away[0];
+                s.dodgeY = away[1];
+                s.dodgeT = .45f;
+            }
+        }
+        if (s.dodgeT > 0) {
+            s.in.pitch = s.dodgeX;
+            s.in.roll = s.dodgeY;
+            s.in.throttle = .75f;
+        }
     }
 
     /** Something solid in the way, and how much room to give it. */
@@ -558,14 +583,5 @@ public final class Bot {
             }
         }
         return wall ? steer(s, s.pos.plus(new V3(v[0], v[1], v[2]).times(300))) : null;
-    }
-
-    private static boolean missileInbound(World w, Ship s) {
-        for (Missile m : w.missiles) {
-            if (m.target == s.id && m.pos.dist(s.pos) < 260) {
-                return true;
-            }
-        }
-        return false;
     }
 }

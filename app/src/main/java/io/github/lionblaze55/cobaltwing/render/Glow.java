@@ -12,6 +12,9 @@ public final class Glow {
     private final Gfx.Batch batch = new Gfx.Batch(48000, new int[] {3, 2, 4});
     private final int program = Gfx.program("glow.vert", "glow.frag"), uVP = glGetUniformLocation(program, "uVP");
 
+    /** The points of a circle in this many sides, x and y after each other. Every engine draws dozens of them. */
+    private final float[][] circles = new float[64][];
+
     Glow(Scene scene) {
         this.scene = scene;
     }
@@ -29,6 +32,7 @@ public final class Glow {
         glDisable(GL_BLEND);
     }
 
+    /** One corner of a triangle. */
     private void corner(float x, float y, float z, float u, float v, float r, float g, float b, float a) {
         float[] d = batch.data;
         int n = batch.n;
@@ -59,9 +63,7 @@ public final class Glow {
         corner(x - rx + ux, y - ry + uy, z - rz + uz, -1, 1, r, g, b, a);
     }
 
-    /** The points of a circle in this many sides, x and y after each other. Every engine draws dozens of them. */
-    private final float[][] circles = new float[64][];
-
+    /** The points of a circle with so many sides, worked out once. */
     private float[] circle(int sides) {
         if (circles[sides] == null) {
             float[] c = circles[sides] = new float[2 * sides + 2];

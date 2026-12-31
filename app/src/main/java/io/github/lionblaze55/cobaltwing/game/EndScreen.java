@@ -15,28 +15,20 @@ import java.util.ArrayList;
 
 /** The score sheet after a match. */
 final class EndScreen extends Part {
+    int resultMedal;
+    boolean resultWon;
+    private boolean newBest, drawn;
+    private float resultT;
+    private String newPaint = "";
+    float endTime;
+
     EndScreen(App a) {
         super(a);
     }
 
-    int resultMedal;
-    boolean resultWon;
+    // ---- When a match ends ----
 
-    /** Keeps the furthest wave, however the run ended. */
-    boolean recordWave() {
-        if (world == null || world.cfg.mode != World.MODE_SURVIVAL || world.wave <= prefs.bestWave) {
-            return false;
-        }
-        boolean had = prefs.bestWave > 0;
-        prefs.bestWave = world.wave;
-        save();
-        return had;
-    }
-
-    private boolean newBest, drawn;
-    private float resultT;
-    private String newPaint = "";
-
+    /** Works out who won, hands out medals, paint and awards, and opens the score sheet. */
     void endMatch() {
         if (app.net.client == null) {
             Remark.giveAll(world);
@@ -103,6 +95,19 @@ final class EndScreen extends Part {
         }
     }
 
+    /** Keeps the furthest wave, however the run ended. */
+    boolean recordWave() {
+        if (world == null || world.cfg.mode != World.MODE_SURVIVAL || world.wave <= prefs.bestWave) {
+            return false;
+        }
+        boolean had = prefs.bestWave > 0;
+        prefs.bestWave = world.wave;
+        save();
+        return had;
+    }
+
+    // ---- The screen ----
+
     void frameResult(float dt, boolean back) {
         resultT += dt;
         // Thumbs are still flying: don't let them press anything yet.
@@ -146,33 +151,6 @@ final class EndScreen extends Part {
         }
     }
 
-    private String headline() {
-        if (world.cfg.mode == World.MODE_SURVIVAL) {
-            return "WAVE " + world.wave;
-        }
-        boolean mission = world.mission != null;
-        if (resultWon) {
-            return mission ? "MISSION COMPLETE" : "VICTORY";
-        }
-        if (drawn) {
-            return "DRAW";
-        }
-        return mission ? "MISSION FAILED" : "DEFEAT";
-    }
-
-    /** The line under the headline, without the time. */
-    private String scoreLine() {
-        if (app.menus.inDaily) {
-            String best = app.menus.dailyRecord ? "YOUR BEST TODAY" : "BEST TODAY: " + prefs.dailyBest;
-            return app.menus.dailyScore + " POINTS   " + best;
-        }
-        if (world.cfg.mode == World.MODE_SURVIVAL) {
-            String best = newBest ? "NEW BEST" : "YOUR BEST: WAVE " + prefs.bestWave;
-            return best + "   KILLS " + world.score[0];
-        }
-        return world.mission != null ? world.mission.name : "BLUE " + world.score[0] + "   RED " + world.score[1];
-    }
-
     /** Draws it all. Returns which of the buttons along the bottom was pressed, or -1. */
     private int sheet(float dt, boolean back) {
         float W = ui.w;
@@ -205,6 +183,71 @@ final class EndScreen extends Part {
         return m != null && resultWon && app.missionIdx + 1 < Mission.ALL.length
                 ? buttons(back, "MENU", "PLAY AGAIN", "NEXT MISSION")
                 : buttons(back, "MENU", "PLAY AGAIN");
+    }
+
+    /** The big words at the top. */
+    private String headline() {
+        if (world.cfg.mode == World.MODE_SURVIVAL) {
+            return "WAVE " + world.wave;
+        }
+        boolean mission = world.mission != null;
+        if (resultWon) {
+            return mission ? "MISSION COMPLETE" : "VICTORY";
+        }
+        if (drawn) {
+            return "DRAW";
+        }
+        return mission ? "MISSION FAILED" : "DEFEAT";
+    }
+
+    /** The line under the headline, without the time. */
+    private String scoreLine() {
+        if (app.menus.inDaily) {
+            String best = app.menus.dailyRecord ? "YOUR BEST TODAY" : "BEST TODAY: " + prefs.dailyBest;
+            return app.menus.dailyScore + " POINTS   " + best;
+        }
+        if (world.cfg.mode == World.MODE_SURVIVAL) {
+            String best = newBest ? "NEW BEST" : "YOUR BEST: WAVE " + prefs.bestWave;
+            return best + "   KILLS " + world.score[0];
+        }
+        return world.mission != null ? world.mission.name : "BLUE " + world.score[0] + "   RED " + world.score[1];
+    }
+
+    /** Where the vote stands. */
+    private String voteLine() {
+        if (!app.net.resultsIn()) {
+            return "WAITING FOR THE HOST";
+        }
+        int all = app.net.voters(), yes = Integer.bitCount(app.net.votes());
+        float in = app.net.rematchIn();
+        if (in >= 0) {
+            return "REMATCH IN " + (int) Math.ceil(in);
+        }
+        if (all == 1) {
+            return "EVERYONE ELSE HAS LEFT";
+        }
+        return "REMATCH VOTES: " + yes + " OF " + all + ". IT TAKES " + Host.votesNeeded(all) + ".";
+    }
+
+    /** Beside the table after a mission: what each medal takes, and what comes next. */
+    private void missionPanel(float x, float y, float w) {
+        ui.text("MEDALS", x, y, 7.5f, Ui.DIM, 1, 0);
+        y = medalList(resultMedal, x, y + 14, w);
+        if (!newPaint.isEmpty()) {
+            y += ui.wrapped("New paint: " + newPaint + ". Fit it in the Hangar.", x, y, w, 7, Ui.AMBER, 1) + 6;
+        }
+        y += 4;
+        if (!resultWon) {
+            ui.text("GOAL", x, y, 7.5f, Ui.DIM, 1, 0);
+            ui.wrapped(world.mission.goal + ".", x, y + 12, w, 8, Ui.INK, 1);
+        } else if (app.missionIdx + 1 < Mission.ALL.length) {
+            Mission n = Mission.ALL[app.missionIdx + 1];
+            ui.text("NEXT", x, y, 7.5f, Ui.DIM, 1, 0);
+            ui.text(n.name, x, y + 12, 9, Ui.AMBER, 1, 0);
+            ui.wrapped(n.goal + ".", x, y + 27, w, 7.5f, Ui.INK, 1);
+        } else {
+            ui.wrapped("That was the last mission. The Daily Patrol is new every day.", x, y, w, 7.5f, Ui.INK, 1);
+        }
     }
 
     /** The first button leads out, the second to another go, the third to the next mission. */
@@ -241,7 +284,7 @@ final class EndScreen extends Part {
         }
     }
 
-    float endTime;
+    // ---- The leaderboard ----
 
     /** Everyone in the match, best first, with a remark about each. */
     private void leaderboard(float x, float y, float w, float h) {
@@ -320,43 +363,6 @@ final class EndScreen extends Part {
         if (shared() && !(app.net.host != null ? s.bot : app.net.client.lobby.roster.get(s.id).bot)) {
             boolean yes = (app.net.votes() >> s.id & 1) != 0;
             ui.text(yes ? "YES" : "-", at.vote, ty, size, yes ? Ui.GREEN : Ui.DIM, 1, 2);
-        }
-    }
-
-    /** Where the vote stands. */
-    private String voteLine() {
-        if (!app.net.resultsIn()) {
-            return "WAITING FOR THE HOST";
-        }
-        int all = app.net.voters(), yes = Integer.bitCount(app.net.votes());
-        float in = app.net.rematchIn();
-        if (in >= 0) {
-            return "REMATCH IN " + (int) Math.ceil(in);
-        }
-        if (all == 1) {
-            return "EVERYONE ELSE HAS LEFT";
-        }
-        return "REMATCH VOTES: " + yes + " OF " + all + ". IT TAKES " + Host.votesNeeded(all) + ".";
-    }
-
-    /** Beside the table after a mission: what each medal takes, and what comes next. */
-    private void missionPanel(float x, float y, float w) {
-        ui.text("MEDALS", x, y, 7.5f, Ui.DIM, 1, 0);
-        y = medalList(resultMedal, x, y + 14, w);
-        if (!newPaint.isEmpty()) {
-            y += ui.wrapped("New paint: " + newPaint + ". Fit it in the Hangar.", x, y, w, 7, Ui.AMBER, 1) + 6;
-        }
-        y += 4;
-        if (!resultWon) {
-            ui.text("GOAL", x, y, 7.5f, Ui.DIM, 1, 0);
-            ui.wrapped(world.mission.goal + ".", x, y + 12, w, 8, Ui.INK, 1);
-        } else if (app.missionIdx + 1 < Mission.ALL.length) {
-            Mission n = Mission.ALL[app.missionIdx + 1];
-            ui.text("NEXT", x, y, 7.5f, Ui.DIM, 1, 0);
-            ui.text(n.name, x, y + 12, 9, Ui.AMBER, 1, 0);
-            ui.wrapped(n.goal + ".", x, y + 27, w, 7.5f, Ui.INK, 1);
-        } else {
-            ui.wrapped("That was the last mission. The Daily Patrol is new every day.", x, y, w, 7.5f, Ui.INK, 1);
         }
     }
 }

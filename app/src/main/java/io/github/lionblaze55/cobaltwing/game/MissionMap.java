@@ -10,10 +10,6 @@ import io.github.lionblaze55.cobaltwing.sound.Sound;
 
 /** The mission map: a star chart you drag around, with every mission open from the start. */
 final class MissionMap extends Part {
-    MissionMap(App a) {
-        super(a);
-    }
-
     private static final float[][] WORLDS = {
         {300, 190, 62, Planets.EARTH},
         {760, 420, 26, Planets.MOON},
@@ -27,6 +23,10 @@ final class MissionMap extends Part {
     private float mapX, mapMoved, mapLastX, mapLastY;
     private int mapTouch = -1;
     boolean mapPlaced;
+
+    MissionMap(App a) {
+        super(a);
+    }
 
     private static float nodeX(int i) {
         return 170 + i * 140;

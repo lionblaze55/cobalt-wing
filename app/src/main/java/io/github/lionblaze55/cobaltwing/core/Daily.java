@@ -125,6 +125,7 @@ public final class Daily {
         return order[(int) Math.floorMod(day, (long) n)];
     }
 
+    /** The numbers from 0 to n - 1 in an order that depends on the round. */
     private static int[] shuffled(int n, long round, int salt) {
         Random r = new Random(round * 104729 + salt);
         int[] o = new int[n];

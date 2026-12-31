@@ -11,8 +11,6 @@ import java.util.ArrayList;
  *   7: a rod with round ends: from x, y, z to x, y, z, and its radius.
  */
 public final class Hulls {
-    private Hulls() {}
-
     /** The tiers of the Hollow's strongholds, bottom to top: height and width, as parts of the whole thing's radius. */
     public static final float[][] CITADEL_TIERS = {
         {-.94f, .30f},
@@ -111,6 +109,13 @@ public final class Hulls {
     /** Drawn size of a shipyard piece: its radius times this, for each unit of its model. */
     public static final float YARD_SCALE = 1.5f / 12;
 
+    private static final float[][] WALL = new float[8][2];
+
+    private Hulls() {}
+
+    // ---- Finding a shape ----
+
+    /** The solid parts of a kind of body, or null if it is simply a ball. */
     static float[][] of(int kind, float radius) {
         switch (kind) {
             case Body.CAPITAL -> {
@@ -134,6 +139,31 @@ public final class Hulls {
         }
     }
 
+    /** How far a set of solids reaches from the middle. */
+    static float reach(float[][] solids) {
+        float m = 0;
+        for (float[] b : solids) {
+            if (b.length == 3) {
+                m = Math.max(m, (float) Math.hypot(Math.max(Math.abs(b[0]), Math.abs(b[1])), b[2] * 1.083f));
+            } else if (b.length == 6) {
+                m = Math.max(m, new V3(Math.abs(b[0]) + b[3], Math.abs(b[1]) + b[4], Math.abs(b[2]) + b[5]).len());
+            } else {
+                m = Math.max(m, Math.max(new V3(b[0], b[1], b[2]).len(), new V3(b[3], b[4], b[5]).len()) + b[6]);
+            }
+        }
+        return m;
+    }
+
+    // ---- Building the round ones ----
+
+    static {
+        for (int i = 0; i < 8; i++) {
+            WALL[i][0] = (float) Math.cos(i * Math.PI / 4);
+            WALL[i][1] = (float) Math.sin(i * Math.PI / 4);
+        }
+    }
+
+    /** The citadel or one of the forts around it, with radius R. */
     private static float[][] stronghold(float R, boolean big) {
         ArrayList<float[]> o = new ArrayList<>();
         float[][] t = big ? CITADEL_TIERS : FORT_TIERS;
@@ -166,6 +196,7 @@ public final class Hulls {
         return o.toArray(new float[0][]);
     }
 
+    /** The generator: two drums, a rod through the middle, and the claws. */
     private static float[][] generator() {
         ArrayList<float[]> o = new ArrayList<>();
         o.add(new float[] {-6.2f, 6.2f, 6.9f});
@@ -184,6 +215,8 @@ public final class Hulls {
         float c = (float) Math.cos(a), s = (float) Math.sin(a);
         o.add(new float[] {c * r0, y0, s * r0, c * r1, y1, s * r1, r});
     }
+
+    // ---- Touching them ----
 
     /**
      * How a ball at x, y, z with radius r overlaps the solids: which way out, then how far, or null if it is clear. Where
@@ -204,6 +237,7 @@ public final class Hulls {
         return best;
     }
 
+    /** A rod with round ends: both ends and its radius. */
     private static float[] touchRod(float[] b, float x, float y, float z, float r) {
         float ax = b[3] - b[0], ay = b[4] - b[1], az = b[5] - b[2], px = x - b[0], py = y - b[1], pz = z - b[2];
         float t = V3.clamp((px * ax + py * ay + pz * az) / (ax * ax + ay * ay + az * az), 0, 1);
@@ -216,6 +250,7 @@ public final class Hulls {
         return d > 1e-4f ? new float[] {nx / d, ny / d, nz / d, sum - d} : new float[] {0, 1, 0, sum - d};
     }
 
+    /** A tier with eight walls around the Y axis: its floor, its roof, and how far out the walls are. */
     private static float[] touchTier(float[] b, float x, float y, float z, float r) {
         // How far outside the floor or the roof, and outside the nearest wall. Below 0 is inside.
         float mid = (b[0] + b[1]) / 2, dy = y - mid, over = Math.abs(dy) - (b[1] - b[0]) / 2;
@@ -243,6 +278,7 @@ public final class Hulls {
         return side > over ? new float[] {sx, 0, sz, r - side} : new float[] {0, up, 0, r - over};
     }
 
+    /** A box: its middle and half its size. */
     private static float[] touchBox(float[] b, float x, float y, float z, float r) {
         float dx = x - b[0], dy = y - b[1], dz = z - b[2];
         float ex = dx - V3.clamp(dx, -b[3], b[3]),
@@ -265,29 +301,5 @@ public final class Hulls {
             return new float[] {0, dy < 0 ? -1 : 1, 0, py + r};
         }
         return new float[] {0, 0, dz < 0 ? -1 : 1, pz + r};
-    }
-
-    private static final float[][] WALL = new float[8][2];
-
-    static {
-        for (int i = 0; i < 8; i++) {
-            WALL[i][0] = (float) Math.cos(i * Math.PI / 4);
-            WALL[i][1] = (float) Math.sin(i * Math.PI / 4);
-        }
-    }
-
-    /** How far a set of solids reaches from the middle. */
-    static float reach(float[][] solids) {
-        float m = 0;
-        for (float[] b : solids) {
-            if (b.length == 3) {
-                m = Math.max(m, (float) Math.hypot(Math.max(Math.abs(b[0]), Math.abs(b[1])), b[2] * 1.083f));
-            } else if (b.length == 6) {
-                m = Math.max(m, new V3(Math.abs(b[0]) + b[3], Math.abs(b[1]) + b[4], Math.abs(b[2]) + b[5]).len());
-            } else {
-                m = Math.max(m, Math.max(new V3(b[0], b[1], b[2]).len(), new V3(b[3], b[4], b[5]).len()) + b[6]);
-            }
-        }
-        return m;
     }
 }

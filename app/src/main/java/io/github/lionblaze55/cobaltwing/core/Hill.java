@@ -51,6 +51,7 @@ public final class Hill {
         owner = a && b ? 2 : a ? 0 : b ? 1 : -1;
     }
 
+    /** A point for every second a team holds the hill alone. */
     void rules() {
         world.timeLeft -= World.DT;
         if (owner == 0 || owner == 1) {

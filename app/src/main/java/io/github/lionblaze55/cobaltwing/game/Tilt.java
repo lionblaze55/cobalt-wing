@@ -60,7 +60,8 @@ public final class Tilt {
         return out;
     }
 
-    // ---- Shaking ---------------------------------------------------------------------------
+    // ---- Shaking ----
+
     private float jx, jy, jz;
     private long joltAt = Long.MIN_VALUE / 2, shakenAt = Long.MIN_VALUE / 2;
     private volatile boolean shaken;

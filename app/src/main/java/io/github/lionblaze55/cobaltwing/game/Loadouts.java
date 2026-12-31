@@ -35,6 +35,7 @@ final class Loadouts extends Part {
     }
 
     // ---- What is fitted ----
+
     /** The saved loadout that is exactly what is fitted, or null. Of two alike, the one that was picked. */
     private Saved fitted(Loadout l) {
         Saved from = prefs.flown(l.ship);
@@ -62,11 +63,13 @@ final class Loadouts extends Part {
     }
 
     // ---- The list ----
+
     private static final float ROW_H = 38;
 
     /** What the rows need to know about the ship: its saved loadout, the one it started from, and what can be done. */
     private record State(Loadout l, Saved now, Saved from, boolean changed, boolean full) {}
 
+    /** The saved loadouts of this ship, and the button to save the current one. */
     void list(Loadout l, float x, float y, float w) {
         Saved now = fitted(l), from = prefs.flown(l.ship);
         State st = new State(l, now, from, now == null && (from != null || !l.isStandard()), full(l.ship));
@@ -104,6 +107,7 @@ final class Loadouts extends Part {
         ui.wrapped(note, x + 2, y + 44, undo ? w - 80 : w, 7, told ? Ui.GREEN : Ui.INK, a);
     }
 
+    /** The line under the list, when there is nothing else to say. */
     private static String advice(State st, int saved) {
         if (saved == 0) {
             return "Keeps what is fitted now under a name.";
@@ -167,6 +171,8 @@ final class Loadouts extends Part {
     }
 
     // ---- Changing them ----
+
+    /** Puts a saved loadout on. Changes that weren't saved are kept for UNDO. */
     private void fit(Saved s, State st) {
         int ship = st.l.ship;
         if (st.changed) {
@@ -208,6 +214,7 @@ final class Loadouts extends Part {
         }
     }
 
+    /** Puts the current parts into a loadout that is already there. */
     private void overwrite(Saved old, Loadout fit) {
         int at = prefs.saved.indexOf(old);
         if (at >= 0) {
@@ -218,6 +225,7 @@ final class Loadouts extends Part {
         }
     }
 
+    /** Gives one another name. If that is taken, it asks which of the two to keep. */
     private void rename(Saved old, String name) {
         int ship = old.fit().ship;
         Saved same = prefs.find(ship, name);
@@ -267,6 +275,7 @@ final class Loadouts extends Part {
         tell("COPIED TO " + copy.name() + ".", copy);
     }
 
+    /** Takes one away. It has been asked about by now. */
     private void delete(Saved s) {
         prefs.saved.remove(s);
         if (prefs.from[s.fit().ship].equals(s.name())) {
@@ -275,6 +284,7 @@ final class Loadouts extends Part {
         tell(s.name() + " DELETED.", null);
     }
 
+    /** Shows a short message, and lights up the row it is about. */
     private void tell(String what, Saved row) {
         news = what;
         lit = row;

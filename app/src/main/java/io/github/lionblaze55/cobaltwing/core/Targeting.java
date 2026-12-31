@@ -25,6 +25,8 @@ public final class Targeting {
         this.world = world;
     }
 
+    // ---- Locking on ----
+
     /** Picks the enemy closest to the nose and winds up the missile lock while it stays near the crosshair. */
     void updateLock(Ship s, float dt) {
         int best = nearestTheNose(s);
@@ -41,6 +43,7 @@ public final class Targeting {
         s.lockHeld = s.lockT >= 1 ? s.lockHeld + dt : 0;
     }
 
+    /** The enemy closest to where the nose points, within reach. An id as in pos, or -1. */
     private int nearestTheNose(Ship s) {
         V3 f = s.rot.forward();
         int best = -1;
@@ -114,6 +117,8 @@ public final class Targeting {
         }
     }
 
+    // ---- How hard computer pilots press a person ----
+
     // Left to themselves, every computer pilot in range would lock on to the same person at once, and again the moment
     // they shook one off. These make them take turns.
     /** Whether a computer pilot may go for a lock on a person. The first to ask when things are calm gets to. */
@@ -142,6 +147,7 @@ public final class Targeting {
         prey.calmT = Math.max(prey.calmT, part * Difficulty.ALL[l].calm);
     }
 
+    /** Follows the one computer pilot that is locking on to a person, and gives a break once it is over. */
     void watchHunter(Ship prey, float dt) {
         if (prey.calmT > 0) {
             prey.calmT -= dt;
@@ -202,6 +208,9 @@ public final class Targeting {
         return worst;
     }
 
+    // ---- Anything that can be a target ----
+
+    /** Where a target is. A target is the id of a ship, or BODY_ID plus the id of anything else. */
     public V3 pos(int t) {
         if (t >= World.BODY_ID) {
             return world.bodies.get(t - World.BODY_ID).pos;
@@ -227,42 +236,7 @@ public final class Targeting {
         return t < world.ships.size() && world.ships.get(t).alive;
     }
 
-    /**
-     * Where to point so that a shot fired now meets the target: a spot in space, or null if it can't catch up. Shots
-     * carry the ship's own speed, so only the difference between the two matters.
-     */
-    public V3 intercept(Ship s, int target) {
-        V3 r = (target < World.BODY_ID ? world.ships.get(target).seenBy(s) : pos(target)).minus(s.pos),
-                v = vel(target).minus(s.vel);
-        float sp = Gun.ALL[s.loadout.gun].speed, a = v.dot(v) - sp * sp, b = 2 * r.dot(v), c = r.dot(r);
-        if (a > -1) {
-            return null;
-        }
-        float t = (-b - (float) Math.sqrt(b * b - 4 * a * c)) / (2 * a);
-        V3 at = r.plus(v.times(t));
-        if (target < World.BODY_ID) {
-            // A turning target: follow its arc, for as long as a turn is likely to last.
-            Ship o = world.ships.get(target);
-            float speed = o.vel.len();
-            if (speed > 5) {
-                V3 ahead = o.vel.times(1 / speed), side = o.bend.minus(ahead.times(o.bend.dot(ahead)));
-                float pull = side.len(), rate = pull / speed;
-                if (rate > .05f) {
-                    side = side.times(1 / pull);
-                    for (int i = 0; i < 4; i++) {
-                        float h = Math.min(t, BEND_FOR),
-                                si = (float) Math.sin(rate * h),
-                                co = (float) Math.cos(rate * h);
-                        float along = speed * (si / rate + (t - h) * co),
-                                over = speed * ((1 - co) / rate + (t - h) * si);
-                        at = r.plus(ahead.times(along)).plus(side.times(over)).minus(s.vel.times(t));
-                        t = at.len() / sp;
-                    }
-                }
-            }
-        }
-        return s.pos.plus(at);
-    }
+    // ---- What is in the way ----
 
     /** Whether a hull, a rock or a hill stands between a ship's guns and a spot next to its target. */
     private boolean blocked(Ship s, int target, V3 at) {
@@ -328,6 +302,56 @@ public final class Targeting {
     /** Whether something solid stands between a ship and its target. No lock of any kind works through that. */
     public boolean hidden(Ship s, int target) {
         return blocked(s, target, pos(target));
+    }
+
+    // ---- Aim ----
+
+    /**
+     * Where to point so that a shot fired now meets the target: a spot in space, or null if it can't catch up. Shots
+     * carry the ship's own speed, so only the difference between the two matters.
+     */
+    public V3 intercept(Ship s, int target) {
+        V3 r = (target < World.BODY_ID ? world.ships.get(target).seenBy(s) : pos(target)).minus(s.pos),
+                v = vel(target).minus(s.vel);
+        float sp = Gun.ALL[s.loadout.gun].speed, a = v.dot(v) - sp * sp, b = 2 * r.dot(v), c = r.dot(r);
+        if (a > -1) {
+            return null;
+        }
+        float t = (-b - (float) Math.sqrt(b * b - 4 * a * c)) / (2 * a);
+        V3 at = r.plus(v.times(t));
+        if (target < World.BODY_ID) {
+            // A turning target: follow its arc, for as long as a turn is likely to last.
+            Ship o = world.ships.get(target);
+            float speed = o.vel.len();
+            if (speed > 5) {
+                V3 ahead = o.vel.times(1 / speed), side = o.bend.minus(ahead.times(o.bend.dot(ahead)));
+                float pull = side.len(), rate = pull / speed;
+                if (rate > .05f) {
+                    side = side.times(1 / pull);
+                    for (int i = 0; i < 4; i++) {
+                        float h = Math.min(t, BEND_FOR),
+                                si = (float) Math.sin(rate * h),
+                                co = (float) Math.cos(rate * h);
+                        float along = speed * (si / rate + (t - h) * co),
+                                over = speed * ((1 - co) / rate + (t - h) * si);
+                        at = r.plus(ahead.times(along)).plus(side.times(over)).minus(s.vel.times(t));
+                        t = at.len() / sp;
+                    }
+                }
+            }
+        }
+        return s.pos.plus(at);
+    }
+
+    /** Which way to fly at a given speed to meet something on a steady course. */
+    static V3 lead(V3 from, float speed, V3 at, V3 vel) {
+        V3 r = at.minus(from);
+        float a = vel.dot(vel) - speed * speed, b = 2 * r.dot(vel), c = r.dot(r);
+        if (a > -1) {
+            return r.norm();
+        }
+        float t = (-b - (float) Math.sqrt(b * b - 4 * a * c)) / (2 * a);
+        return r.plus(vel.times(t)).norm();
     }
 
     /**
@@ -407,16 +431,5 @@ public final class Targeting {
         return f.times(1 - pull)
                 .plus(intercept(s, best).minus(from).norm().times(pull))
                 .norm();
-    }
-
-    /** Which way to fly at a given speed to meet something on a steady course. */
-    static V3 lead(V3 from, float speed, V3 at, V3 vel) {
-        V3 r = at.minus(from);
-        float a = vel.dot(vel) - speed * speed, b = 2 * r.dot(vel), c = r.dot(r);
-        if (a > -1) {
-            return r.norm();
-        }
-        float t = (-b - (float) Math.sqrt(b * b - 4 * a * c)) / (2 * a);
-        return r.plus(vel.times(t)).norm();
     }
 }

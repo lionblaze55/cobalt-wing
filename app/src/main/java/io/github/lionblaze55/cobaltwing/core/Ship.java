@@ -4,7 +4,9 @@ import io.github.lionblaze55.cobaltwing.content.Perk;
 
 /** A ship in a match: a person's, a bot's or the enemy's. The classes that World hands its work to change these. */
 public final class Ship {
+
     // ---- Who it is ----
+
     public int id, team;
     public String name;
     /** Flown by a person here or on another phone, or by the computer. */
@@ -67,6 +69,7 @@ public final class Ship {
     }
 
     // ---- Where it is ----
+
     public final V3 pos = new V3(), vel = new V3();
     public final Quat rot = new Quat();
     /** An interceptor's course and bank, in radians. A fighter only has rot. */
@@ -90,6 +93,7 @@ public final class Ship {
     final V3 bend = new V3(), lastVel = new V3();
 
     // ---- How it is ----
+
     /** active: part of this match. alive: flying right now. */
     public boolean active, alive;
 
@@ -104,6 +108,7 @@ public final class Ship {
     public float hitFlash;
 
     // ---- Weapons ----
+
     public final Input in = new Input();
     /** How hot the guns are, 0 to 1, seconds until cooked off guns work again, and until they start to cool. */
     public float heat, ventT, coolT;
@@ -131,6 +136,7 @@ public final class Ship {
     float huntT, huntPeak;
 
     // ---- For the table after the match ----
+
     public int kills, deaths, shots, hits, bestStreak, killsThisLife;
     /** Damage done, and flags captured or seconds on the hill. */
     public float dealt, goals;
@@ -153,6 +159,7 @@ public final class Ship {
     public float streakT;
 
     // ---- What a computer pilot is up to (see Bot) ----
+
     /** Who it is after, seconds until it thinks again, and how well it aims. */
     public int goal = -1;
 

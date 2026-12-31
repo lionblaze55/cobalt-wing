@@ -63,6 +63,8 @@ public final class Host {
         rebuildNames();
     }
 
+    // ---- The lobby ----
+
     /** Removes a bot, or a player, who is told so. They can join again if they want to. */
     public void kick(Seat s) {
         if (s == setup.own() || !setup.seats.remove(s) || s.addr == null) {
@@ -82,6 +84,7 @@ public final class Host {
         link.send(b, a);
     }
 
+    /** The seat of the guest at this address, or null. */
     private Seat seatOf(SocketAddress a) {
         for (Seat s : setup.seats) {
             if (a.equals(s.addr) && !s.bot) {
@@ -103,6 +106,7 @@ public final class Host {
         return link.sock.getLocalPort();
     }
 
+    /** The names for the lobby: the host's own first. */
     private void rebuildNames() {
         lobby.names.clear();
         lobby.names.add(hostName);
@@ -113,6 +117,61 @@ public final class Host {
         }
     }
 
+    /** What the guests are told about the setup. During a match it stays as it was at the start. */
+    private void fillLobby() {
+        lobby.mode = setup.mode;
+        lobby.env = setup.env;
+        lobby.scoreLimit = MatchSetup.SCORE_LIMIT;
+        lobby.roster = setup.slots();
+        lobby.bots = setup.seats.size() - humans();
+    }
+
+    /** Tells every guest who is in and what will be played. Once a match is on, it is what they build it from. */
+    private void sendLobby() {
+        if (lobby.phase == 0) {
+            fillLobby();
+        }
+        ByteBuffer b = Protocol.begin(Protocol.LOBBY);
+        lobby.write(b);
+        for (Peer p : peers.values()) {
+            int start = b.position();
+            // The recipient's own place goes last.
+            b.put((byte) (lobby.phase == 0 ? placeOf(p.addr) : p.ship));
+            link.send(b, p.addr);
+            b.position(start);
+        }
+    }
+
+    /** Calls out to phones that are looking for a game. */
+    private void sendBeacon() {
+        ByteBuffer b = Protocol.begin(Protocol.BEACON);
+        Protocol.putString(b, hostName);
+        b.put((byte) setup.mode);
+        b.put((byte) humans());
+        try {
+            Enumeration<NetworkInterface> e = NetworkInterface.getNetworkInterfaces();
+            while (e != null && e.hasMoreElements()) {
+                NetworkInterface n = e.nextElement();
+                if (!n.isUp() || n.isLoopback()) {
+                    continue;
+                }
+                for (InterfaceAddress a : n.getInterfaceAddresses()) {
+                    if (a.getBroadcast() != null) {
+                        beacon.send(b, new InetSocketAddress(a.getBroadcast(), Protocol.BEACON_PORT));
+                    }
+                }
+            }
+        } catch (IOException | RuntimeException e) {
+            /* No usable interface yet. */
+        }
+        for (SocketAddress t : extraBeaconTargets) {
+            beacon.send(b, t);
+        }
+    }
+
+    // ---- Starting and ending a match ----
+
+    /** Starts a match, or the next one, with whoever is in the lobby. */
     public void start() {
         vote = false;
         rematchIn = -1;
@@ -130,6 +189,23 @@ public final class Host {
         world = new World(c, true);
         sendLobby();
     }
+
+    /** Everyone back to the lobby after a match. */
+    public void backToLobby() {
+        vote = false;
+        rematchIn = -1;
+        for (Peer p : peers.values()) {
+            p.vote = false;
+        }
+        lobby.phase = 0;
+        world = null;
+        for (Peer p : peers.values()) {
+            p.ship = -1;
+        }
+        sendLobby();
+    }
+
+    // ---- The rematch vote ----
 
     /** How many of this many people it takes for a rematch: more than half. */
     public static int votesNeeded(int people) {
@@ -180,43 +256,7 @@ public final class Host {
         toAll(b);
     }
 
-    public void backToLobby() {
-        vote = false;
-        rematchIn = -1;
-        for (Peer p : peers.values()) {
-            p.vote = false;
-        }
-        lobby.phase = 0;
-        world = null;
-        for (Peer p : peers.values()) {
-            p.ship = -1;
-        }
-        sendLobby();
-    }
-
-    /** What the guests are told about the setup. During a match it stays as it was at the start. */
-    private void fillLobby() {
-        lobby.mode = setup.mode;
-        lobby.env = setup.env;
-        lobby.scoreLimit = MatchSetup.SCORE_LIMIT;
-        lobby.roster = setup.slots();
-        lobby.bots = setup.seats.size() - humans();
-    }
-
-    private void sendLobby() {
-        if (lobby.phase == 0) {
-            fillLobby();
-        }
-        ByteBuffer b = Protocol.begin(Protocol.LOBBY);
-        lobby.write(b);
-        for (Peer p : peers.values()) {
-            int start = b.position();
-            // The recipient's own place goes last.
-            b.put((byte) (lobby.phase == 0 ? placeOf(p.addr) : p.ship));
-            link.send(b, p.addr);
-            b.position(start);
-        }
-    }
+    // ---- Every step ----
 
     /** Call once per rendered frame. Advances network state; the caller steps the world. */
     public void update(float dt) {
@@ -273,33 +313,21 @@ public final class Host {
         }
     }
 
-    private void drop(SocketAddress a) {
-        Peer q = peers.remove(a);
-        if (q == null) {
-            return;
-        }
-        if (world != null && q.ship >= 0) {
-            Ship s = world.ships.get(q.ship);
-            s.bot = true;
-            s.human = false;
-            s.behind = 0;
-            s.remote = false;
-            s.in.buttons = 0;
-            s.name = s.name + " BOT";
-        }
-        Seat s = seatOf(a);
-        // A bot flies on in their place.
-        if (s != null) {
-            if (world == null) {
-                setup.seats.remove(s);
-            } else {
-                s.name = setup.botName();
-                s.bot = true;
-            }
-        }
-        rebuildNames();
+    private void sendSnapshot() {
+        ByteBuffer b = Protocol.begin(Protocol.SNAPSHOT);
+        Snapshot.write(b, world);
+        toAll(b);
     }
 
+    private void toAll(ByteBuffer b) {
+        for (Peer p : peers.values()) {
+            link.send(b, p.addr);
+        }
+    }
+
+    // ---- What guests send ----
+
+    /** Sorts what comes in from guests. */
     private void handle(Link.Packet p) {
         switch (Protocol.type(p.data())) {
             case Protocol.HELLO -> hello(p);
@@ -310,6 +338,7 @@ public final class Host {
         }
     }
 
+    /** Somebody wants to join, or is still there. It repeats, since packets get lost. */
     private void hello(Link.Packet p) {
         String name = Names.pilot(Protocol.getString(p.data()));
         Loadout l = Loadout.decode(Protocol.getString(p.data()));
@@ -349,11 +378,7 @@ public final class Host {
         rebuildNames();
     }
 
-    /** A broken number from a packet would spread through the whole match. */
-    private static float real(float f) {
-        return Float.isFinite(f) ? f : 0;
-    }
-
+    /** What a guest does with the controls. */
     private void input(Link.Packet p) {
         Peer q = peers.get(p.from());
         if (q == null) {
@@ -390,6 +415,12 @@ public final class Host {
         }
     }
 
+    /** A broken number from a packet would spread through the whole match. */
+    private static float real(float f) {
+        return Float.isFinite(f) ? f : 0;
+    }
+
+    /** A guest wants a rematch, or not after all. */
     private void vote(Link.Packet p) {
         Peer q = peers.get(p.from());
         if (q == null) {
@@ -406,44 +437,37 @@ public final class Host {
         q.vote = yes;
     }
 
-    private void sendSnapshot() {
-        ByteBuffer b = Protocol.begin(Protocol.SNAPSHOT);
-        Snapshot.write(b, world);
-        toAll(b);
-    }
-
-    private void toAll(ByteBuffer b) {
-        for (Peer p : peers.values()) {
-            link.send(b, p.addr);
+    /** A guest is gone. During a match a bot flies on in their ship. */
+    private void drop(SocketAddress a) {
+        Peer q = peers.remove(a);
+        if (q == null) {
+            return;
         }
-    }
-
-    private void sendBeacon() {
-        ByteBuffer b = Protocol.begin(Protocol.BEACON);
-        Protocol.putString(b, hostName);
-        b.put((byte) setup.mode);
-        b.put((byte) humans());
-        try {
-            Enumeration<NetworkInterface> e = NetworkInterface.getNetworkInterfaces();
-            while (e != null && e.hasMoreElements()) {
-                NetworkInterface n = e.nextElement();
-                if (!n.isUp() || n.isLoopback()) {
-                    continue;
-                }
-                for (InterfaceAddress a : n.getInterfaceAddresses()) {
-                    if (a.getBroadcast() != null) {
-                        beacon.send(b, new InetSocketAddress(a.getBroadcast(), Protocol.BEACON_PORT));
-                    }
-                }
+        if (world != null && q.ship >= 0) {
+            Ship s = world.ships.get(q.ship);
+            s.bot = true;
+            s.human = false;
+            s.behind = 0;
+            s.remote = false;
+            s.in.buttons = 0;
+            s.name = s.name + " BOT";
+        }
+        Seat s = seatOf(a);
+        // A bot flies on in their place.
+        if (s != null) {
+            if (world == null) {
+                setup.seats.remove(s);
+            } else {
+                s.name = setup.botName();
+                s.bot = true;
             }
-        } catch (IOException | RuntimeException e) {
-            /* No usable interface yet. */
         }
-        for (SocketAddress t : extraBeaconTargets) {
-            beacon.send(b, t);
-        }
+        rebuildNames();
     }
 
+    // ---- The end ----
+
+    /** Says goodbye, a few times in case one gets lost. */
     public void close() {
         ByteBuffer b = Protocol.begin(Protocol.BYE);
         for (int i = 0; i < 3; i++) {
@@ -453,6 +477,7 @@ public final class Host {
         beacon.close();
     }
 
+    /** A guest's phone. */
     private static final class Peer {
         final SocketAddress addr;
         String name;

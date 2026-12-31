@@ -16,6 +16,7 @@ final class Smoother {
     private float[] prevShip = new float[0], held = new float[0];
     private int prevCount, heldShips, heldBolts, heldMissiles, heldBodies;
     private World prevWorld, heldWorld;
+    private final Quat blendQ = new Quat();
 
     /** Call before every step. */
     void rememberShips(World world) {
@@ -38,7 +39,6 @@ final class Smoother {
         prevCount = n;
     }
 
-    private final Quat blendQ = new Quat();
     /** Moves everything back for drawing. back is how much of a step to go back, 0 to 1. */
     void blendIn(World w, float back) {
         heldWorld = w;
@@ -104,6 +104,7 @@ final class Smoother {
         }
     }
 
+    /** Puts everything back to where blendIn found it. */
     void blendOut() {
         World w = heldWorld;
         heldWorld = null;

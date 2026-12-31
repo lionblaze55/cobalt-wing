@@ -72,13 +72,21 @@ final class Menus extends Part {
                         }
                     };
 
+    final Quat previewRot = new Quat();
+    final int titleEnv = Env.ORBIT;
+    private static final float PAD = 12;
+    Daily patrol;
+    boolean inDaily;
+    int dailyScore;
+    boolean dailyRecord;
+
     Menus(App a) {
         super(a);
     }
 
-    final Quat previewRot = new Quat();
-    final int titleEnv = Env.ORBIT;
+    // ---- The title ----
 
+    /** The planet behind the menus, slowly going around. */
     void menuBackdrop(float dt) {
         scene.loadEnv(titleEnv, null);
         float t = app.time * .05f;
@@ -89,6 +97,7 @@ final class Menus extends Part {
         scene.drawBackdrop(Env.ALL[titleEnv], app.screen != App.Screen.CAMPAIGN);
     }
 
+    /** The first screen: the name on the left and the buttons on the right. */
     void title() {
         float W = ui.w, H = ui.h, x = Math.max(22, edge());
         ui.gradH(W * .36f, 0, W * .64f, H, Ui.SHADE, 0, .86f);
@@ -136,42 +145,9 @@ final class Menus extends Part {
                 0);
     }
 
-    // The briefing and the daily patrol are laid out alike: the mission on the left, your ship and the way in on the
-    // right.
-    private float leftW() {
-        return (ui.w - 2 * edge()) * .58f;
-    }
+    // ---- The briefing ----
 
-    private float rightX() {
-        return edge() + leftW() + 10;
-    }
-
-    private float rightW() {
-        return ui.w - edge() - rightX();
-    }
-
-    private static final float PAD = 12;
-    /**
-     * The mission: where it is, what it is about, and at the bottom what has to be done. Returns where the briefing
-     * ends.
-     */
-    private float missionText(Mission m, String over, String under) {
-        float x = edge() + PAD, w = leftW() - 2 * PAD, bottom = ui.h - 10, y = 80;
-        ui.panel(edge(), 54, leftW(), bottom - 54, .86f);
-        ui.text(over + "  /  " + Env.ALL[m.env].name, x, 64, 8, Ui.AMBER, 1, 0);
-        ui.rect(x, bottom - 76, w, 1, Ui.DIM, .6f);
-        ui.text("OBJECTIVE", x, bottom - 68, 7, Ui.DIM, 1, 0);
-        ui.wrapped(m.goal, x, bottom - 55, w, 9, Ui.GREEN, 1);
-        ui.text(under, x, bottom - 18, 6.5f, Ui.DIM, 1, 0);
-        return y + ui.wrapped(m.brief, x, y, w, 9.5f, Ui.INK, 1);
-    }
-
-    private float weapons(Loadout l, float y) {
-        ui.text(Gun.ALL[l.gun].name, rightX() + 11, y, 7, Ui.DIM, 1, 0);
-        ui.text(Secondary.ALL[l.secondary].name, rightX() + 11, y + 12, 7, Ui.DIM, 1, 0);
-        return y + 28;
-    }
-
+    /** What a mission is about, your medals there, and the ship and difficulty to fly it with. */
     void briefing(boolean back) {
         Mission m = Mission.ALL[app.missionIdx];
         if (header(m.name, back, App.Screen.CAMPAIGN)) {
@@ -193,6 +169,45 @@ final class Menus extends Part {
         }
     }
 
+    // The briefing and the daily patrol are laid out alike: the mission on the left, your ship and the way in on the
+    // right.
+    private float leftW() {
+        return (ui.w - 2 * edge()) * .58f;
+    }
+
+    private float rightX() {
+        return edge() + leftW() + 10;
+    }
+
+    private float rightW() {
+        return ui.w - edge() - rightX();
+    }
+
+    /**
+     * The mission: where it is, what it is about, and at the bottom what has to be done. Returns where the briefing
+     * ends.
+     */
+    private float missionText(Mission m, String over, String under) {
+        float x = edge() + PAD, w = leftW() - 2 * PAD, bottom = ui.h - 10, y = 80;
+        ui.panel(edge(), 54, leftW(), bottom - 54, .86f);
+        ui.text(over + "  /  " + Env.ALL[m.env].name, x, 64, 8, Ui.AMBER, 1, 0);
+        ui.rect(x, bottom - 76, w, 1, Ui.DIM, .6f);
+        ui.text("OBJECTIVE", x, bottom - 68, 7, Ui.DIM, 1, 0);
+        ui.wrapped(m.goal, x, bottom - 55, w, 9, Ui.GREEN, 1);
+        ui.text(under, x, bottom - 18, 6.5f, Ui.DIM, 1, 0);
+        return y + ui.wrapped(m.brief, x, y, w, 9.5f, Ui.INK, 1);
+    }
+
+    /** What the ship is fitted with. */
+    private float weapons(Loadout l, float y) {
+        ui.text(Gun.ALL[l.gun].name, rightX() + 11, y, 7, Ui.DIM, 1, 0);
+        ui.text(Secondary.ALL[l.secondary].name, rightX() + 11, y + 12, 7, Ui.DIM, 1, 0);
+        return y + 28;
+    }
+
+    // ---- How to fly ----
+
+    /** The instructions. Their text is at the top of this file. */
     void howTo(boolean back) {
         if (header("HOW TO FLY", back, App.Screen.TITLE)) {
             return;
@@ -217,20 +232,9 @@ final class Menus extends Part {
         return y + 21 + ui.wrapped(text, x, y + 15, w, size, Ui.INK, 1);
     }
 
-    Daily patrol;
-    boolean inDaily;
-    int dailyScore;
-    boolean dailyRecord;
+    // ---- The daily patrol ----
 
-    long today() {
-        return app.debug.day >= 0 ? app.debug.day : LocalDate.now().toEpochDay();
-    }
-
-    private static String dayName(long day) {
-        LocalDate d = LocalDate.ofEpochDay(day);
-        return d.getMonth().name() + " " + d.getDayOfMonth();
-    }
-
+    /** The patrol of the day, your best today, and the button to start or share it. */
     void daily(boolean back) {
         if (header("DAILY PATROL", back, App.Screen.TITLE)) {
             return;
@@ -279,15 +283,25 @@ final class Menus extends Part {
         }
     }
 
-    String shareText() {
-        return "Cobalt Wing daily patrol, " + dayName(prefs.dailyDay) + ": " + prefs.dailyBest + " points on "
-                + new Daily(prefs.dailyDay).mission.name + ". https://lionblaze55.github.io/cobalt-wing/";
-    }
-
+    /** The same match on every phone that day. */
     void startDaily() {
         World w = new World(patrol.config(prefs.callsign, prefs.hangar[prefs.currentShip]), true);
         w.ships.get(0).lives = 1;
         app.beginMatch(w, w.ships.get(0));
         inDaily = true;
+    }
+
+    long today() {
+        return app.debug.day >= 0 ? app.debug.day : LocalDate.now().toEpochDay();
+    }
+
+    private static String dayName(long day) {
+        LocalDate d = LocalDate.ofEpochDay(day);
+        return d.getMonth().name() + " " + d.getDayOfMonth();
+    }
+
+    String shareText() {
+        return "Cobalt Wing daily patrol, " + dayName(prefs.dailyDay) + ": " + prefs.dailyBest + " points on "
+                + new Daily(prefs.dailyDay).mission.name + ". https://lionblaze55.github.io/cobalt-wing/";
     }
 }

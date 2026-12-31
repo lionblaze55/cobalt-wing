@@ -8,41 +8,16 @@ import io.github.lionblaze55.cobaltwing.content.ShipClass;
 public final class Damage {
     private final World world;
 
+    /** Instead of a ship's id: it flew into something. Turrets and explosions are -1. */
+    static final int CRASH = -2;
+
     Damage(World world) {
         this.world = world;
     }
 
-    float scale(float d, int owner, Ship victim) {
-        // Difficulty only softens AI fire against people. Player-versus-player damage is never scaled.
-        Ship attacker = owner >= 0 && owner < world.ships.size() ? world.ships.get(owner) : null;
-        boolean aiFire = attacker == null || attacker.bot;
-        if (victim.human && aiFire) {
-            return d * Difficulty.ALL[world.skill(attacker)].damage;
-        }
-        if ((world.cfg.mode == World.MODE_CAMPAIGN || world.cfg.mode == World.MODE_SURVIVAL)
-                && victim.team == 0
-                && aiFire) {
-            return d * Difficulty.ALL[world.cfg.difficulty].damage;
-        }
-        return d;
-    }
+    // ---- Ships ----
 
-    /** Instead of a ship's id: it flew into something. Turrets and explosions are -1. */
-    static final int CRASH = -2;
-
-    void landed(int by) {
-        if (world.state == World.RUNNING && by >= 0 && by < world.ships.size()) {
-            world.ships.get(by).hits++;
-        }
-    }
-
-    /** Notes damage done to the other side. Nothing counts once the match is over. */
-    private void credit(int by, int team, float d) {
-        if (world.state == World.RUNNING && by >= 0 && by < world.ships.size() && world.ships.get(by).team != team) {
-            world.ships.get(by).dealt += Math.max(0, d);
-        }
-    }
-
+    /** Damage to a ship: the shield first, then the hull. by is the ship it came from, or -1 or CRASH. */
     public void hurt(Ship s, float d, int by, boolean blast) {
         if (!s.alive) {
             return;
@@ -64,6 +39,35 @@ public final class Damage {
         s.hull -= d;
         if (s.hull <= 0) {
             kill(s, by);
+        }
+    }
+
+    float scale(float d, int owner, Ship victim) {
+        // Difficulty only softens AI fire against people. Player-versus-player damage is never scaled.
+        Ship attacker = owner >= 0 && owner < world.ships.size() ? world.ships.get(owner) : null;
+        boolean aiFire = attacker == null || attacker.bot;
+        if (victim.human && aiFire) {
+            return d * Difficulty.ALL[world.skill(attacker)].damage;
+        }
+        if ((world.cfg.mode == World.MODE_CAMPAIGN || world.cfg.mode == World.MODE_SURVIVAL)
+                && victim.team == 0
+                && aiFire) {
+            return d * Difficulty.ALL[world.cfg.difficulty].damage;
+        }
+        return d;
+    }
+
+    /** Counts a hit for whoever fired it. */
+    void landed(int by) {
+        if (world.state == World.RUNNING && by >= 0 && by < world.ships.size()) {
+            world.ships.get(by).hits++;
+        }
+    }
+
+    /** Notes damage done to the other side. Nothing counts once the match is over. */
+    private void credit(int by, int team, float d) {
+        if (world.state == World.RUNNING && by >= 0 && by < world.ships.size() && world.ships.get(by).team != team) {
+            world.ships.get(by).dealt += Math.max(0, d);
         }
     }
 
@@ -151,6 +155,8 @@ public final class Damage {
         };
     }
 
+    // ---- Everything else ----
+
     /** Damage to anything that isn't a fighter. by is the ship it came from, or -1. */
     void hurtBody(Body o, float d, int by) {
         if (!o.destructible() || o.guarded) {
@@ -169,6 +175,7 @@ public final class Damage {
         }
     }
 
+    /** Something that isn't a fighter is destroyed. */
     private void wreck(Body o, int by) {
         o.alive = false;
         o.hp = 0;

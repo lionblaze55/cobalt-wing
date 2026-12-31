@@ -13,7 +13,7 @@ import java.util.Arrays;
 public final class Gfx {
     private Gfx() {}
 
-    // ---- Shaders --------------------------------------------------------------------------
+    // ---- Shaders ----
 
     /** Builds a program from two files in resources/shaders. */
     public static int program(String vertexFile, String fragmentFile) {
@@ -46,7 +46,8 @@ public final class Gfx {
         return ByteBuffer.allocateDirect(n * 4).order(ByteOrder.nativeOrder()).asFloatBuffer();
     }
 
-    // ---- Static mesh: pos3 normal3 color4 --------------------------------------------------
+    // ---- Static mesh: pos3 normal3 color4 ----
+
     /** For the model viewer in tools: holds on to the last mesh built. */
     static boolean keep;
 
@@ -97,7 +98,8 @@ public final class Gfx {
         }
     }
 
-    // ---- Dynamic batch used for glows and for the 2D interface -----------------------------
+    // ---- Dynamic batch used for glows and for the 2D interface ----
+
     static final class Batch {
         final int vao, vbo, floatsPerVertex;
         final float[] data;
@@ -148,7 +150,8 @@ public final class Gfx {
         }
     }
 
-    // ---- Matrices (column major) -----------------------------------------------------------
+    // ---- Matrices (column major) ----
+
     public static void perspective(float[] m, float fovY, float aspect, float near, float far) {
         float f = 1f / (float) Math.tan(fovY / 2);
         Arrays.fill(m, 0);

@@ -62,6 +62,9 @@ public final class Scene {
     final Fence fence = new Fence(this);
     final Dust dust = new Dust(this);
     float fxClock;
+    private static final float RAIL_FADE = .9f;
+
+    private final ArrayList<RailTrail> railTrails = new ArrayList<>();
 
     public Scene() {
         flatProgram = Gfx.program("flat.vert", "flat.frag");
@@ -86,6 +89,8 @@ public final class Scene {
         t.setPriority(Thread.MIN_PRIORITY + 1);
         t.start();
     }
+
+    // ---- Loading ----
 
     public Gfx.Mesh shipMesh(int shape, int team, int paint) {
         int k = paint * 2 + team;
@@ -125,6 +130,9 @@ public final class Scene {
         }
     }
 
+    // ---- What just happened ----
+
+    /** Turns what happened since the last frame into explosions, sparks, shaking and flashes. */
     public void consumeEvents(World w, int myShip) {
         freshEvents.clear();
         for (int i = 0; i < w.events.size(); i++) {
@@ -173,49 +181,9 @@ public final class Scene {
         }
     }
 
-    /**
-     * Rings of energy stream back from every engine, shrinking as they go. More throttle makes the trail
-     * longer and brighter and the rings faster.
-     */
-    private void exhaust(Ship s) {
-        Quat q = rolls.attitude(s);
-        V3 back = q.rot(0, 0, 1), right = q.right(), up = q.up();
-        boolean enemy = s.team == 1;
-        float r = enemy ? 1.2f : .18f, g = enemy ? .30f : .62f, b = enemy ? .12f : 1.3f;
-        float far = s.pos.dist(camera.pos), power = s.boosting ? 1.7f : .2f + s.throttle * .8f;
-        int sides = far > 420 ? 0 : far > 150 ? 8 : 16; // Distant ships only get the glow.
-        for (float[] n : Ships.NOZZLES[ShipClass.ALL[s.loadout.ship].shape]) {
-            float ox = s.pos.x + right.x * n[0] + up.x * n[1] + back.x * n[2],
-                    oy = s.pos.y + right.y * n[0] + up.y * n[1] + back.y * n[2],
-                    oz = s.pos.z + right.z * n[0] + up.z * n[1] + back.z * n[2];
-            glow.sprite(ox, oy, oz, n[3] * (1.3f + .6f * power) + far * .005f, r, g, b, .12f + .16f * power);
-            if (sides == 0) {
-                continue;
-            }
-            float gap = n[3] * 2.1f, length = n[3] * (2.2f + 9 * power);
-            float flow = fxClock * (1.5f + 3.5f * power) + s.id * .37f;
-            flow -= (float) Math.floor(flow);
-            for (int i = 0; (i + flow) * gap < length; i++) {
-                float d = (i + flow) * gap, k = d / length, fade = (1 - k) * (1 - k), hot = fade * fade;
-                float radius = n[3] * (1.05f - .78f * k) * (1 + .07f * (float) Math.sin(fxClock * 11 - i * 1.7f)),
-                        a = fade * Math.min(1, d / (gap * .35f)) * (.45f + .55f * power);
-                glow.ring(
-                        ox + back.x * d,
-                        oy + back.y * d,
-                        oz + back.z * d,
-                        right,
-                        up,
-                        radius,
-                        n[3] * .17f,
-                        r + hot * .7f,
-                        g + hot * .6f,
-                        b + hot * .2f,
-                        a,
-                        sides);
-            }
-        }
-    }
+    // ---- Sky ----
 
+    /** Everything far away: sky, stars, the planet and Saturn's rings. */
     public void drawBackdrop(Env e) {
         drawBackdrop(e, true);
     }
@@ -255,6 +223,33 @@ public final class Scene {
         glDepthMask(true);
     }
 
+    /** Sun glints when looking toward it. Call after drawEffects; depth is off so it sits over everything. */
+    public void drawLensFlare(Env e) {
+        V3 sd = new V3(e.sunDir[0], e.sunDir[1], e.sunDir[2]).norm();
+        float facing = sd.dot(camera.forward);
+        if (facing < .62f) {
+            return;
+        }
+        float a = (facing - .62f) / .38f;
+        glow.begin();
+        glDisable(GL_DEPTH_TEST);
+        V3 c = camera.pos.plus(camera.forward.times(100));
+        V3 s = camera.pos.plus(sd.times(100 / facing));
+        V3 d = c.minus(s);
+        float[][] gl = {
+            {.5f, 4, .9f, .6f, .3f}, {1f, 2.2f, .3f, .7f, .9f}, {1.45f, 5.5f, .4f, .9f, .5f}, {1.9f, 8f, .7f, .35f, .8f}
+        };
+        for (float[] g : gl) {
+            V3 p = s.plus(d.times(g[0]));
+            glow.sprite(p.x, p.y, p.z, g[1], g[2] * a * .4f, g[3] * a * .4f, g[4] * a * .4f, 1);
+        }
+        glow.end();
+        glEnable(GL_DEPTH_TEST);
+    }
+
+    // ---- Solid things ----
+
+    /** Everything solid, lit by the sun of the place. */
     public void drawWorld(World w) {
         Env e = w.env;
         glEnable(GL_DEPTH_TEST);
@@ -273,6 +268,7 @@ public final class Scene {
         glDisable(GL_CULL_FACE);
     }
 
+    /** Rocks first, then what floats around the shipyard. */
     private void drawRocks(World w) {
         float[] rock = w.env.rockColor;
         lit.tint(rock[0], rock[1], rock[2]);
@@ -296,6 +292,7 @@ public final class Scene {
         lit.hull(0);
     }
 
+    /** Stations, freighters, turrets and the big ship. */
     private void drawBodies(World w) {
         for (int i = 0; i < w.bodies.size(); i++) {
             Body b = w.bodies.get(i);
@@ -339,6 +336,7 @@ public final class Scene {
         }
     }
 
+    /** The fighters. */
     private void drawShips(World w) {
         for (int i = 0; i < w.ships.size(); i++) {
             Ship s = w.ships.get(i);
@@ -374,34 +372,7 @@ public final class Scene {
         }
     }
 
-    /** The hill: a cage of hoops in the color of whoever holds it. */
-    private void drawHill(World w) {
-        float r = .75f, g = .8f, b = .9f;
-        if (w.hill.owner == 0) {
-            r = .2f;
-            g = .55f;
-            b = 1.4f;
-        } else if (w.hill.owner == 1) {
-            r = 1.4f;
-            g = .25f;
-            b = .18f;
-        } else if (w.hill.owner == 2) {
-            r = 1.4f;
-            g = .85f;
-            b = .2f;
-        }
-        V3 c = w.hill.pos, x = new V3(1, 0, 0), y = new V3(0, 1, 0), z = new V3(0, 0, 1);
-        float t = fxClock * .15f, R = Hill.RADIUS, cs = (float) Math.cos(t), sn = (float) Math.sin(t);
-        V3 u = new V3(cs, 0, sn), v = new V3(-sn, 0, cs);
-        glow.ring(c.x, c.y, c.z, x, z, R, 1.6f, r, g, b, .9f, 40);
-        glow.ring(c.x, c.y, c.z, u, y, R, 1.1f, r, g, b, .55f, 40);
-        glow.ring(c.x, c.y, c.z, v, y, R, 1.1f, r, g, b, .55f, 40);
-        for (int s = -1; s <= 1; s += 2) {
-            glow.ring(c.x, c.y + s * R * .7f, c.z, x, z, R * .714f, 1f, r, g, b, .45f, 32);
-        }
-        glow.sprite(c.x, c.y, c.z, 9, r, g, b, .9f);
-    }
-
+    /** The ship in the hangar and on the title screen. */
     public void drawShipPreview(int shape, int team, int paint, Quat rot) {
         Env e = Env.ALL[Env.ORBIT];
         glEnable(GL_DEPTH_TEST);
@@ -423,6 +394,35 @@ public final class Scene {
         glDisable(GL_CULL_FACE);
     }
 
+    /** Draws the cockpit interior over the finished scene, with its own depth range. */
+    public void drawCockpit(Ship s, Env e) {
+        int look = s.loadout.paint * 2 + s.team;
+        if (cockpitMesh[look] == null) {
+            cockpitMesh[look] = Cockpit.build(s.team, PaintJob.ALL[s.loadout.paint]);
+        }
+        glDepthMask(true);
+        glClear(GL_DEPTH_BUFFER_BIT);
+        glEnable(GL_DEPTH_TEST);
+        glDisable(GL_CULL_FACE); // The frame is seen from the inside.
+        glDisable(GL_BLEND);
+        lit.begin(e, camera.vp, camera.pos, lightning);
+        Gfx.mul(cockpitVP, camera.cockpitProj, camera.view);
+        lit.projection(cockpitVP);
+        lit.fog(0);
+        // The canopy shades the inside; full sun makes the frame glare.
+        lit.sunColor(e.sun[0] * .3f, e.sun[1] * .3f, e.sun[2] * .3f);
+        if (s.hitFlash > 0) {
+            float f = s.hitFlash * .22f;
+            lit.flash(f, f * .12f, f * .05f);
+        }
+        // Mounted at the unshaken eye point, so a hit rattles the view against the frame.
+        lit.draw(cockpitMesh[look], camera.rot, camera.eye, 1);
+        lit.flash(0, 0, 0);
+    }
+
+    // ---- Glow ----
+
+    /** Everything that glows, on top of the solid things. */
     public void drawEffects(World w, Ship me) {
         glow.begin();
         glEnable(GL_DEPTH_TEST);
@@ -473,6 +473,50 @@ public final class Scene {
         glDepthMask(true);
     }
 
+    /**
+     * Rings of energy stream back from every engine, shrinking as they go. More throttle makes the trail
+     * longer and brighter and the rings faster.
+     */
+    private void exhaust(Ship s) {
+        Quat q = rolls.attitude(s);
+        V3 back = q.rot(0, 0, 1), right = q.right(), up = q.up();
+        boolean enemy = s.team == 1;
+        float r = enemy ? 1.2f : .18f, g = enemy ? .30f : .62f, b = enemy ? .12f : 1.3f;
+        float far = s.pos.dist(camera.pos), power = s.boosting ? 1.7f : .2f + s.throttle * .8f;
+        int sides = far > 420 ? 0 : far > 150 ? 8 : 16; // Distant ships only get the glow.
+        for (float[] n : Ships.NOZZLES[ShipClass.ALL[s.loadout.ship].shape]) {
+            float ox = s.pos.x + right.x * n[0] + up.x * n[1] + back.x * n[2],
+                    oy = s.pos.y + right.y * n[0] + up.y * n[1] + back.y * n[2],
+                    oz = s.pos.z + right.z * n[0] + up.z * n[1] + back.z * n[2];
+            glow.sprite(ox, oy, oz, n[3] * (1.3f + .6f * power) + far * .005f, r, g, b, .12f + .16f * power);
+            if (sides == 0) {
+                continue;
+            }
+            float gap = n[3] * 2.1f, length = n[3] * (2.2f + 9 * power);
+            float flow = fxClock * (1.5f + 3.5f * power) + s.id * .37f;
+            flow -= (float) Math.floor(flow);
+            for (int i = 0; (i + flow) * gap < length; i++) {
+                float d = (i + flow) * gap, k = d / length, fade = (1 - k) * (1 - k), hot = fade * fade;
+                float radius = n[3] * (1.05f - .78f * k) * (1 + .07f * (float) Math.sin(fxClock * 11 - i * 1.7f)),
+                        a = fade * Math.min(1, d / (gap * .35f)) * (.45f + .55f * power);
+                glow.ring(
+                        ox + back.x * d,
+                        oy + back.y * d,
+                        oz + back.z * d,
+                        right,
+                        up,
+                        radius,
+                        n[3] * .17f,
+                        r + hot * .7f,
+                        g + hot * .6f,
+                        b + hot * .2f,
+                        a,
+                        sides);
+            }
+        }
+    }
+
+    /** The gun shots: a hot core in a colored streak. */
     private void drawBolts(World w) {
         V3 tail = new V3();
         for (int i = 0; i < w.bolts.size(); i++) {
@@ -505,6 +549,26 @@ public final class Scene {
         }
     }
 
+    /** The flame behind each missile. */
+    private void drawMissiles(World w) {
+        for (int i = 0; i < w.missiles.size(); i++) {
+            Missile m = w.missiles.get(i);
+            float size = m.kind == Secondary.TORPEDO ? 2.4f : 1.5f;
+            V3 back = m.vel.norm().times(-size);
+            for (int k = 0; k < 6; k++) {
+                glow.sprite(
+                        m.pos.x + back.x * k,
+                        m.pos.y + back.y * k,
+                        m.pos.z + back.z * k,
+                        size * (2 - k * .22f),
+                        1.3f,
+                        .85f - k * .08f,
+                        .45f - k * .06f,
+                        .55f * (1 - k / 6f));
+            }
+        }
+    }
+
     /** Where a slug has just been: a hot line that fades, with rings that widen around it. */
     private static final class RailTrail {
         final V3 from, way;
@@ -523,10 +587,7 @@ public final class Scene {
         }
     }
 
-    private static final float RAIL_FADE = .9f;
-
-    private final ArrayList<RailTrail> railTrails = new ArrayList<>();
-
+    /** The trail a railgun leaves hanging in the air for a moment. */
     private void drawRails(World w) {
         for (int i = railTrails.size() - 1; i >= 0; i--) {
             RailTrail t = railTrails.get(i);
@@ -595,25 +656,7 @@ public final class Scene {
         }
     }
 
-    private void drawMissiles(World w) {
-        for (int i = 0; i < w.missiles.size(); i++) {
-            Missile m = w.missiles.get(i);
-            float size = m.kind == Secondary.TORPEDO ? 2.4f : 1.5f;
-            V3 back = m.vel.norm().times(-size);
-            for (int k = 0; k < 6; k++) {
-                glow.sprite(
-                        m.pos.x + back.x * k,
-                        m.pos.y + back.y * k,
-                        m.pos.z + back.z * k,
-                        size * (2 - k * .22f),
-                        1.3f,
-                        .85f - k * .08f,
-                        .45f - k * .06f,
-                        .55f * (1 - k / 6f));
-            }
-        }
-    }
-
+    /** The engines of freighters and frigates. */
     private void drawDrives(Body b) {
         if (b.kind == Body.TRANSPORT || b.kind == Body.FRIGATE) { // Their drives
             boolean ours = b.kind == Body.TRANSPORT;
@@ -649,6 +692,7 @@ public final class Scene {
         }
     }
 
+    /** The citadel's core, and the beams that feed its shield. */
     private void drawCore(World w, Body b) {
         if (b.kind == Body.CORE && b.guarded) { // Behind its shield, which the turrets feed
             float s = 62 + 3 * (float) Math.sin(w.time * 2.6f);
@@ -675,6 +719,7 @@ public final class Scene {
         }
     }
 
+    /** The flags of Capture the Flag, and where they belong. */
     private void drawFlags(World w) {
         for (int f = 0; f < 2; f++) {
             float r = f == 0 ? .3f : 1.4f, g = f == 0 ? .6f : .3f, b = f == 0 ? 1.5f : .25f;
@@ -688,53 +733,31 @@ public final class Scene {
         }
     }
 
-    /** Draws the cockpit interior over the finished scene, with its own depth range. */
-    public void drawCockpit(Ship s, Env e) {
-        int look = s.loadout.paint * 2 + s.team;
-        if (cockpitMesh[look] == null) {
-            cockpitMesh[look] = Cockpit.build(s.team, PaintJob.ALL[s.loadout.paint]);
+    /** The hill: a cage of hoops in the color of whoever holds it. */
+    private void drawHill(World w) {
+        float r = .75f, g = .8f, b = .9f;
+        if (w.hill.owner == 0) {
+            r = .2f;
+            g = .55f;
+            b = 1.4f;
+        } else if (w.hill.owner == 1) {
+            r = 1.4f;
+            g = .25f;
+            b = .18f;
+        } else if (w.hill.owner == 2) {
+            r = 1.4f;
+            g = .85f;
+            b = .2f;
         }
-        glDepthMask(true);
-        glClear(GL_DEPTH_BUFFER_BIT);
-        glEnable(GL_DEPTH_TEST);
-        glDisable(GL_CULL_FACE); // The frame is seen from the inside.
-        glDisable(GL_BLEND);
-        lit.begin(e, camera.vp, camera.pos, lightning);
-        Gfx.mul(cockpitVP, camera.cockpitProj, camera.view);
-        lit.projection(cockpitVP);
-        lit.fog(0);
-        // The canopy shades the inside; full sun makes the frame glare.
-        lit.sunColor(e.sun[0] * .3f, e.sun[1] * .3f, e.sun[2] * .3f);
-        if (s.hitFlash > 0) {
-            float f = s.hitFlash * .22f;
-            lit.flash(f, f * .12f, f * .05f);
+        V3 c = w.hill.pos, x = new V3(1, 0, 0), y = new V3(0, 1, 0), z = new V3(0, 0, 1);
+        float t = fxClock * .15f, R = Hill.RADIUS, cs = (float) Math.cos(t), sn = (float) Math.sin(t);
+        V3 u = new V3(cs, 0, sn), v = new V3(-sn, 0, cs);
+        glow.ring(c.x, c.y, c.z, x, z, R, 1.6f, r, g, b, .9f, 40);
+        glow.ring(c.x, c.y, c.z, u, y, R, 1.1f, r, g, b, .55f, 40);
+        glow.ring(c.x, c.y, c.z, v, y, R, 1.1f, r, g, b, .55f, 40);
+        for (int s = -1; s <= 1; s += 2) {
+            glow.ring(c.x, c.y + s * R * .7f, c.z, x, z, R * .714f, 1f, r, g, b, .45f, 32);
         }
-        // Mounted at the unshaken eye point, so a hit rattles the view against the frame.
-        lit.draw(cockpitMesh[look], camera.rot, camera.eye, 1);
-        lit.flash(0, 0, 0);
-    }
-
-    /** Sun glints when looking toward it. Call after drawEffects; depth is off so it sits over everything. */
-    public void drawLensFlare(Env e) {
-        V3 sd = new V3(e.sunDir[0], e.sunDir[1], e.sunDir[2]).norm();
-        float facing = sd.dot(camera.forward);
-        if (facing < .62f) {
-            return;
-        }
-        float a = (facing - .62f) / .38f;
-        glow.begin();
-        glDisable(GL_DEPTH_TEST);
-        V3 c = camera.pos.plus(camera.forward.times(100));
-        V3 s = camera.pos.plus(sd.times(100 / facing));
-        V3 d = c.minus(s);
-        float[][] gl = {
-            {.5f, 4, .9f, .6f, .3f}, {1f, 2.2f, .3f, .7f, .9f}, {1.45f, 5.5f, .4f, .9f, .5f}, {1.9f, 8f, .7f, .35f, .8f}
-        };
-        for (float[] g : gl) {
-            V3 p = s.plus(d.times(g[0]));
-            glow.sprite(p.x, p.y, p.z, g[1], g[2] * a * .4f, g[3] * a * .4f, g[4] * a * .4f, 1);
-        }
-        glow.end();
-        glEnable(GL_DEPTH_TEST);
+        glow.sprite(c.x, c.y, c.z, 9, r, g, b, .9f);
     }
 }

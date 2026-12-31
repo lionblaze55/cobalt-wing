@@ -23,10 +23,41 @@ public final class Planets {
     private final V3 skyDir = new V3(), skyRight = new V3(), skyUp = new V3();
     int pxW = 16, pxH = 16;
 
+    /** The two triangles of a square. */
+    private static final float[][] CORNERS = {{-1, -1}, {1, -1}, {1, 1}, {-1, -1}, {1, 1}, {-1, 1}};
+
+    private final float[] flat = new float[16];
+    private int lastBaked = -1;
+
     Planets() {
         picP = Gfx.program("picture.vert", "picture.frag");
         uVP = glGetUniformLocation(picP, "uVP");
         uFade = glGetUniformLocation(picP, "uFade");
+    }
+
+    // ---- Painting one ----
+
+    /** Readies the planet in an arena's sky, or none. */
+    void load(int kind, V3 sun) {
+        if (sky != 0) {
+            glDeleteTextures(1, new int[] {sky}, 0);
+            sky = 0;
+        }
+        if (kind == NONE) {
+            return;
+        }
+        // Where it hangs, how many of its radii away it is, and which way its north points.
+        skyDir.set((kind == EARTH
+                        ? new V3(.15f, -.75f, -.65f)
+                        : kind == SATURN ? new V3(-.6f, -.12f, -.8f) : new V3(-.85f, .04f, -.36f))
+                .norm());
+        float dist = kind == EARTH ? 30 / 19f : kind == SATURN ? 30 / 10.5f : 30 / 8f,
+                reach = kind == EARTH ? 1.14f : kind == SATURN ? 2.46f : 1.03f;
+        V3 axis = kind == SATURN ? new V3(-.34f, .90f, .26f).norm() : new V3(.45f, .55f, -.70f).norm();
+        skyRight.set(skyDir.cross(new V3(0, 1, 0)).norm());
+        skyUp.set(skyRight.cross(skyDir).norm());
+        skyHalf = (float) Math.tan(Math.asin(Math.min(.97f, reach / dist)));
+        sky = bake(kind, 1536, dist, skyHalf, skyDir, skyRight, skyUp, sun, axis, false);
     }
 
     /** Paints one planet. half is how much the picture spans: the tangent of the angle from its middle to its edge. */
@@ -90,32 +121,9 @@ public final class Planets {
         glUniform3f(glGetUniformLocation(bakeP, n), v.x, v.y, v.z);
     }
 
-    /** Readies the planet in an arena's sky, or none. */
-    void load(int kind, V3 sun) {
-        if (sky != 0) {
-            glDeleteTextures(1, new int[] {sky}, 0);
-            sky = 0;
-        }
-        if (kind == NONE) {
-            return;
-        }
-        // Where it hangs, how many of its radii away it is, and which way its north points.
-        skyDir.set((kind == EARTH
-                        ? new V3(.15f, -.75f, -.65f)
-                        : kind == SATURN ? new V3(-.6f, -.12f, -.8f) : new V3(-.85f, .04f, -.36f))
-                .norm());
-        float dist = kind == EARTH ? 30 / 19f : kind == SATURN ? 30 / 10.5f : 30 / 8f,
-                reach = kind == EARTH ? 1.14f : kind == SATURN ? 2.46f : 1.03f;
-        V3 axis = kind == SATURN ? new V3(-.34f, .90f, .26f).norm() : new V3(.45f, .55f, -.70f).norm();
-        skyRight.set(skyDir.cross(new V3(0, 1, 0)).norm());
-        skyUp.set(skyRight.cross(skyDir).norm());
-        skyHalf = (float) Math.tan(Math.asin(Math.min(.97f, reach / dist)));
-        sky = bake(kind, 1536, dist, skyHalf, skyDir, skyRight, skyUp, sun, axis, false);
-    }
+    // ---- In the sky ----
 
-    /** The two triangles of a square. */
-    private static final float[][] CORNERS = {{-1, -1}, {1, -1}, {1, 1}, {-1, -1}, {1, 1}, {-1, 1}};
-
+    /** The planet of the place, far behind everything. */
     void drawSky(float[] skyVP) {
         if (sky == 0) {
             return;
@@ -132,8 +140,8 @@ public final class Planets {
         show(sky, skyVP, 1);
     }
 
-    private final float[] flat = new float[16];
-    private int lastBaked = -1;
+    // ---- On the map ----
+
     /** Call once a frame before drawing icons: at most one new picture is painted in each. */
     public void newFrame() {
         lastBaked = -1;
@@ -179,6 +187,9 @@ public final class Planets {
         show(icon[kind], flat, fade);
     }
 
+    // ---- Drawing the picture ----
+
+    /** One corner of the picture: where it goes, and which part of the texture. */
     private void put(float x, float y, float z, float u, float v) {
         float[] d = quad.data;
         int n = quad.n;
@@ -190,6 +201,7 @@ public final class Planets {
         quad.n = n + 5;
     }
 
+    /** Draws what put has collected. */
     private void show(int tex, float[] m, float fade) {
         glUseProgram(picP);
         glUniformMatrix4fv(uVP, 1, false, m, 0);

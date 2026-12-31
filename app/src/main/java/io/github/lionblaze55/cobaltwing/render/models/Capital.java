@@ -39,36 +39,7 @@ public final class Capital {
         z1 = bow ? 0 : 400;
     }
 
-    /** The part of a run of cross-sections that lies between z0 and z1, or null if none does. */
-    private static float[][] clip(float[][] st, float z0, float z1) {
-        float a = Math.max(z0, st[0][0]), e = Math.min(z1, st[st.length - 1][0]);
-        if (e - a < .01f) {
-            return null;
-        }
-        ArrayList<float[]> out = new ArrayList<>();
-        out.add(at(st, a));
-        for (float[] q : st) {
-            if (q[0] > a + .01f && q[0] < e - .01f) {
-                out.add(q);
-            }
-        }
-        out.add(at(st, e));
-        return out.toArray(new float[0][]);
-    }
-
-    private static float[] at(float[][] st, float z) {
-        int i = 0;
-        while (i + 2 < st.length && st[i + 1][0] < z) {
-            i++;
-        }
-        float[] a = st[i], b = st[i + 1], q = new float[a.length];
-        float f = (z - a[0]) / (b[0] - a[0]);
-        for (int k = 0; k < q.length; k++) {
-            q[k] = a[k] + (b[k] - a[k]) * f;
-        }
-        q[0] = z;
-        return q;
-    }
+    // ---- The result ----
 
     /** Both halves, each cut across into slices. */
     public static Slice[][] slices() {
@@ -140,6 +111,23 @@ public final class Capital {
         c.brokenEnd();
         return c.k.faces();
     }
+
+    /** A stretch of the hull with a ball around it, so that what is out of view can be skipped. */
+    public static final class Slice {
+        public float[] faces;
+        public Gfx.Mesh mesh;
+        public float x, y, z, r;
+
+        public void draw() {
+            if (mesh == null) {
+                mesh = new Gfx.Mesh(faces, faces.length, android.opengl.GLES30.GL_TRIANGLES);
+                faces = null;
+            }
+            mesh.draw();
+        }
+    }
+
+    // ---- The hull ----
 
     /** A deck, an armored belt down each side, and a belly that slopes in to the keel. */
     private void hull() {
@@ -506,6 +494,8 @@ public final class Capital {
         }
     }
 
+    // ---- The bow ----
+
     /** Two blades reaching out ahead of the bow, hot along their edges. */
     private void jaws() {
         for (int e = -1; e <= 1; e += 2) {
@@ -579,6 +569,8 @@ public final class Capital {
         }
         k.block(-6, 6, -199, -178, 2, 2.6f, .3f, PLATE2);
     }
+
+    // ---- The stern ----
 
     /** Three tiers, with the bridge in the top one. */
     private void tower() {
@@ -803,6 +795,8 @@ public final class Capital {
                 false);
     }
 
+    // ---- Where it breaks ----
+
     /** Only shows once the halves part: decks, torn beams and fire. */
     private void brokenEnd() {
         float cut = bow ? -.5f : .5f;
@@ -821,18 +815,37 @@ public final class Capital {
         }
     }
 
-    /** A stretch of the hull with a ball around it, so that what is out of view can be skipped. */
-    public static final class Slice {
-        public float[] faces;
-        public Gfx.Mesh mesh;
-        public float x, y, z, r;
+    // ---- Cross-sections ----
 
-        public void draw() {
-            if (mesh == null) {
-                mesh = new Gfx.Mesh(faces, faces.length, android.opengl.GLES30.GL_TRIANGLES);
-                faces = null;
-            }
-            mesh.draw();
+    /** The part of a run of cross-sections that lies between z0 and z1, or null if none does. */
+    private static float[][] clip(float[][] st, float z0, float z1) {
+        float a = Math.max(z0, st[0][0]), e = Math.min(z1, st[st.length - 1][0]);
+        if (e - a < .01f) {
+            return null;
         }
+        ArrayList<float[]> out = new ArrayList<>();
+        out.add(at(st, a));
+        for (float[] q : st) {
+            if (q[0] > a + .01f && q[0] < e - .01f) {
+                out.add(q);
+            }
+        }
+        out.add(at(st, e));
+        return out.toArray(new float[0][]);
+    }
+
+    /** The cross-section at z, between the two next to it. */
+    private static float[] at(float[][] st, float z) {
+        int i = 0;
+        while (i + 2 < st.length && st[i + 1][0] < z) {
+            i++;
+        }
+        float[] a = st[i], b = st[i + 1], q = new float[a.length];
+        float f = (z - a[0]) / (b[0] - a[0]);
+        for (int k = 0; k < q.length; k++) {
+            q[k] = a[k] + (b[k] - a[k]) * f;
+        }
+        q[0] = z;
+        return q;
     }
 }

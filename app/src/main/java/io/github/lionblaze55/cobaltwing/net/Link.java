@@ -36,6 +36,7 @@ public final class Link {
         t.start();
     }
 
+    /** Runs on a thread of its own and puts what comes in into the queue. */
     private void read() {
         byte[] buf = new byte[2048];
         while (open) {

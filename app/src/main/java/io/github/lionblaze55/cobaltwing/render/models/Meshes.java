@@ -16,60 +16,30 @@ import java.util.Random;
 public final class Meshes {
     private Meshes() {}
 
-    /** Collects flat-shaded triangles. */
-    static final class B {
-        float[] d = new float[4096];
-        int n;
-        float r, g, b;
+    // ---- Rocks ----
 
-        void col(float r, float g, float b) {
-            this.r = r;
-            this.g = g;
-            this.b = b;
+    /** A ball pushed in and out by noise. */
+    public static Gfx.Mesh rock(long seed, float cr, float cg, float cb) {
+        Ico.make(2);
+        Random r = new Random(seed);
+        Noise n = new Noise(seed);
+        float[][] v = new float[Ico.verts.length][];
+        float stretchX = .8f + r.nextFloat() * .5f, stretchY = .7f + r.nextFloat() * .4f;
+        for (int i = 0; i < v.length; i++) {
+            float[] p = Ico.verts[i];
+            float d = .78f + .35f * n.fbm(p[0] * 1.6f, p[1] * 1.6f, p[2] * 1.6f, 3);
+            v[i] = new float[] {p[0] * d * stretchX, p[1] * d * stretchY, p[2] * d};
         }
-
-        void v(float x, float y, float z, float nx, float ny, float nz, float cr, float cg, float cb, float ca) {
-            if (n + 10 > d.length) {
-                d = Arrays.copyOf(d, d.length * 2);
-            }
-            d[n++] = x;
-            d[n++] = y;
-            d[n++] = z;
-            d[n++] = nx;
-            d[n++] = ny;
-            d[n++] = nz;
-            d[n++] = cr;
-            d[n++] = cg;
-            d[n++] = cb;
-            d[n++] = ca;
+        B m = new B();
+        for (int[] t : Ico.tris) {
+            float shade = .75f + r.nextFloat() * .4f;
+            m.col(cr * shade, cg * shade, cb * shade);
+            m.tri(v[t[0]], v[t[2]], v[t[1]]);
         }
-
-        void tri(float[] a, float[] p, float[] q) {
-            float ux = p[0] - a[0],
-                    uy = p[1] - a[1],
-                    uz = p[2] - a[2],
-                    vx = q[0] - a[0],
-                    vy = q[1] - a[1],
-                    vz = q[2] - a[2];
-            float nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
-            float l = (float) Math.sqrt(nx * nx + ny * ny + nz * nz);
-            if (l < 1e-6f) {
-                return;
-            }
-            nx /= l;
-            ny /= l;
-            nz /= l;
-            v(a[0], a[1], a[2], nx, ny, nz, r, g, b, 0);
-            v(p[0], p[1], p[2], nx, ny, nz, r, g, b, 0);
-            v(q[0], q[1], q[2], nx, ny, nz, r, g, b, 0);
-        }
-
-        Gfx.Mesh build() {
-            return new Gfx.Mesh(d, n, GL_TRIANGLES);
-        }
+        return m.build();
     }
 
-    // ---- World objects --------------------------------------------------------------------
+    /** A ball made of triangles of about the same size. */
     static final class Ico {
         static float[][] verts;
         static int[][] tris;
@@ -150,78 +120,7 @@ public final class Meshes {
         }
     }
 
-    public static Gfx.Mesh rock(long seed, float cr, float cg, float cb) {
-        Ico.make(2);
-        Random r = new Random(seed);
-        Noise n = new Noise(seed);
-        float[][] v = new float[Ico.verts.length][];
-        float stretchX = .8f + r.nextFloat() * .5f, stretchY = .7f + r.nextFloat() * .4f;
-        for (int i = 0; i < v.length; i++) {
-            float[] p = Ico.verts[i];
-            float d = .78f + .35f * n.fbm(p[0] * 1.6f, p[1] * 1.6f, p[2] * 1.6f, 3);
-            v[i] = new float[] {p[0] * d * stretchX, p[1] * d * stretchY, p[2] * d};
-        }
-        B m = new B();
-        for (int[] t : Ico.tris) {
-            float shade = .75f + r.nextFloat() * .4f;
-            m.col(cr * shade, cg * shade, cb * shade);
-            m.tri(v[t[0]], v[t[2]], v[t[1]]);
-        }
-        return m.build();
-    }
-
-    /** Unit-radius ball with faceted panels, used for the Citadel hull. */
-    // ---- Sky, planets, terrain ------------------------------------------------------------
-    static final class Noise {
-        final float[] t = new float[512];
-
-        Noise(long seed) {
-            Random r = new Random(seed);
-            for (int i = 0; i < t.length; i++) {
-                t[i] = r.nextFloat();
-            }
-        }
-
-        float val(float x, float y, float z) {
-            int ix = (int) Math.floor(x), iy = (int) Math.floor(y), iz = (int) Math.floor(z);
-            float fx = x - ix, fy = y - iy, fz = z - iz;
-            fx = fx * fx * (3 - 2 * fx);
-            fy = fy * fy * (3 - 2 * fy);
-            fz = fz * fz * (3 - 2 * fz);
-            float a = lerp(
-                    lerp(h(ix, iy, iz), h(ix + 1, iy, iz), fx), lerp(h(ix, iy + 1, iz), h(ix + 1, iy + 1, iz), fx), fy);
-            float b = lerp(
-                    lerp(h(ix, iy, iz + 1), h(ix + 1, iy, iz + 1), fx),
-                    lerp(h(ix, iy + 1, iz + 1), h(ix + 1, iy + 1, iz + 1), fx),
-                    fy);
-            return lerp(a, b, fz);
-        }
-
-        float h(int x, int y, int z) {
-            return t[(x * 73 + y * 179 + z * 283 + 40960) & 511];
-        }
-
-        float fbm(float x, float y, float z, int oct) {
-            float s = 0, a = .5f;
-            for (int i = 0; i < oct; i++) {
-                s += val(x, y, z) * a;
-                x = x * 2.03f + 7;
-                y = y * 2.03f + 3;
-                z = z * 2.03f + 11;
-                a *= .5f;
-            }
-            return s;
-        }
-
-        static float lerp(float a, float b, float t) {
-            return a + (b - a) * t;
-        }
-    }
-
-    private static void vtx(
-            B m, float x, float y, float z, float nx, float ny, float nz, float r, float g, float b, float a) {
-        m.v(x, y, z, nx, ny, nz, r, g, b, a);
-    }
+    // ---- The sky ----
 
     /** Nebula backdrop baked into vertex colors at load time. It costs almost nothing per frame. */
     public static Gfx.Mesh sky(Env e, long seed) {
@@ -275,19 +174,7 @@ public final class Meshes {
         return m.build();
     }
 
-    private static void emit(B m, float[] p, float[] c) {
-        m.v(p[0] * 50, p[1] * 50, p[2] * 50, 0, 0, 0, c[0], c[1], c[2], 1);
-    }
-
-    private static float mix(float a, float b, float t) {
-        return a + (b - a) * t;
-    }
-
-    private static float smooth(float a, float b, float x) {
-        float t = Math.max(0, Math.min(1, (x - a) / (b - a)));
-        return t * t * (3 - 2 * t);
-    }
-
+    /** Points all around, few of them bright. */
     public static Gfx.Mesh stars(long seed, int count) {
         Random r = new Random(seed);
         B m = new B();
@@ -313,6 +200,23 @@ public final class Meshes {
         return new Gfx.Mesh(m.d, m.n, GL_POINTS);
     }
 
+    private static void emit(B m, float[] p, float[] c) {
+        m.v(p[0] * 50, p[1] * 50, p[2] * 50, 0, 0, 0, c[0], c[1], c[2], 1);
+    }
+
+    private static void vtx(
+            B m, float x, float y, float z, float nx, float ny, float nz, float r, float g, float b, float a) {
+        m.v(x, y, z, nx, ny, nz, r, g, b, a);
+    }
+
+    private static float smooth(float a, float b, float x) {
+        float t = Math.max(0, Math.min(1, (x - a) / (b - a)));
+        return t * t * (3 - 2 * t);
+    }
+
+    // ---- The ground on Titan ----
+
+    /** Titan's ridges. The heights are the ones World.height gives. */
     public static Gfx.Mesh terrain(World w) {
         int cells = 110;
         float span = w.env.arena * 1.6f, step = span * 2 / cells;
@@ -337,5 +241,111 @@ public final class Meshes {
 
     private static float[] tp(World w, float x, float z) {
         return new float[] {x, w.height(x, z), z};
+    }
+
+    private static float mix(float a, float b, float t) {
+        return a + (b - a) * t;
+    }
+
+    // ---- Tools ----
+
+    /** Unit-radius ball with faceted panels, used for the Citadel hull. */
+    static final class Noise {
+        final float[] t = new float[512];
+
+        Noise(long seed) {
+            Random r = new Random(seed);
+            for (int i = 0; i < t.length; i++) {
+                t[i] = r.nextFloat();
+            }
+        }
+
+        float val(float x, float y, float z) {
+            int ix = (int) Math.floor(x), iy = (int) Math.floor(y), iz = (int) Math.floor(z);
+            float fx = x - ix, fy = y - iy, fz = z - iz;
+            fx = fx * fx * (3 - 2 * fx);
+            fy = fy * fy * (3 - 2 * fy);
+            fz = fz * fz * (3 - 2 * fz);
+            float a = lerp(
+                    lerp(h(ix, iy, iz), h(ix + 1, iy, iz), fx), lerp(h(ix, iy + 1, iz), h(ix + 1, iy + 1, iz), fx), fy);
+            float b = lerp(
+                    lerp(h(ix, iy, iz + 1), h(ix + 1, iy, iz + 1), fx),
+                    lerp(h(ix, iy + 1, iz + 1), h(ix + 1, iy + 1, iz + 1), fx),
+                    fy);
+            return lerp(a, b, fz);
+        }
+
+        float h(int x, int y, int z) {
+            return t[(x * 73 + y * 179 + z * 283 + 40960) & 511];
+        }
+
+        float fbm(float x, float y, float z, int oct) {
+            float s = 0, a = .5f;
+            for (int i = 0; i < oct; i++) {
+                s += val(x, y, z) * a;
+                x = x * 2.03f + 7;
+                y = y * 2.03f + 3;
+                z = z * 2.03f + 11;
+                a *= .5f;
+            }
+            return s;
+        }
+
+        static float lerp(float a, float b, float t) {
+            return a + (b - a) * t;
+        }
+    }
+
+    /** Collects flat-shaded triangles. */
+    static final class B {
+        float[] d = new float[4096];
+        int n;
+        float r, g, b;
+
+        void col(float r, float g, float b) {
+            this.r = r;
+            this.g = g;
+            this.b = b;
+        }
+
+        void v(float x, float y, float z, float nx, float ny, float nz, float cr, float cg, float cb, float ca) {
+            if (n + 10 > d.length) {
+                d = Arrays.copyOf(d, d.length * 2);
+            }
+            d[n++] = x;
+            d[n++] = y;
+            d[n++] = z;
+            d[n++] = nx;
+            d[n++] = ny;
+            d[n++] = nz;
+            d[n++] = cr;
+            d[n++] = cg;
+            d[n++] = cb;
+            d[n++] = ca;
+        }
+
+        void tri(float[] a, float[] p, float[] q) {
+            float ux = p[0] - a[0],
+                    uy = p[1] - a[1],
+                    uz = p[2] - a[2],
+                    vx = q[0] - a[0],
+                    vy = q[1] - a[1],
+                    vz = q[2] - a[2];
+            float nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+            float l = (float) Math.sqrt(nx * nx + ny * ny + nz * nz);
+            if (l < 1e-6f) {
+                return;
+            }
+            nx /= l;
+            ny /= l;
+            nz /= l;
+            v(a[0], a[1], a[2], nx, ny, nz, r, g, b, 0);
+            v(p[0], p[1], p[2], nx, ny, nz, r, g, b, 0);
+            v(q[0], q[1], q[2], nx, ny, nz, r, g, b, 0);
+        }
+
+        Gfx.Mesh build() {
+            return new Gfx.Mesh(d, n, GL_TRIANGLES);
+        }
     }
 }

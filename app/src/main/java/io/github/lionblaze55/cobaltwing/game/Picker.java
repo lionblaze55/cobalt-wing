@@ -11,13 +11,6 @@ import java.util.List;
 
 /** The list of everything that fits in one place on a ship. */
 final class Picker extends Part {
-    enum Place {
-        GUN,
-        PYLON,
-        BAY,
-        PAINT
-    }
-
     /** The place whose list is open, or null, and which of the bays it is. */
     Place place;
 
@@ -29,10 +22,18 @@ final class Picker extends Part {
 
     private Loadout madeFor;
 
+    enum Place {
+        GUN,
+        PYLON,
+        BAY,
+        PAINT
+    }
+
     Picker(App a) {
         super(a);
     }
 
+    /** Shows the list for a place. bay is which of the module bays. */
     void open(Place place, int bay, Loadout l) {
         this.place = place;
         this.bay = bay;
@@ -51,6 +52,7 @@ final class Picker extends Part {
     /** One row: the ship with this fitted, a word on the right, and the paint to show there or null. */
     private record Option(String name, String info, Loadout fit, String tag, boolean earned, PaintJob paint) {}
 
+    /** Everything there is for the chosen place, each with the loadout it would make. */
     private List<Option> options(Loadout l) {
         List<Option> all = new ArrayList<>();
         switch (place) {

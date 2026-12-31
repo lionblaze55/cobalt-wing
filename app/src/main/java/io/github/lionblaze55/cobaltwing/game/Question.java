@@ -27,6 +27,7 @@ final class Question extends Part {
         open = true;
     }
 
+    /** The box, with CANCEL, the answer, and sometimes a third one between them. */
     void draw(boolean back) {
         int n = other == null ? 2 : 3;
         float w = Math.min(400, ui.w - 40), h = 150, x = (ui.w - w) / 2, y = (ui.h - h) / 2;

@@ -8,12 +8,6 @@ import io.github.lionblaze55.cobaltwing.core.V3;
  */
 public final class Synth {
     public static final int RATE = 44100;
-
-    private static final class Voice {
-        short[] data;
-        float pos, speed, left, right, send;
-    }
-
     private final Voice[] voices = new Voice[24];
     private final Sound[] queueSound = new Sound[64];
     private final float[] queueGain = new float[64], queuePan = new float[64], queuePitch = new float[64];
@@ -38,10 +32,6 @@ public final class Synth {
             M_DEFEAT = Score.DEFEAT,
             M_COUNT = Score.COUNT;
 
-    public static String trackName(int track) {
-        return Score.TRACKS[track].name;
-    }
-
     public volatile float masterVolume = .8f, musicVolume = .5f, engineLevel = 0, enginePitch = .5f, engineBoost = 0;
     /** Battle music: intensity brings its layers in, tension adds an edge, muffle dulls any piece (the pause menu). */
     public volatile float intensity = 0, tension = 0, muffle = 0;
@@ -53,6 +43,8 @@ public final class Synth {
     private final Engine engine = new Engine();
     private final Reverb reverb = new Reverb();
     private float vol, mus;
+    private float duck;
+    private static final float[] SINE = new float[2050];
 
     public Synth() {
         for (int i = 0; i < voices.length; i++) {
@@ -62,6 +54,8 @@ public final class Synth {
         loader.setDaemon(true);
         loader.start();
     }
+
+    // ---- Playing sounds ----
 
     /** Waits until the effects are loaded. The game doesn't need this: a sound before that is just skipped. */
     public void await() {
@@ -93,11 +87,7 @@ public final class Synth {
         qHead = h + 1;
     }
 
-    private float random() {
-        seed = seed * 1664525 + 1013904223;
-        return (seed >>> 8) / 16777216f;
-    }
-
+    /** Gives a sound a voice. When all are busy it takes the one that is closest to its end. */
     private void start(Sound sound, float gain, float pan, float pitch) {
         if (samples == null) {
             return;
@@ -132,7 +122,12 @@ public final class Synth {
         }
     }
 
-    private float duck;
+    private float random() {
+        seed = seed * 1664525 + 1013904223;
+        return (seed >>> 8) / 16777216f;
+    }
+
+    // ---- Mixing ----
 
     /** Fills n frames of interleaved stereo 16-bit samples. */
     public void fill(short[] out, int n) {
@@ -189,8 +184,16 @@ public final class Synth {
         return x < 0 ? -y : y;
     }
 
-    // ---- Building blocks -------------------------------------------------------------------
-    private static final float[] SINE = new float[2050];
+    public static String trackName(int track) {
+        return Score.TRACKS[track].name;
+    }
+
+    private static final class Voice {
+        short[] data;
+        float pos, speed, left, right, send;
+    }
+
+    // ---- Building blocks ----
 
     static {
         for (int i = 0; i < SINE.length; i++) {
@@ -235,7 +238,8 @@ public final class Synth {
         }
     }
 
-    // ---- Engine ----------------------------------------------------------------------------
+    // ---- The engine ----
+
     /**
      * A deep, smooth thrum. Two stacks of soft harmonics run a hair apart in pitch, so they drift in and out of
      * step and the sound throbs slowly, like a pair of engines. Speed raises the pitch, brightens the tone and
@@ -304,7 +308,8 @@ public final class Synth {
         }
     }
 
-    // ---- Reverb ----------------------------------------------------------------------------
+    // ---- The echo of the room ----
+
     /** A plain hall: eight damped echoes per frame, spread over both ears, then smeared. */
     private static final class Reverb {
         float left, right;

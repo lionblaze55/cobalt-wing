@@ -19,6 +19,7 @@ final class Dust {
         this.scene = scene;
     }
 
+    /** Specks that rush past, so you can feel how fast you are. */
     void draw(Ship me) {
         if (me == null) {
             return;
@@ -43,6 +44,7 @@ final class Dust {
         }
     }
 
+    /** The specks repeat every 200 meters, so there is always the same number around you. */
     private static float wrap(float v) {
         v = v % 200f;
         if (v < -100) {

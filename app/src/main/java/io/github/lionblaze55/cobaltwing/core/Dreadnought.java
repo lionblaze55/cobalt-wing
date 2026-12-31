@@ -144,9 +144,7 @@ public final class Dreadnought {
         this.world = world;
     }
 
-    private float height() {
-        return world.env.ground ? 260 : world.env.station ? 330 : 40;
-    }
+    // ---- Building one ----
 
     /** Puts a dreadnought on its slow circle around the arena. A dormant one is only a promise until wakeCapital. */
     void add(boolean dormant, float angle) {
@@ -195,6 +193,8 @@ public final class Dreadnought {
         }
     }
 
+    // ---- Where it is ----
+
     public Body hull() {
         for (Body b : world.bodies) {
             if (b.kind == Body.CAPITAL) {
@@ -209,43 +209,18 @@ public final class Dreadnought {
         return c != null && c.alive;
     }
 
-    /** Brings the waiting dreadnought into a survival wave, whole again and tougher each time. */
-    void wake() {
-        Body h = hull();
-        if (h == null) {
-            return;
-        }
-        float tough = 1 + .2f * (world.wave / 5f - 1);
-        h.dyingT = -1;
-        h.alive = true;
-        h.hp = 1;
-        for (Body b : world.bodies) {
-            if (b.parent == h.id) {
-                b.alive = true;
-                b.hp = Math.min(30000, b.maxHp * tough);
-                b.cd = 2;
-            }
-        }
-        // It arrives where it has the most room, not on top of anyone.
-        float best = -1, at = 0, turn = world.rng.nextFloat() * 6.28f;
-        for (int i = 0; i < 12; i++) {
-            place(h, turn + i * .5236f);
-            float room = 1e9f;
-            for (Ship s : world.ships) {
-                if (s.alive && s.team == 0) {
-                    room = Math.min(room, distance(h, s.pos));
-                }
-            }
-            if (room > best) {
-                best = room;
-                at = h.yaw;
-            }
-        }
-        place(h, at);
-        h.arriveT = ARRIVE;
-        world.comm("VARGA: Dreadnought! Take out its engines and the reactor shield drops. Then hit the reactor, at the"
-                + " end of the trench.");
+    /** Roughly how far a point is from the hull's long axis. */
+    static float distance(Body h, V3 p) {
+        V3 q = h.rot.conj().rot(p.minus(h.pos));
+        q.z -= V3.clamp(q.z, -200 * SCALE, 200 * SCALE);
+        return q.len();
     }
+
+    private float height() {
+        return world.env.ground ? 260 : world.env.station ? 330 : 40;
+    }
+
+    // ---- What it does ----
 
     /** Moves a dreadnought and carries its parts along. Runs on clients too; the host's snapshots correct any drift. */
     void step(Body h) {
@@ -311,10 +286,41 @@ public final class Dreadnought {
         }
     }
 
-    /** Roughly how far a point is from the hull's long axis. */
-    static float distance(Body h, V3 p) {
-        V3 q = h.rot.conj().rot(p.minus(h.pos));
-        q.z -= V3.clamp(q.z, -200 * SCALE, 200 * SCALE);
-        return q.len();
+    /** Brings the waiting dreadnought into a survival wave, whole again and tougher each time. */
+    void wake() {
+        Body h = hull();
+        if (h == null) {
+            return;
+        }
+        float tough = 1 + .2f * (world.wave / 5f - 1);
+        h.dyingT = -1;
+        h.alive = true;
+        h.hp = 1;
+        for (Body b : world.bodies) {
+            if (b.parent == h.id) {
+                b.alive = true;
+                b.hp = Math.min(30000, b.maxHp * tough);
+                b.cd = 2;
+            }
+        }
+        // It arrives where it has the most room, not on top of anyone.
+        float best = -1, at = 0, turn = world.rng.nextFloat() * 6.28f;
+        for (int i = 0; i < 12; i++) {
+            place(h, turn + i * .5236f);
+            float room = 1e9f;
+            for (Ship s : world.ships) {
+                if (s.alive && s.team == 0) {
+                    room = Math.min(room, distance(h, s.pos));
+                }
+            }
+            if (room > best) {
+                best = room;
+                at = h.yaw;
+            }
+        }
+        place(h, at);
+        h.arriveT = ARRIVE;
+        world.comm("VARGA: Dreadnought! Take out its engines and the reactor shield drops. Then hit the reactor, at the"
+                + " end of the trench.");
     }
 }

@@ -15,6 +15,7 @@ public final class Discovery {
         link = new Link(Protocol.BEACON_PORT);
     }
 
+    /** Listens for hosts calling out, and forgets those that have gone quiet. */
     public void update(float dt) {
         Link.Packet p;
         while ((p = link.in.poll()) != null) {

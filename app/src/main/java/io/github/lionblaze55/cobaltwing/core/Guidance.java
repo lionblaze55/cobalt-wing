@@ -12,6 +12,7 @@ final class Guidance {
         this.world = world;
     }
 
+    /** Moves every missile along and blows up those that hit something. */
     void step() {
         ArrayList<Missile> all = world.missiles;
         for (int i = all.size() - 1; i >= 0; i--) {
@@ -88,6 +89,7 @@ final class Guidance {
         return world.env.ground && m.pos.y < world.height(m.pos.x, m.pos.z) || world.collisions.outside(m.pos);
     }
 
+    /** Whether it hit a station or a big ship on the way from its last place. That does the damage too. */
     private boolean hitsBody(Missile m, V3 from) {
         for (int i = 0; i < world.bodies.size(); i++) {
             Body b = world.bodies.get(i);
@@ -108,6 +110,7 @@ final class Guidance {
         return false;
     }
 
+    /** The same for fighters. */
     private boolean hitsShip(Missile m, V3 from) {
         for (int i = 0; i < world.ships.size(); i++) {
             Ship s = world.ships.get(i);

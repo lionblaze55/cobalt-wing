@@ -17,6 +17,7 @@ public final class Lobby {
     /** Who flies where. In the lobby it shows the seats as they are now. */
     public ArrayList<Slot> roster = new ArrayList<>();
 
+    /** read has to take these in the same order. */
     void write(ByteBuffer b) {
         b.put((byte) mode)
                 .put((byte) env)
@@ -38,6 +39,7 @@ public final class Lobby {
         }
     }
 
+    /** The other end of write. */
     void read(ByteBuffer b) {
         mode = b.get();
         env = b.get();

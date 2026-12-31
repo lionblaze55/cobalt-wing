@@ -51,6 +51,8 @@ public final class MainActivity extends Activity implements Platform, GLSurfaceV
     /** When the last frame was drawn, or 0 if there wasn't one since the game came back. */
     private long lastFrame;
 
+    // ---- The app ----
+
     @Override
     protected void onCreate(Bundle saved) {
         super.onCreate(saved);
@@ -72,30 +74,6 @@ public final class MainActivity extends Activity implements Platform, GLSurfaceV
         view.setRenderer(this);
         setContentView(view);
         hideSystemBars();
-    }
-
-    private void hideSystemBars() {
-        getWindow()
-                .getDecorView()
-                .setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN
-                        | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
-                        | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
-                        | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
-                        | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
-                        | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN);
-        if (Build.VERSION.SDK_INT >= 28) {
-            WindowManager.LayoutParams lp = getWindow().getAttributes();
-            lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
-            getWindow().setAttributes(lp);
-        }
-    }
-
-    @Override
-    public void onWindowFocusChanged(boolean focus) {
-        super.onWindowFocusChanged(focus);
-        if (focus) {
-            hideSystemBars();
-        }
     }
 
     @Override
@@ -137,7 +115,47 @@ public final class MainActivity extends Activity implements Platform, GLSurfaceV
         }
     }
 
-    // ---- Renderer --------------------------------------------------------------------------
+    @Override
+    public void onWindowFocusChanged(boolean focus) {
+        super.onWindowFocusChanged(focus);
+        if (focus) {
+            hideSystemBars();
+        }
+    }
+
+    /** Uses the whole screen, camera hole included. Android brings its bars back at times, so this runs often. */
+    private void hideSystemBars() {
+        getWindow()
+                .getDecorView()
+                .setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN
+                        | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                        | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                        | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                        | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                        | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN);
+        if (Build.VERSION.SDK_INT >= 28) {
+            WindowManager.LayoutParams lp = getWindow().getAttributes();
+            lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+            getWindow().setAttributes(lp);
+        }
+    }
+
+    /**
+     * While flying, a thumb sliding in from the side of the screen steers. Android would take it for its back swipe.
+     */
+    @Override
+    public void flying(final boolean on) {
+        if (Build.VERSION.SDK_INT < 29) {
+            return;
+        }
+        runOnUiThread(() -> view.setSystemGestureExclusionRects(
+                on
+                        ? Collections.singletonList(new android.graphics.Rect(0, 0, view.getWidth(), view.getHeight()))
+                        : Collections.<android.graphics.Rect>emptyList()));
+    }
+
+    // ---- Drawing ----
+
     @Override
     public void onSurfaceCreated(GL10 gl, EGLConfig cfg) {
         app.surfaceCreated();
@@ -150,11 +168,6 @@ public final class MainActivity extends Activity implements Platform, GLSurfaceV
     }
 
     @Override
-    public void setMaxRefresh(boolean high) {
-        refresh.set(high);
-    }
-
-    @Override
     public void onDrawFrame(GL10 gl) {
         long now = System.nanoTime();
         float dt = lastFrame == 0 ? 1 / 60f : (now - lastFrame) / 1e9f;
@@ -162,7 +175,13 @@ public final class MainActivity extends Activity implements Platform, GLSurfaceV
         app.frame(refresh.steady(dt));
     }
 
-    // ---- Touch -----------------------------------------------------------------------------
+    @Override
+    public void setMaxRefresh(boolean high) {
+        refresh.set(high);
+    }
+
+    // ---- Touch ----
+
     @Override
     public boolean onTouchEvent(MotionEvent e) {
         int action = e.getActionMasked();
@@ -192,7 +211,7 @@ public final class MainActivity extends Activity implements Platform, GLSurfaceV
         return true;
     }
 
-    // ---- Motion ----------------------------------------------------------------------------
+    // ---- Motion ----
 
     @Override
     public float[] tilt() {
@@ -221,7 +240,7 @@ public final class MainActivity extends Activity implements Platform, GLSurfaceV
         }
     }
 
-    // ---- The save --------------------------------------------------------------------------
+    // ---- The save ----
 
     private File saveFile() {
         return new File(getFilesDir(), "save.txt");
@@ -254,6 +273,23 @@ public final class MainActivity extends Activity implements Platform, GLSurfaceV
     }
 
     @Override
+    public void exportFile(String name, String text, Consumer<Boolean> done) {
+        files.save(name, text, done);
+    }
+
+    @Override
+    public void importFile(Consumer<String> done) {
+        files.open(done);
+    }
+
+    @Override
+    protected void onActivityResult(int request, int result, Intent data) {
+        files.picked(request, result, data);
+    }
+
+    // ---- Other apps and the keyboard ----
+
+    @Override
     public void promptText(final String title, final String current, final Consumer<String> done) {
         final Activity self = this;
         runOnUiThread(() -> {
@@ -280,7 +316,31 @@ public final class MainActivity extends Activity implements Platform, GLSurfaceV
         });
     }
 
-    // ---- Updates ---------------------------------------------------------------------------
+    @Override
+    public void share(final String text) {
+        runOnUiThread(() -> {
+            try {
+                startActivity(Intent.createChooser(
+                        new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), null));
+            } catch (ActivityNotFoundException e) {
+                /* Nothing to share with. */
+            }
+        });
+    }
+
+    @Override
+    public void openUrl(final String url) {
+        runOnUiThread(() -> {
+            try {
+                startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+            } catch (ActivityNotFoundException e) {
+                /* No browser. */
+            }
+        });
+    }
+
+    // ---- Updates ----
+
     @Override
     public Update update() {
         return update;
@@ -301,59 +361,8 @@ public final class MainActivity extends Activity implements Platform, GLSurfaceV
         return installer.installedVersion();
     }
 
-    /**
-     * While flying, a thumb sliding in from the side of the screen steers. Android would take it for its back swipe.
-     */
-    @Override
-    public void flying(final boolean on) {
-        if (Build.VERSION.SDK_INT < 29) {
-            return;
-        }
-        runOnUiThread(() -> view.setSystemGestureExclusionRects(
-                on
-                        ? Collections.singletonList(new android.graphics.Rect(0, 0, view.getWidth(), view.getHeight()))
-                        : Collections.<android.graphics.Rect>emptyList()));
-    }
+    // ---- Wi-Fi Direct ----
 
-    @Override
-    public void share(final String text) {
-        runOnUiThread(() -> {
-            try {
-                startActivity(Intent.createChooser(
-                        new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), null));
-            } catch (ActivityNotFoundException e) {
-                /* Nothing to share with. */
-            }
-        });
-    }
-
-    @Override
-    public void exportFile(String name, String text, Consumer<Boolean> done) {
-        files.save(name, text, done);
-    }
-
-    @Override
-    public void importFile(Consumer<String> done) {
-        files.open(done);
-    }
-
-    @Override
-    protected void onActivityResult(int request, int result, Intent data) {
-        files.picked(request, result, data);
-    }
-
-    @Override
-    public void openUrl(final String url) {
-        runOnUiThread(() -> {
-            try {
-                startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
-            } catch (ActivityNotFoundException e) {
-                /* No browser. */
-            }
-        });
-    }
-
-    // ---- Wi-Fi Direct passthrough ----------------------------------------------------------
     @Override
     public void p2pStartHost() {
         wifi.startHost();
