@@ -1,9 +1,10 @@
-package io.github.lionblaze55.cobaltwing.render;
+package io.github.lionblaze55.cobaltwing.render.models;
 
-import static io.github.lionblaze55.cobaltwing.render.Kit.c;
-import static io.github.lionblaze55.cobaltwing.render.Kit.s;
+import static io.github.lionblaze55.cobaltwing.render.models.Kit.c;
+import static io.github.lionblaze55.cobaltwing.render.models.Kit.s;
 
 import io.github.lionblaze55.cobaltwing.content.PaintJob;
+import io.github.lionblaze55.cobaltwing.render.Gfx;
 
 /** The inside of the ship. */
 public final class Cockpit {

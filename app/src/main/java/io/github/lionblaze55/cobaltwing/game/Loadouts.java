@@ -92,7 +92,14 @@ final class Loadouts extends Part {
             tell("YOUR CHANGES ARE BACK.", prefs.flown(l.ship));
         }
         boolean told = hint == null && app.time >= since && app.time - since < 2.5f;
-        String note = hint != null ? hint : told ? news : undo ? "The changes you had weren't saved." : advice(st, n);
+        String note;
+        if (hint != null) {
+            note = hint;
+        } else if (told) {
+            note = news;
+        } else {
+            note = undo ? "The changes you had weren't saved." : advice(st, n);
+        }
         float a = told || hint != null ? 1 : .7f;
         ui.wrapped(note, x + 2, y + 44, undo ? w - 80 : w, 7, told ? Ui.GREEN : Ui.INK, a);
     }

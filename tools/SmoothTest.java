@@ -13,25 +13,25 @@ public class SmoothTest {
             for (int i = 0; i < 5; i++) {
                 app.frame(.016f);
             }
-            app.debugMission(6);
+            app.debug.mission(6);
             app.frame(.016f);
             app.touchEvent(0, 5, (vw - 80) * k, 320 * k);
             app.frame(.016f);
             app.touchEvent(2, 5, (vw - 80) * k, 320 * k);
             app.frame(.016f);
             app.frame(.016f);
-            app.debugSkipIntro();
-            World w = app.debugWorld();
+            app.debug.skipIntro();
+            World w = app.debug.world();
             if (w == null) {
                 System.out.println("FAIL no match started");
                 System.exit(1);
             }
-            app.debugDrawn = new float[3];
+            app.debug.drawn = new float[3];
             float px = 0, py = 0, pz = 0, min = 1e9f, max = 0;
             int same = 0, n = 0;
             for (int f = 0; f < hz * 4; f++) {
                 app.frame(1f / hz);
-                float[] d = app.debugDrawn;
+                float[] d = app.debug.drawn;
                 float step = (float)
                         Math.sqrt((d[0] - px) * (d[0] - px) + (d[1] - py) * (d[1] - py) + (d[2] - pz) * (d[2] - pz));
                 px = d[0];

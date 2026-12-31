@@ -1,4 +1,4 @@
-package io.github.lionblaze55.cobaltwing.render;
+package io.github.lionblaze55.cobaltwing.render.models;
 
 /** Places flat pieces on the sloped dash panel. */
 final class Panel {

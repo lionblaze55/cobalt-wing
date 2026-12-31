@@ -146,25 +146,41 @@ final class EndScreen extends Part {
         }
     }
 
+    private String headline() {
+        if (world.cfg.mode == World.MODE_SURVIVAL) {
+            return "WAVE " + world.wave;
+        }
+        boolean mission = world.mission != null;
+        if (resultWon) {
+            return mission ? "MISSION COMPLETE" : "VICTORY";
+        }
+        if (drawn) {
+            return "DRAW";
+        }
+        return mission ? "MISSION FAILED" : "DEFEAT";
+    }
+
+    /** The line under the headline, without the time. */
+    private String scoreLine() {
+        if (app.menus.inDaily) {
+            String best = app.menus.dailyRecord ? "YOUR BEST TODAY" : "BEST TODAY: " + prefs.dailyBest;
+            return app.menus.dailyScore + " POINTS   " + best;
+        }
+        if (world.cfg.mode == World.MODE_SURVIVAL) {
+            String best = newBest ? "NEW BEST" : "YOUR BEST: WAVE " + prefs.bestWave;
+            return best + "   KILLS " + world.score[0];
+        }
+        return world.mission != null ? world.mission.name : "BLUE " + world.score[0] + "   RED " + world.score[1];
+    }
+
     /** Draws it all. Returns which of the buttons along the bottom was pressed, or -1. */
     private int sheet(float dt, boolean back) {
         float W = ui.w;
         ui.rect(0, 0, W, ui.h, Ui.SHADE, Math.min(.55f, resultT));
         boolean survival = world.cfg.mode == World.MODE_SURVIVAL, shared = shared();
         Mission m = world.mission;
-        String head = survival
-                ? "WAVE " + world.wave
-                : resultWon
-                        ? (m != null ? "MISSION COMPLETE" : "VICTORY")
-                        : drawn ? "DRAW" : (m != null ? "MISSION FAILED" : "DEFEAT");
-        ui.text(head, W / 2, 14, 18, resultWon || survival ? Ui.GREEN : drawn ? Ui.AMBER : Ui.RED, 1, 1);
-        String line = app.menus.inDaily
-                ? app.menus.dailyScore + " POINTS   "
-                        + (app.menus.dailyRecord ? "YOUR BEST TODAY" : "BEST TODAY: " + prefs.dailyBest)
-                : survival
-                        ? (newBest ? "NEW BEST" : "YOUR BEST: WAVE " + prefs.bestWave) + "   KILLS " + world.score[0]
-                        : m != null ? m.name : "BLUE " + world.score[0] + "   RED " + world.score[1];
-        ui.text(line + "   " + clock(endTime), W / 2, 42, 9, Ui.INK, 1, 1);
+        ui.text(headline(), W / 2, 14, 18, resultWon || survival ? Ui.GREEN : drawn ? Ui.AMBER : Ui.RED, 1, 1);
+        ui.text(scoreLine() + "   " + clock(endTime), W / 2, 42, 9, Ui.INK, 1, 1);
         app.hud.awards.draw(dt);
         float side = m != null && !app.menus.inDaily ? 206 : 0;
         // On long phones it all stays clear of the camera hole, and the numbers stay near the names.

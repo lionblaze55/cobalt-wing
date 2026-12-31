@@ -2,6 +2,14 @@ package io.github.lionblaze55.cobaltwing.render;
 
 import io.github.lionblaze55.cobaltwing.content.PaintJob;
 import io.github.lionblaze55.cobaltwing.core.Dreadnought;
+import io.github.lionblaze55.cobaltwing.render.models.Capital;
+import io.github.lionblaze55.cobaltwing.render.models.CapitalParts;
+import io.github.lionblaze55.cobaltwing.render.models.Fortress;
+import io.github.lionblaze55.cobaltwing.render.models.Freighter;
+import io.github.lionblaze55.cobaltwing.render.models.Frigate;
+import io.github.lionblaze55.cobaltwing.render.models.Generator;
+import io.github.lionblaze55.cobaltwing.render.models.Ships;
+import io.github.lionblaze55.cobaltwing.render.models.Yard;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.util.ArrayList;
@@ -206,14 +214,14 @@ public class Showroom {
     /** The freighter, frigate, generator, citadel, its ring forts and the shipyard's three pieces. */
     static void works(File dir, float[] bg) throws Exception {
         Runnable[] all = {
-            Structures::freighter,
-            Structures::frigate,
-            Structures::generator,
-            () -> Structures.fortress(68, true),
-            () -> Structures.fortress(22, false),
-            () -> Structures.yard(0),
-            () -> Structures.yard(1),
-            () -> Structures.yard(2)
+            Freighter::build,
+            Frigate::build,
+            Generator::build,
+            () -> Fortress.build(68, true),
+            () -> Fortress.build(22, false),
+            () -> Yard.build(0),
+            () -> Yard.build(1),
+            () -> Yard.build(2)
         };
         float[] sc = {15, 9, 17, 2.6f, 7, 17, 17, 14}, key = {-.45f, .65f, .6f};
         int w = 640, h = 440;

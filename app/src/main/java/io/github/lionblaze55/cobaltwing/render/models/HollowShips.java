@@ -1,11 +1,11 @@
-package io.github.lionblaze55.cobaltwing.render;
+package io.github.lionblaze55.cobaltwing.render.models;
 
-import static io.github.lionblaze55.cobaltwing.render.Kit.b;
-import static io.github.lionblaze55.cobaltwing.render.Kit.h;
-import static io.github.lionblaze55.cobaltwing.render.Kit.lit;
-import static io.github.lionblaze55.cobaltwing.render.Kit.on;
-import static io.github.lionblaze55.cobaltwing.render.Kit.s;
-import static io.github.lionblaze55.cobaltwing.render.Kit.seams;
+import static io.github.lionblaze55.cobaltwing.render.models.Kit.b;
+import static io.github.lionblaze55.cobaltwing.render.models.Kit.h;
+import static io.github.lionblaze55.cobaltwing.render.models.Kit.lit;
+import static io.github.lionblaze55.cobaltwing.render.models.Kit.on;
+import static io.github.lionblaze55.cobaltwing.render.models.Kit.s;
+import static io.github.lionblaze55.cobaltwing.render.models.Kit.seams;
 
 /** The enemy's three ships: dark blades with glowing edges. */
 final class HollowShips {
@@ -56,6 +56,7 @@ final class HollowShips {
     /** RAIDER: a flat wedge with two jaws that reach out ahead of its nose and curl in. */
     static void raider(Kit k, Palette c) {
         final float[] W = c.W, S = c.S, D = c.D, M = c.M, E = c.E;
+        final Paint skin = k.stripes(M, W, S, D);
         k.shell(
                 0,
                 Kit.SPEAR,
@@ -69,7 +70,7 @@ final class HollowShips {
                         },
                         -.4f,
                         2.2f),
-                (x, y, z) -> on(z, -.4f, 2.2f) ? E : k.facet == 0 ? M : k.facet == 1 ? W : k.facet == 2 ? S : D);
+                (x, y, z) -> on(z, -.4f, 2.2f) ? E : skin.at(x, y, z));
         for (int e = -1; e <= 1; e += 2) {
             // Eyes
             k.body(
@@ -123,6 +124,7 @@ final class HollowShips {
     /** HUNTER: a spear with a prong either side and four blades swept forward around it. Aces fly these. */
     static void hunter(Kit k, Palette c) {
         final float[] W = c.W, S = c.S, D = c.D, M = c.M, E = c.E;
+        final Paint skin = k.stripes(M, W, S, D);
         final float[][] st = {
             h(-8.8f, .03f, .03f, .03f, 0),
             h(-6.6f, .22f, .18f, .16f, 0),
@@ -132,12 +134,7 @@ final class HollowShips {
             h(4.3f, .9f, .66f, .58f, 0),
             h(5.3f, .54f, .46f, .44f, 0)
         };
-        k.shell(
-                0,
-                Kit.SPEAR,
-                seams(st, -2, 2),
-                (x, y, z) ->
-                        z < -6.6f || on(z, -2, 2) ? E : k.facet == 0 ? M : k.facet == 1 ? W : k.facet == 2 ? S : D);
+        k.shell(0, Kit.SPEAR, seams(st, -2, 2), (x, y, z) -> z < -6.6f || on(z, -2, 2) ? E : skin.at(x, y, z));
         k.body(
                 0,
                 new float[][] {

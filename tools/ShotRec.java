@@ -153,7 +153,7 @@ public class ShotRec {
         GLES30.out = setup;
         GLES30.resourcesOnly = true;
         w.close();
-        System.out.println("shot " + name + " screen=" + app.debugScreen());
+        System.out.println("shot " + name + " screen=" + app.debug.screen());
     }
 
     static PrintWriter setup;
@@ -168,7 +168,7 @@ public class ShotRec {
 
     static void fly(int frames) {
         for (int i = 0; i < frames; i++) {
-            World w = app.debugWorld();
+            World w = app.debug.world();
             if (w == null) {
                 break;
             }
@@ -185,7 +185,7 @@ public class ShotRec {
         GLES30.resourcesOnly = true;
         plat = new Fake();
         app = new App(plat);
-        app.debugSeed = 7; // The same pictures every time.
+        app.debug.seed = 7; // The same pictures every time.
         app.surfaceCreated();
         app.surfaceChanged(W, H);
         for (int i = 0; i < 30; i++) {
@@ -206,12 +206,12 @@ public class ShotRec {
             shot("h3_cockpit_rings");
             leave();
             start(7, 3, 1, 58);
-            app.debugThrottle = 2;
+            app.debug.throttle = 2;
             for (int f = 0; f < 80; f++) {
                 app.frame(1 / 60f);
             }
             shot("h4_cockpit_boost");
-            app.debugThrottle = -1;
+            app.debug.throttle = -1;
             leave();
             start(8, 1, 2, 58);
             fly(60 * 3);
@@ -219,7 +219,7 @@ public class ShotRec {
             for (int f = 0; f < 14; f++) {
                 app.frame(1 / 60f);
             }
-            app.debugKill();
+            app.debug.kill();
             app.frame(1 / 60f);
             shot("h6_roll_and_kill");
             app.touchEvent(2, 9, 0, 0);
@@ -242,7 +242,7 @@ public class ShotRec {
             tap(80, 47);
             run(3);
             shot("h7_fighter");
-            app.debugOpen("HOWTO");
+            app.debug.open("HOWTO");
             run(2);
             shot("h8_howto");
             setup.close();
@@ -250,11 +250,11 @@ public class ShotRec {
         }
         if (a.length > 1 && a[1].equals("extras")) {
             // Paint, medals, music test, and the flight display over Titan.
-            app.debugMedals(2);
+            app.debug.medals(2);
             for (int p = 1; p < 7; p++) {
-                app.debugPaint(p);
-                app.debugShip(p % 4);
-                app.debugHangar(3.6f);
+                app.debug.paint(p);
+                app.debug.ship(p % 4);
+                app.debug.hangar(3.6f);
                 for (int i = 0; i < 3; i++) {
                     app.frame(.016f);
                 }
@@ -262,20 +262,20 @@ public class ShotRec {
             }
             tap(vw() * .53f + 60, 217);
             shot("e6b_paint_list");
-            app.debugMission(5);
+            app.debug.mission(5);
             app.frame(.016f);
             shot("e7_briefing");
-            app.debugSettings();
+            app.debug.settings();
             app.frame(.016f);
             for (int i = 0; i < 4; i++) {
                 tap(vw() - 60, 50 + 5 * 41 + 20);
             }
             shot("e8_music_test");
-            app.debugPaint(6);
-            app.debugPaint(0);
+            app.debug.paint(6);
+            app.debug.paint(0);
             start(12, 1, 2, 58);
             fly(60 * 3);
-            app.debugKill();
+            app.debug.kill();
             shot("e9_titan_chase");
             leave();
             start(12, 1, 0, 58);
@@ -287,8 +287,8 @@ public class ShotRec {
             leave();
             start(1, 1, 1, 58);
             fly(60 * 2);
-            World w = app.debugWorld();
-            Ship me = app.debugMe();
+            World w = app.debug.world();
+            Ship me = app.debug.me();
             plat.tiltV = new float[] {0, 0};
             me.pos.set(new V3(0, 0, -(w.collisions.zone()[2] - 260)));
             me.yaw = .5f;
@@ -309,8 +309,8 @@ public class ShotRec {
         if (a.length > 1 && a[1].equals("zone")) {
             // The edge of the combat zone: ceiling, a wall beside you, a corner, and past it.
             start(0, 1, 2, 58);
-            World w = app.debugWorld();
-            Ship me = app.debugMe();
+            World w = app.debug.world();
+            Ship me = app.debug.me();
             float[] lim = w.collisions.zone();
             plat.tiltV = new float[] {0, 0};
             me.pos.set(new V3(0, lim[1] - 430, 0));
@@ -365,8 +365,8 @@ public class ShotRec {
         if (a.length > 1 && a[1].equals("map")) {
             // The mission map as it opens for players at different points in the campaign.
             for (int done : new int[] {0, 4, 9, 13, 17, 19}) {
-                app.debugProgress(done);
-                app.debugSettings();
+                app.debug.progress(done);
+                app.debug.settings();
                 app.frame(.016f);
                 app.back();
                 app.frame(.016f);
@@ -393,7 +393,7 @@ public class ShotRec {
                     leave();
                 }
             }
-            app.debugSettings();
+            app.debug.settings();
             app.frame(.016f);
             app.back();
             app.frame(.016f);
@@ -428,7 +428,7 @@ public class ShotRec {
             System.exit(0);
         }
         if (a.length > 1 && a[1].equals("update")) {
-            app.debugSettings();
+            app.debug.settings();
             shot("u1_settings");
             app.prefs.control = Prefs.CTRL_TOUCH;
             shot("u1_settings_touch");
@@ -448,7 +448,7 @@ public class ShotRec {
             app.back();
             app.frame(.016f);
             leave();
-            app.debugSettings();
+            app.debug.settings();
             app.frame(.016f);
             plat.up.version = "0.12.0";
             plat.up.notes = Update.cleanNotes("- **New arena.** Fly through the wreck of a colony ship, with\n"
@@ -471,9 +471,9 @@ public class ShotRec {
             float[] turns = {6.9f, 11.2f, 8.6f, 13.4f};
             for (int i = 0; i < shapes.length; i++) {
                 for (int v = 0; v < turns.length; v++) {
-                    app.debugShape = shapes[i];
-                    app.debugTeam = i >= 4 ? 1 : 0;
-                    app.debugHangar(turns[v]);
+                    app.debug.shape = shapes[i];
+                    app.debug.team = i >= 4 ? 1 : 0;
+                    app.debug.hangar(turns[v]);
                     app.frame(0);
                     shot("s" + i + "_" + v);
                 }
@@ -493,7 +493,7 @@ public class ShotRec {
         app.frame(.016f);
         app.frame(.016f);
         shot("03_map_dragged");
-        app.debugMission(6);
+        app.debug.mission(6);
         app.frame(.016f);
         shot("04_briefing");
         tap(vw() * .56f + 60, 70);
@@ -509,7 +509,7 @@ public class ShotRec {
             app.frame(1 / 60f);
         }
         shot("06_intro");
-        app.debugSkipIntro();
+        app.debug.skipIntro();
         app.frame(1 / 60f);
         fly(100);
         shot("07_hud_radio");
@@ -517,18 +517,18 @@ public class ShotRec {
         shot("08_hud_fight");
         for (int tries = 0; tries < 900; tries++) {
             fly(1);
-            if (app.debugMe() != null && app.debugMe().lockT > .3f && app.debugMe().lockT < .9f && tries % 8 < 4) {
+            if (app.debug.me() != null && app.debug.me().lockT > .3f && app.debug.me().lockT < .9f && tries % 8 < 4) {
                 break;
             }
         }
         shot("09_hud_locking");
         for (int tries = 0; tries < 600; tries++) {
             fly(1);
-            if (app.debugMe() != null && app.debugMe().lockT >= 1) {
+            if (app.debug.me() != null && app.debug.me().lockT >= 1) {
                 break;
             }
         }
-        app.debugAward();
+        app.debug.award();
         app.frame(1 / 60f);
         shot("10_hud_locked_award");
         plat.sensor = false;
@@ -541,24 +541,24 @@ public class ShotRec {
 
     /** Starts mission m with one of the four ships and skips the opening. */
     static void start(int m, int ship, int view, float fov) {
-        app.debugShip(ship);
-        app.debugMission(m);
+        app.debug.ship(ship);
+        app.debug.mission(m);
         app.prefs.view = view;
         app.prefs.fov = fov;
         app.frame(.016f);
         tap(vw() - 80, vh() - 40);
-        app.debugSkipIntro();
+        app.debug.skipIntro();
         app.frame(1 / 60f);
     }
 
     /** The railgun, the lance and torpedoes in flight, saved loadouts, the save file, and the table after a big match. */
     static void arsenal() throws Exception {
         plat.answer = "SNIPER";
-        app.debugShip(1);
+        app.debug.ship(1);
         Loadout l = app.prefs.hangar[1];
         l.gun = Gun.LANCE;
         l.secondary = Secondary.RAIL;
-        app.debugHangar(3.6f);
+        app.debug.hangar(3.6f);
         run(2);
         shot("a_hangar");
         float x = 34 + (vw() - 92) / 2 + 24, w = (vw() - 92) / 2;
@@ -634,12 +634,12 @@ public class ShotRec {
         shot("p_undo");
         app.back();
         run(2);
-        app.debugShip(3);
+        app.debug.ship(3);
         run(2);
         shot("a_bulwark");
-        app.debugShip(1);
+        app.debug.ship(1);
         run(2);
-        app.debugSettings();
+        app.debug.settings();
         run(2);
         shot("a_settings");
         tap(34 + 2 * ((vw() - 92) / 4 + 8) + 20, 322);
@@ -650,8 +650,8 @@ public class ShotRec {
         for (int view = 0; view < 3; view += 2) {
             start(4, 1, view, 58);
             run(150);
-            World w2 = app.debugWorld();
-            Ship me = app.debugMe();
+            World w2 = app.debug.world();
+            Ship me = app.debug.me();
             Ship e = null;
             for (Ship s : w2.ships) {
                 if (s.team != me.team && s.alive) {
@@ -685,9 +685,9 @@ public class ShotRec {
             leave();
         }
         for (int many = 0; many < 2; many++) {
-            app.debugSkirmish(World.MODE_TDM, many == 0 ? 3 : 5, many == 0 ? 3 : 7);
+            app.debug.skirmish(World.MODE_TDM, many == 0 ? 3 : 5, many == 0 ? 3 : 7);
             fly(60 * 100);
-            app.debugWorld().state = World.TEAM0_WON;
+            app.debug.world().state = World.TEAM0_WON;
             run(300);
             shot("c_table" + many);
             leave();
@@ -696,11 +696,11 @@ public class ShotRec {
 
     /** The end of a match in each kind of game. */
     static void ends() throws Exception {
-        app.debugProgress(6);
+        app.debug.progress(6);
         start(4, 1, 2, 58);
-        World w = app.debugWorld();
+        World w = app.debug.world();
         fly(60 * 25);
-        app.debugMe().deaths = 0;
+        app.debug.me().deaths = 0;
         w.state = World.TEAM0_WON;
         run(260);
         shot("e0_mission");
@@ -708,42 +708,42 @@ public class ShotRec {
         run(2);
         start(4, 1, 2, 58);
         fly(60 * 6);
-        app.debugWorld().state = World.TEAM1_WON;
+        app.debug.world().state = World.TEAM1_WON;
         run(260);
         shot("e1_failed");
         app.back();
         run(2);
         int[] modes = {World.MODE_TDM, World.MODE_CTF, World.MODE_KOTH, World.MODE_SURVIVAL};
         for (int i = 0; i < modes.length; i++) {
-            app.debugSkirmish(modes[i], i == 0 ? Env.BELT : Env.ORBIT, i == 0 ? 11 : 5);
+            app.debug.skirmish(modes[i], i == 0 ? Env.BELT : Env.ORBIT, i == 0 ? 11 : 5);
             fly(60 * (i == 0 ? 75 : 25));
-            app.debugWorld().state = i == 1 ? World.DRAW : World.TEAM0_WON;
+            app.debug.world().state = i == 1 ? World.DRAW : World.TEAM0_WON;
             run(260);
             shot("e2_mode" + i);
             app.back();
             run(2);
         }
-        app.debugDaily(20815);
+        app.debug.daily(20815);
         run(2);
         tap(vw() - 80, vh() - 40);
         run(3);
-        app.debugSkipIntro();
+        app.debug.skipIntro();
         fly(60 * 10);
-        if (app.debugWorld() != null) {
-            app.debugWorld().state = World.TEAM0_WON;
+        if (app.debug.world() != null) {
+            app.debug.world().state = World.TEAM0_WON;
             run(260);
             shot("e6_daily");
             app.back();
             run(2);
         }
-        app.debugOpen("LOBBY");
-        app.debugHost().setup.setBots(5);
-        app.debugHost().setup.seats.get(2).skill = 0;
-        app.debugHost().setup.seats.get(3).skill = 2;
+        app.debug.open("LOBBY");
+        app.debug.host().setup.setBots(5);
+        app.debug.host().setup.seats.get(2).skill = 0;
+        app.debug.host().setup.seats.get(3).skill = 2;
         Client j =
-                new Client(InetAddress.getByName("127.0.0.1"), app.debugHost().port(), "ALICE", new Loadout(2, 0, 0));
+                new Client(InetAddress.getByName("127.0.0.1"), app.debug.host().port(), "ALICE", new Loadout(2, 0, 0));
         Input none = new Input();
-        for (int i = 0; i < 200 && app.debugHost().humans() < 2; i++) {
+        for (int i = 0; i < 200 && app.debug.host().humans() < 2; i++) {
             app.frame(1 / 60f);
             j.update(1 / 60f, none);
             Thread.sleep(5);
@@ -753,18 +753,18 @@ public class ShotRec {
         shot("d1_self");
         tap(60, 80 + 30);
         shot("d2_bot");
-        app.debugHost().setup.setBots(14);
+        app.debug.host().setup.setBots(14);
         run(2);
         shot("d3_full");
-        app.debugHost().setup.mode = World.MODE_SURVIVAL;
-        app.debugHost().setup.setBots(5);
+        app.debug.host().setup.mode = World.MODE_SURVIVAL;
+        app.debug.host().setup.setBots(5);
         run(2);
         shot("d4_coop");
         j.close();
         leave();
         Host o = new Host("HOST", new Loadout(1, 0, 0), 47118);
         o.setup.seats.get(1).skill = 2;
-        app.debugJoin(InetAddress.getByName("127.0.0.1"), 47118);
+        app.debug.join(InetAddress.getByName("127.0.0.1"), 47118);
         for (int i = 0; i < 200; i++) {
             app.frame(1 / 60f);
             o.update(1 / 60f);
@@ -773,19 +773,19 @@ public class ShotRec {
         shot("d5_guest");
         o.close();
         leave();
-        app.debugOpen("LOBBY");
-        app.debugHost().setup.setBots(13);
-        app.debugHost().setup.mode = World.MODE_CTF;
+        app.debug.open("LOBBY");
+        app.debug.host().setup.setBots(13);
+        app.debug.host().setup.mode = World.MODE_CTF;
         Client[] g = new Client[2];
         Input idle = new Input();
         for (int i = 0; i < 2; i++) {
             g[i] = new Client(
                     InetAddress.getByName("127.0.0.1"),
-                    app.debugHost().port(),
+                    app.debug.host().port(),
                     i == 0 ? "ALICE" : "BOB",
                     new Loadout(2 + i, 0, 0));
         }
-        for (int i = 0; i < 200 && app.debugHost().humans() < 3; i++) {
+        for (int i = 0; i < 200 && app.debug.host().humans() < 3; i++) {
             app.frame(1 / 60f);
             for (Client c : g) {
                 c.update(1 / 60f, idle);
@@ -794,8 +794,8 @@ public class ShotRec {
         }
         tap(vw() - 80, vh() - 36);
         for (int i = 0; i < 60 * 12; i++) {
-            if (app.debugWorld() != null) {
-                autoFly(app.debugWorld());
+            if (app.debug.world() != null) {
+                autoFly(app.debug.world());
             }
             app.frame(1 / 60f);
             for (Client c : g) {
@@ -806,7 +806,7 @@ public class ShotRec {
             }
             Thread.sleep(1);
         }
-        app.debugWorld().state = World.TEAM0_WON;
+        app.debug.world().state = World.TEAM0_WON;
         for (int i = 0; i < 400; i++) {
             app.frame(1 / 60f);
             g[0].vote = i > 100;
@@ -816,7 +816,7 @@ public class ShotRec {
             Thread.sleep(2);
         }
         shot("e7_host");
-        app.debugHost().vote = true;
+        app.debug.host().vote = true;
         for (int i = 0; i < 60; i++) {
             app.frame(1 / 60f);
             for (Client c : g) {
@@ -829,29 +829,29 @@ public class ShotRec {
     }
 
     static void leave() {
-        app.debugSettings();
+        app.debug.settings();
         app.frame(.016f);
     }
 
     /** Every screen, to look for text that collides or runs off. Run it with -Dw= and -Dh= for other screen shapes. */
     static void audit() throws Exception {
         for (String n : new String[] {"TITLE", "SETTINGS", "HOWTO", "SKIRMISH", "LOCAL", "JOIN", "LOBBY", "CAMPAIGN"}) {
-            app.debugOpen(n);
+            app.debug.open(n);
             run(3);
             shot("a_" + n.toLowerCase());
         }
-        app.debugMission(12);
+        app.debug.mission(12);
         run(2);
         shot("b_briefing");
-        app.debugDaily(20815);
+        app.debug.daily(20815);
         run(2);
         shot("b_daily");
-        app.debugShip(3);
-        app.debugHangar(3.6f);
+        app.debug.ship(3);
+        app.debug.hangar(3.6f);
         run(2);
         shot("b_hangar");
         float k = W / vw(), x = vw() / 2;
-        app.debugShip(1);
+        app.debug.ship(1);
         start(6, 1, 0, 58);
         run(60 * 4);
         shot("c_mission");
@@ -860,26 +860,26 @@ public class ShotRec {
         shot("c_pause");
         app.back();
         run(2);
-        World w = app.debugWorld();
+        World w = app.debug.world();
         w.state = World.TEAM0_WON;
         run(300);
-        app.debugAward();
+        app.debug.award();
         run(2);
         shot("d_result");
         leave();
-        app.debugSkirmish(World.MODE_SURVIVAL, 0, 2);
+        app.debug.skirmish(World.MODE_SURVIVAL, 0, 2);
         run(150);
-        w = app.debugWorld();
-        for (int g = 0; g < 300 && !w.survival.perkOpen(app.debugMe()); g++) {
+        w = app.debug.world();
+        for (int g = 0; g < 300 && !w.survival.perkOpen(app.debug.me()); g++) {
             for (Ship s : w.ships) {
                 if (s.team == 1 && s.alive) {
                     w.damage.hurt(s, 1e6f, 0, false);
                 }
             }
-            app.debugMe().hull = 90;
+            app.debug.me().hull = 90;
             run(1);
         }
-        Ship me = app.debugMe();
+        Ship me = app.debug.me();
         me.pos.set(new V3(0, 0, -(w.collisions.zone()[2] - 200)));
         me.yaw = 0;
         me.pitch = 0;
@@ -891,10 +891,10 @@ public class ShotRec {
         shot("e_upgrades_dead");
         app.prefs.killCam = true;
         leave();
-        app.debugSkirmish(World.MODE_KOTH, 1, 5);
+        app.debug.skirmish(World.MODE_KOTH, 1, 5);
         run(30);
-        w = app.debugWorld();
-        me = app.debugMe();
+        w = app.debug.world();
+        me = app.debug.me();
         for (Ship s : w.ships) {
             if (s != me) {
                 s.alive = false;
@@ -913,7 +913,7 @@ public class ShotRec {
         shot("f_draw");
         leave();
         app.prefs.control = Prefs.CTRL_TOUCH;
-        app.debugShip(3);
+        app.debug.ship(3);
         start(8, 3, 2, 58);
         run(60 * 2);
         shot("g_stick_free");
@@ -937,7 +937,7 @@ public class ShotRec {
     /** Puts the player at a place on the dreadnought, looking at another, and holds it there for a moment. */
     /** Holds the ship at a spot around the dreadnought, looking at another. Both are in its plan units. */
     static void at(Body h, float x, float y, float z, float tx, float ty, float tz, int frames) {
-        Ship me = app.debugMe();
+        Ship me = app.debug.me();
         for (int i = 0; i < frames; i++) {
             V3 p = h.pos.plus(h.rot.rot(x, y, z).times(Dreadnought.SCALE)),
                     d =
@@ -959,24 +959,24 @@ public class ShotRec {
 
     /** Dreadnoughts, survival upgrades, the daily patrol, the new modes, the kill cam and the replay. */
     static void fresh() throws Exception {
-        app.debugDaily(20813);
+        app.debug.daily(20813);
         run(2);
         shot("n01_daily");
-        app.debugDaily(20816);
+        app.debug.daily(20816);
         run(2);
         shot("n02_daily_b");
-        app.debugMission(17);
+        app.debug.mission(17);
         run(2);
         shot("n03_briefing");
-        app.debugSettings();
+        app.debug.settings();
         run(2);
         shot("n04_settings");
-        app.debugNoHud = true;
+        app.debug.noHud = true;
         start(17, 1, 2, 58);
-        World w = app.debugWorld();
+        World w = app.debug.world();
         Body h = w.dreadnought.hull();
         for (Ship s : w.ships) {
-            if (s != app.debugMe()) {
+            if (s != app.debug.me()) {
                 s.active = false;
                 s.alive = false;
             }
@@ -995,7 +995,7 @@ public class ShotRec {
         shot("n07d_cap_top");
         at(h, 0, 22, 70, 0, 17, 148, 30);
         shot("n08_reactor_guarded");
-        app.debugNoHud = false;
+        app.debug.noHud = false;
         at(h, 170, 40, 380, 0, -10, 190, 30);
         shot("n09_cap_hud");
         for (Body b : w.bodies) {
@@ -1021,26 +1021,26 @@ public class ShotRec {
         shot("n13_break_killcam2");
         leave();
         start(18, 2, 2, 58);
-        w = app.debugWorld();
+        w = app.debug.world();
         h = w.dreadnought.hull();
-        app.debugNoHud = true;
+        app.debug.noHud = true;
         at(h, 300, 40, -300, 0, 0, 0, 40);
         shot("n14_titan_cap");
-        app.debugNoHud = false;
+        app.debug.noHud = false;
         leave();
         // Survival
-        app.debugShip(1);
-        app.debugSkirmish(World.MODE_SURVIVAL, 0, 2);
-        app.debugSkipIntro();
+        app.debug.ship(1);
+        app.debug.skirmish(World.MODE_SURVIVAL, 0, 2);
+        app.debug.skipIntro();
         run(150);
-        w = app.debugWorld();
-        for (int g = 0; g < 200 && !w.survival.perkOpen(app.debugMe()); g++) {
+        w = app.debug.world();
+        for (int g = 0; g < 200 && !w.survival.perkOpen(app.debug.me()); g++) {
             for (Ship s : w.ships) {
                 if (s.team == 1 && s.alive) {
                     w.damage.hurt(s, 1e6f, 0, false);
                 }
             }
-            app.debugMe().hull = 90;
+            app.debug.me().hull = 90;
             run(1);
         }
         run(100);
@@ -1048,20 +1048,20 @@ public class ShotRec {
         tap(vw() / 2, 130);
         run(4);
         shot("n16_upgrade_picked");
-        for (int g = 0; g < 400 && app.debugScreen().equals("PLAY"); g++) {
-            app.debugMe().deaths = 20;
+        for (int g = 0; g < 400 && app.debug.screen().equals("PLAY"); g++) {
+            app.debug.me().deaths = 20;
             run(1);
         }
         run(60);
         shot("n17_survival_result");
         leave();
         // King of the hill and duel
-        app.debugSkirmish(World.MODE_KOTH, 1, 5);
-        app.debugSkipIntro();
+        app.debug.skirmish(World.MODE_KOTH, 1, 5);
+        app.debug.skipIntro();
         run(60 * 4);
         shot("n18_koth");
-        w = app.debugWorld();
-        Ship me = app.debugMe();
+        w = app.debug.world();
+        Ship me = app.debug.me();
         for (Ship s : w.ships) {
             if (s != me) {
                 s.alive = false;
@@ -1084,15 +1084,15 @@ public class ShotRec {
         }
         shot("n20_hill_inside");
         leave();
-        app.debugSkirmish(World.MODE_DUEL, 0, 1);
-        app.debugSkipIntro();
+        app.debug.skirmish(World.MODE_DUEL, 0, 1);
+        app.debug.skipIntro();
         run(120);
         shot("n21_duel");
         leave();
         // Kill cam and replay
         start(3, 1, 2, 58);
-        w = app.debugWorld();
-        me = app.debugMe();
+        w = app.debug.world();
+        me = app.debug.me();
         fly(60 * 6);
         Ship foe = null;
         for (Ship s : w.ships) {
@@ -1126,19 +1126,19 @@ public class ShotRec {
         }
         leave();
         // Daily, flown to its end
-        app.debugDaily(20813);
+        app.debug.daily(20813);
         run(2);
         tap(vw() - 80, vh() - 40);
-        app.debugSkipIntro();
+        app.debug.skipIntro();
         run(2);
         fly(60 * 5);
         shot("n26_daily_flight");
-        me = app.debugMe();
-        app.debugWorld().state = World.TEAM0_WON;
+        me = app.debug.me();
+        app.debug.world().state = World.TEAM0_WON;
         run(300);
         shot("n27_daily_result");
         leave();
-        app.debugDaily(20813);
+        app.debug.daily(20813);
         run(2);
         shot("n28_daily_played");
     }
@@ -1148,17 +1148,17 @@ public class ShotRec {
         int[] ships = {0, 1, 2, 3};
         for (int sh : ships) {
             start(3, sh, 2, 55);
-            app.debugNoHud = true;
+            app.debug.noHud = true;
             float[] thr = {.05f, .5f, 1f, 2f};
             for (int k = 0; k < thr.length; k++) {
-                app.debugThrottle = thr[k];
+                app.debug.throttle = thr[k];
                 for (int f = 0; f < 70; f++) {
                     app.frame(1 / 60f);
                 }
                 shot("e" + sh + "_" + k);
             }
-            app.debugThrottle = -1;
-            app.debugNoHud = false;
+            app.debug.throttle = -1;
+            app.debug.noHud = false;
             leave();
         }
     }
@@ -1167,17 +1167,17 @@ public class ShotRec {
      * The website's pictures of menus: the map, the hangar, a lobby with guests, and the leaderboard after a dogfight.
      */
     static void menus() throws Exception {
-        app.debugProgress(4);
-        app.debugOpen("CAMPAIGN");
+        app.debug.progress(4);
+        app.debug.open("CAMPAIGN");
         run(3);
         shot("map");
-        app.debugShip(3);
-        app.debugHangar(3.6f);
+        app.debug.ship(3);
+        app.debug.hangar(3.6f);
         run(2);
         shot("hangar");
-        app.debugShip(1);
-        app.debugOpen("LOBBY");
-        Host h = app.debugHost();
+        app.debug.ship(1);
+        app.debug.open("LOBBY");
+        Host h = app.debug.host();
         h.setup.setBots(4);
         InetAddress here = InetAddress.getByName("127.0.0.1");
         Input none = new Input();
@@ -1206,14 +1206,14 @@ public class ShotRec {
         for (Client c : g) {
             c.close();
         }
-        app.debugSkirmish(World.MODE_TDM, Env.RINGS, 7);
-        for (int i = 0; i < 900 && app.debugScreen().equals("PLAY"); i++) {
+        app.debug.skirmish(World.MODE_TDM, Env.RINGS, 7);
+        for (int i = 0; i < 900 && app.debug.screen().equals("PLAY"); i++) {
             // Short bursts
             app.touchEvent(0, 9, (vw() - 74) * W / vw(), 290 * W / vw());
             fly(50);
             app.touchEvent(2, 9, 0, 0);
             fly(20);
-            if (app.debugMe() != null && app.debugMe().lockT >= 1) {
+            if (app.debug.me() != null && app.debug.me().lockT >= 1) {
                 tap(63, 300);
             }
         }
@@ -1262,12 +1262,12 @@ public class ShotRec {
             start(r[0], r[1], r[2], 55);
             for (int k = 0; k < 5; k++) {
                 fly(60 * (k == 0 ? 3 : 4));
-                if (app.debugWorld() == null || !app.debugScreen().equals("PLAY")) {
+                if (app.debug.world() == null || !app.debug.screen().equals("PLAY")) {
                     break;
                 }
-                app.debugNoHud = r[2] == 2;
+                app.debug.noHud = r[2] == 2;
                 shot("m" + r[0] + "_" + k);
-                app.debugNoHud = false;
+                app.debug.noHud = false;
             }
             leave();
         }
@@ -1275,7 +1275,7 @@ public class ShotRec {
 
     /** Steers the player's ship at the nearest enemy the same way a bot would. */
     static void autoFly(World w) {
-        Ship me = app.debugMe();
+        Ship me = app.debug.me();
         if (me == null || !me.alive) {
             return;
         }

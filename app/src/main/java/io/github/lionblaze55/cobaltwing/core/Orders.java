@@ -46,11 +46,12 @@ public final class Orders {
             }
         }
         world.emit(Event.ORDER, s.id, next, s.pos.x, s.pos.y, s.pos.z, 0, 0, 0);
-        world.comm(w.name + ": "
-                + (next == ATTACK
-                        ? "On your target."
-                        : next == COVER
-                                ? "Covering you."
-                                : next == REGROUP ? "Forming up on you." : "Breaking off. Hunting on our own."));
+        String answer = switch (next) {
+            case ATTACK -> "On your target.";
+            case COVER -> "Covering you.";
+            case REGROUP -> "Forming up on you.";
+            default -> "Breaking off. Hunting on our own.";
+        };
+        world.comm(w.name + ": " + answer);
     }
 }

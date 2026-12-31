@@ -1,7 +1,7 @@
-package io.github.lionblaze55.cobaltwing.render;
+package io.github.lionblaze55.cobaltwing.render.models;
 
-import static io.github.lionblaze55.cobaltwing.render.Kit.c;
-import static io.github.lionblaze55.cobaltwing.render.Kit.lit;
+import static io.github.lionblaze55.cobaltwing.render.models.Kit.c;
+import static io.github.lionblaze55.cobaltwing.render.models.Kit.lit;
 
 import io.github.lionblaze55.cobaltwing.content.PaintJob;
 

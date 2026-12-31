@@ -353,7 +353,7 @@ final class Shots {
         Input none = new Input();
         s.set = () -> {
             forget();
-            app.debugOpen("LOBBY");
+            app.debug.open("LOBBY");
             app.net.host.setup.setBots(2);
         };
         s.act = t -> {

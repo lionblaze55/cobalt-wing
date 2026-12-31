@@ -31,10 +31,14 @@ final class KillBanner extends Part {
             return;
         }
         float x = 10, y = 132, a = Math.min(1, left * 2.5f);
-        String run = streak == 2 ? "DOUBLE KILL" : streak == 3 ? "TRIPLE KILL" : streak > 3 ? streak + " IN A ROW" : "",
-                pay =
-                        (me.st.shield > 0 ? "SHIELD RESTORED, " : "")
-                                + (me.loadout.secondary == Secondary.RAIL ? "SLUG BACK" : "MISSILE BACK");
+        String run = switch (streak) {
+            case 0, 1 -> "";
+            case 2 -> "DOUBLE KILL";
+            case 3 -> "TRIPLE KILL";
+            default -> streak + " IN A ROW";
+        };
+        String shield = me.st.shield > 0 ? "SHIELD RESTORED, " : "",
+                pay = shield + (me.loadout.secondary == Secondary.RAIL ? "SLUG BACK" : "MISSILE BACK");
         float bw = Math.max(Ui.textW(text, 9), Ui.textW(pay, 6)) + 24, bh = run.isEmpty() ? 34 : 46;
         ui.plate(x, y - 7, bw, bh, 7, Ui.BOX, .78f * a);
         ui.rect(x, y - 7, 2, bh - 7, Ui.AMBER, a);

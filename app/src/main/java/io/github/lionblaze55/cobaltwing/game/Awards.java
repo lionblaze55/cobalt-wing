@@ -35,13 +35,13 @@ final class Awards extends Part {
         if (left > 0) {
             left -= dt;
             float a = Math.min(1, left * 2), bw = Math.max(170, Ui.textW(text, 9) + 30);
-            // Clear of the score sheet and the upgrades
-            float
-                    y =
-                            app.screen == App.Screen.RESULT
-                                    ? world.mission != null ? ui.h - 98 : 8
-                                    : world.survival.perkOpen(me) ? UpgradeCards.TOP + UpgradeCards.HEIGHT + 26 : 96,
-                    x = app.screen == App.Screen.RESULT ? 12 + bw / 2 : W / 2;
+            float x = W / 2, y = 96;
+            if (app.screen == App.Screen.RESULT) { // Clear of the score sheet
+                x = 12 + bw / 2;
+                y = world.mission != null ? ui.h - 98 : 8;
+            } else if (world.survival.perkOpen(me)) { // Under the upgrades
+                y = UpgradeCards.TOP + UpgradeCards.HEIGHT + 26;
+            }
             ui.plate(x - bw / 2, y, bw, 36, 8, Ui.BOX, .92f * a);
             ui.plateLine(x - bw / 2, y, bw, 36, 8, 1, Ui.AMBER, a);
             ui.text("AWARD UNLOCKED", x, y + 6, 7, Ui.AMBER, a, 1);

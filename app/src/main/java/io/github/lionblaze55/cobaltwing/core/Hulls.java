@@ -4,7 +4,7 @@ import java.util.ArrayList;
 
 /**
  * What the big things are made of, as far as flying and shooting into them goes. Each is a list of simple solids that
- * follow its model in render.Structures (or render.Capital), so what looks solid is solid and gaps are gaps. All in the
+ * follow its model in render.models, so what looks solid is solid and gaps are gaps. All in the
  * models' own units. The number of values says which solid it is:
  *   3: an upright drum with eight walls: bottom, top, and the distance from its axis to a wall.
  *   6: a box: middle x, y, z and half sizes.

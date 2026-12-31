@@ -18,6 +18,16 @@ import io.github.lionblaze55.cobaltwing.core.Rock;
 import io.github.lionblaze55.cobaltwing.core.Ship;
 import io.github.lionblaze55.cobaltwing.core.V3;
 import io.github.lionblaze55.cobaltwing.core.World;
+import io.github.lionblaze55.cobaltwing.render.models.CapitalParts;
+import io.github.lionblaze55.cobaltwing.render.models.Cockpit;
+import io.github.lionblaze55.cobaltwing.render.models.Fortress;
+import io.github.lionblaze55.cobaltwing.render.models.Freighter;
+import io.github.lionblaze55.cobaltwing.render.models.Frigate;
+import io.github.lionblaze55.cobaltwing.render.models.Generator;
+import io.github.lionblaze55.cobaltwing.render.models.Kit;
+import io.github.lionblaze55.cobaltwing.render.models.Meshes;
+import io.github.lionblaze55.cobaltwing.render.models.Ships;
+import io.github.lionblaze55.cobaltwing.render.models.Yard;
 import java.util.ArrayList;
 import java.util.Random;
 
@@ -61,11 +71,11 @@ public final class Scene {
             rockMesh[i] = Meshes.rock(100 + i, 1, 1, 1);
         }
         for (int i = 0; i < 3; i++) {
-            yardMesh[i] = Structures.yard(i);
+            yardMesh[i] = Yard.build(i);
         }
-        bodyMesh[Body.GENERATOR] = Structures.generator();
-        bodyMesh[Body.TRANSPORT] = Structures.freighter();
-        bodyMesh[Body.FRIGATE] = Structures.frigate();
+        bodyMesh[Body.GENERATOR] = Generator.build();
+        bodyMesh[Body.TRANSPORT] = Freighter.build();
+        bodyMesh[Body.FRIGATE] = Frigate.build();
         bodyMesh[Body.CORE] = CapitalParts.reactor();
         bodyMesh[Body.ENGINE] = CapitalParts.engine();
         bodyMesh[Body.REACTOR] = CapitalParts.reactor();
@@ -280,7 +290,7 @@ public final class Scene {
                 continue;
             }
             float size = r.radius * Hulls.YARD_SCALE;
-            lit.grain(size / Structures.UNIT);
+            lit.grain(size / Kit.UNIT);
             lit.draw(yardMesh[r.shape], r.rot, r.pos, size);
         }
         lit.hull(0);
@@ -317,13 +327,13 @@ public final class Scene {
                 if (b.kind == Body.HULL) {
                     int big = b.radius > 100 ? 1 : 0;
                     if (fortMesh[big] == null) {
-                        fortMesh[big] = Structures.fortress(b.radius / Structures.UNIT, big == 1);
+                        fortMesh[big] = Fortress.build(b.radius / Kit.UNIT, big == 1);
                     }
                     m = fortMesh[big];
                 }
                 lit.hull(1);
                 lit.grain(1);
-                lit.draw(m, b.rot, at, Structures.UNIT);
+                lit.draw(m, b.rot, at, Kit.UNIT);
                 lit.hull(0);
             }
         }
@@ -608,9 +618,9 @@ public final class Scene {
         if (b.kind == Body.TRANSPORT || b.kind == Body.FRIGATE) { // Their drives
             boolean ours = b.kind == Body.TRANSPORT;
             V3 back = b.rot.forward().times(-1);
-            for (float[] n : ours ? Structures.FREIGHTER_NOZZLES : Structures.FRIGATE_NOZZLES) {
-                V3 p = b.pos.plus(b.rot.rot(n[0], n[1], n[2]).times(Structures.UNIT));
-                float size = n[3] * Structures.UNIT;
+            for (float[] n : ours ? Freighter.NOZZLES : Frigate.NOZZLES) {
+                V3 p = b.pos.plus(b.rot.rot(n[0], n[1], n[2]).times(Kit.UNIT));
+                float size = n[3] * Kit.UNIT;
                 for (int k = 0; k < 14; k++) {
                     float o = size * (.2f + k * .42f), f = 1 - k / 14f;
                     if (ours) {

@@ -1,4 +1,4 @@
-package io.github.lionblaze55.cobaltwing.render;
+package io.github.lionblaze55.cobaltwing.render.models;
 
 import static android.opengl.GLES30.GL_POINTS;
 import static android.opengl.GLES30.GL_TRIANGLES;
@@ -6,6 +6,7 @@ import static android.opengl.GLES30.GL_TRIANGLES;
 import io.github.lionblaze55.cobaltwing.content.Env;
 import io.github.lionblaze55.cobaltwing.core.V3;
 import io.github.lionblaze55.cobaltwing.core.World;
+import io.github.lionblaze55.cobaltwing.render.Gfx;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;

@@ -39,7 +39,7 @@ public class ControlTest {
     }
 
     static Input in() {
-        return app.debugMe().in;
+        return app.debug.me().in;
     }
 
     static boolean on(int bit) {
@@ -49,7 +49,7 @@ public class ControlTest {
     static void calm() {
         ev(3, 0, 0, 0);
         frames(20);
-        Ship me = app.debugMe();
+        Ship me = app.debug.me();
         me.alive = true;
         me.hull = me.st.hull;
         me.fuel = 1;
@@ -59,16 +59,16 @@ public class ControlTest {
 
     static void begin(int control) {
         app.prefs.control = control;
-        app.debugSettings();
+        app.debug.settings();
         frames(1);
-        app.debugShip(1);
-        app.debugMission(0);
+        app.debug.ship(1);
+        app.debug.mission(0);
         frames(1);
         ev(0, 5, W - 80, 320);
         frames(1);
         ev(2, 5, W - 80, 320);
         frames(2);
-        app.debugSkipIntro();
+        app.debug.skipIntro();
         frames(2);
     }
 
@@ -83,16 +83,16 @@ public class ControlTest {
         W = 780;
         frames(5);
         begin(Prefs.CTRL_TOUCH);
-        check(app.debugScreen().equals("PLAY"), "In flight");
+        check(app.debug.screen().equals("PLAY"), "In flight");
 
         // ---- Interceptor or fighter
-        boolean was = app.debugMe().fighter;
+        boolean was = app.debug.me().fighter;
         ev(0, 1, 80, 47);
         frames(2);
         ev(2, 1, 80, 47);
         frames(2);
         check(
-                app.debugMe().fighter != was
+                app.debug.me().fighter != was
                         && plat.save.contains("\nfighter=1\n")
                         && in().roll == 0
                         && in().pitch == 0,
@@ -102,7 +102,7 @@ public class ControlTest {
         ev(2, 1, 80, 47);
         frames(2);
         check(
-                app.debugMe().fighter == was && plat.save.contains("\nfighter=0\n"),
+                app.debug.me().fighter == was && plat.save.contains("\nfighter=0\n"),
                 "And changes it back, and it is remembered both times");
 
         ev(0, 1, 80, 47);
@@ -111,7 +111,7 @@ public class ControlTest {
         frames(2);
         begin(Prefs.CTRL_TOUCH);
         frames(2);
-        check(app.debugMe().fighter != was, "The next flight starts the way you last flew");
+        check(app.debug.me().fighter != was, "The next flight starts the way you last flew");
         ev(0, 1, 80, 47);
         frames(2);
         ev(2, 1, 80, 47);
@@ -351,13 +351,13 @@ public class ControlTest {
 
         // ---- Overheating: lift and tap GUN on the green
         for (int k = 0; k < 4; k++) {
-            app.debugMe().ventT = 0;
-            app.debugMe().heat = 0;
+            app.debug.me().ventT = 0;
+            app.debug.me().heat = 0;
             ev(0, 2, gx, gy);
             frames(2);
-            app.debugMe().heat = 1;
+            app.debug.me().heat = 1;
             frames(12);
-            Ship me = app.debugMe();
+            Ship me = app.debug.me();
             boolean cooked = me.ventT > 0;
             // A trigger that stays down is not a tap.
             frames(60);
@@ -396,7 +396,7 @@ public class ControlTest {
             }
         }
         {
-            Ship me = app.debugMe();
+            Ship me = app.debug.me();
             me.ventT = 0;
             ev(0, 2, gx, gy);
             frames(2);
@@ -426,36 +426,36 @@ public class ControlTest {
         calm();
         ev(0, 2, bx, by);
         frames(40);
-        boolean held = app.debugMe().boosting;
+        boolean held = app.debug.me().boosting;
         ev(2, 2, bx, by);
         frames(3);
-        check(held && !app.debugMe().boosting, "Boost runs while held and stops on release");
+        check(held && !app.debug.me().boosting, "Boost runs while held and stops on release");
         calm();
         ev(0, 2, bx, by);
         frames(4);
         ev(2, 2, bx, by);
         frames(20);
-        check(app.debugMe().boosting, "A quick tap keeps boost running");
+        check(app.debug.me().boosting, "A quick tap keeps boost running");
         ev(0, 2, gx, gy);
         frames(2);
-        check(on(Input.FIRE) && app.debugMe().boosting, "So one thumb can boost and fire");
+        check(on(Input.FIRE) && app.debug.me().boosting, "So one thumb can boost and fire");
         ev(2, 2, gx, gy);
         ev(0, 2, bx, by);
         frames(3);
         ev(2, 2, bx, by);
         frames(5);
-        check(!app.debugMe().boosting, "A second tap stops it");
+        check(!app.debug.me().boosting, "A second tap stops it");
         calm();
         ev(0, 2, bx, by);
         frames(4);
         ev(2, 2, bx, by);
         frames(60 * 9);
-        check(!app.debugMe().boosting, "It stops by itself when the tank is empty");
+        check(!app.debug.me().boosting, "It stops by itself when the tank is empty");
         calm();
 
         // ---- Tilt mode
         begin(Prefs.CTRL_TILT);
-        app.debugMe().fuel = 1;
+        app.debug.me().fuel = 1;
         ev(0, 1, 54, 214);
         ev(0, 2, gx, gy);
         frames(3);
@@ -472,8 +472,8 @@ public class ControlTest {
         // ---- The mission map, as it opens at every point in the campaign
         boolean backs = true;
         for (int done = 0; done <= 19; done++) {
-            app.debugProgress(done);
-            app.debugSettings();
+            app.debug.progress(done);
+            app.debug.settings();
             frames(1);
             app.back();
             frames(2);
@@ -481,12 +481,12 @@ public class ControlTest {
             frames(2);
             ev(2, 0, W - 116, 42);
             frames(2);
-            boolean onMap = app.debugScreen().equals("CAMPAIGN"), clear = app.debugMapClear();
+            boolean onMap = app.debug.screen().equals("CAMPAIGN"), clear = app.debug.mapClear();
             ev(0, 0, 31, 24);
             frames(2);
             ev(2, 0, 31, 24);
             frames(2);
-            backs &= onMap && clear && app.debugScreen().equals("TITLE");
+            backs &= onMap && clear && app.debug.screen().equals("TITLE");
         }
         check(backs, "The mission map never puts a mission under its title bar, and its back button works");
         flow();
@@ -505,12 +505,12 @@ public class ControlTest {
     }
 
     static void endScreen() {
-        app.debugMission(3);
+        app.debug.mission(3);
         frames(2);
         tap(W - 80, 320);
-        app.debugSkipIntro();
+        app.debug.skipIntro();
         frames(2);
-        World w = app.debugWorld();
+        World w = app.debug.world();
         boolean foe = false;
         for (int f = 0; f < 60 * 20 && !foe; f++) {
             frames(1);
@@ -525,44 +525,46 @@ public class ControlTest {
             }
         }
         frames(30);
-        int kills = app.debugMe().kills, shots = app.debugMe().shots;
-        float dealt = app.debugMe().dealt;
+        int kills = app.debug.me().kills, shots = app.debug.me().shots;
+        float dealt = app.debug.me().dealt;
         w.state = World.TEAM0_WON;
         frames(300);
         check(
-                app.debugScreen().equals("RESULT") && kills == 1 && dealt > 0,
+                app.debug.screen().equals("RESULT") && kills == 1 && dealt > 0,
                 "The table counts kills and damage (" + kills + ", " + dealt + ")");
         for (Ship o : w.ships) {
             if (o.team == 1 && o.active && o.alive) {
                 w.damage.hurt(o, 9999, 0, false);
             }
         }
-        check(app.debugMe().kills == kills && app.debugMe().dealt == dealt, "Nothing counts after the end");
+        check(app.debug.me().kills == kills && app.debug.me().dealt == dealt, "Nothing counts after the end");
         end(1, 3);
         frames(2);
         check(
-                app.debugScreen().equals("PLAY") && app.debugWorld() != w && app.debugWorld().mission == Mission.ALL[3],
+                app.debug.screen().equals("PLAY")
+                        && app.debug.world() != w
+                        && app.debug.world().mission == Mission.ALL[3],
                 "PLAY AGAIN starts the same mission over");
-        app.debugSkipIntro();
+        app.debug.skipIntro();
         frames(30);
-        app.debugWorld().state = World.TEAM0_WON;
+        app.debug.world().state = World.TEAM0_WON;
         frames(300);
         end(2, 3);
-        check(app.debugScreen().equals("BRIEFING"), "NEXT MISSION opens the next briefing");
+        check(app.debug.screen().equals("BRIEFING"), "NEXT MISSION opens the next briefing");
         tap(W - 80, 320);
-        app.debugSkipIntro();
+        app.debug.skipIntro();
         frames(2);
         check(
-                app.debugWorld().mission == Mission.ALL[4],
-                "And it is the next one (" + app.debugWorld().mission.name + ")");
-        app.debugWorld().state = World.TEAM1_WON;
-        World lost = app.debugWorld();
+                app.debug.world().mission == Mission.ALL[4],
+                "And it is the next one (" + app.debug.world().mission.name + ")");
+        app.debug.world().state = World.TEAM1_WON;
+        World lost = app.debug.world();
         frames(300);
         end(1, 2);
         frames(2);
-        app.debugSkipIntro();
+        app.debug.skipIntro();
         frames(2);
-        check(app.debugWorld() != lost && app.debugWorld().mission == Mission.ALL[4], "And so after a loss");
+        check(app.debug.world() != lost && app.debug.world().mission == Mission.ALL[4], "And so after a loss");
         app.back();
         frames(2);
         pick(3);
@@ -570,9 +572,9 @@ public class ControlTest {
 
     /** The host's lobby through its buttons. */
     static void lobby() throws Exception {
-        app.debugOpen("LOBBY");
+        app.debug.open("LOBBY");
         frames(2);
-        Host h = app.debugHost();
+        Host h = app.debug.host();
         float side = Math.min(220, W * .28f),
                 w = W - 68 - side - 12,
                 cw = (w - 8) / 2,
@@ -630,20 +632,20 @@ public class ControlTest {
             s.team = 0;
         }
         tap(W - 80, 324);
-        check(app.debugScreen().equals("LOBBY"), "START MATCH waits for two sides");
+        check(app.debug.screen().equals("LOBBY"), "START MATCH waits for two sides");
         tap(34 + cw / 2, 70 + 8);
         tap(34 + 40, bar);
         check(h.setup.seats.get(0).team == 1, "The host can change sides too");
         tap(W - 80, 324);
-        check(app.debugScreen().equals("PLAY") && app.debugMe().team == 1, "And then flies for red");
-        app.debugOpen("TITLE");
+        check(app.debug.screen().equals("PLAY") && app.debug.me().team == 1, "And then flies for red");
+        app.debug.open("TITLE");
         frames(2);
     }
 
     /** Bot Battle is the lobby's screen without the network. */
     static void botBattle() throws Exception {
-        app.debugSkirmish(World.MODE_TDM, Env.ORBIT, 7);
-        app.debugOpen("SKIRMISH");
+        app.debug.skirmish(World.MODE_TDM, Env.ORBIT, 7);
+        app.debug.open("SKIRMISH");
         frames(2);
         float side = Math.min(220, W * .28f),
                 w = W - 68 - side - 12,
@@ -657,19 +659,19 @@ public class ControlTest {
         }
         tap(W - 80, 324);
         frames(2);
-        World one = app.debugWorld();
+        World one = app.debug.world();
         check(
-                app.debugScreen().equals("PLAY") && one.ships.size() == 2,
-                "Six taps on KICK leave one bot to fight (" + app.debugScreen() + ", " + one.ships.size() + ")");
+                app.debug.screen().equals("PLAY") && one.ships.size() == 2,
+                "Six taps on KICK leave one bot to fight (" + app.debug.screen() + ", " + one.ships.size() + ")");
         check(one.ships.get(0).team != one.ships.get(1).team, "On the other side");
         app.back();
         frames(2);
         pick(3);
-        check(app.debugScreen().equals("SKIRMISH"), "EXIT leads back to the setup");
+        check(app.debug.screen().equals("SKIRMISH"), "EXIT leads back to the setup");
         tap(W - 80, 324);
         frames(2);
-        check(app.debugWorld().ships.size() == 2, "Which is as it was left");
-        app.debugOpen("TITLE");
+        check(app.debug.world().ships.size() == 2, "Which is as it was left");
+        app.debug.open("TITLE");
         frames(2);
     }
 
@@ -678,9 +680,9 @@ public class ControlTest {
         Input in = new Input();
         float dt = 1 / 60f;
         java.net.InetAddress here = java.net.InetAddress.getByName("127.0.0.1");
-        app.debugOpen("LOBBY");
-        Client c = new Client(here, app.debugHost().port(), "GUEST", new Loadout(1, 0, 0));
-        for (int i = 0; i < 400 && app.debugHost().humans() < 2; i++) {
+        app.debug.open("LOBBY");
+        Client c = new Client(here, app.debug.host().port(), "GUEST", new Loadout(1, 0, 0));
+        for (int i = 0; i < 400 && app.debug.host().humans() < 2; i++) {
             frames(1);
             c.update(dt, in);
             Thread.sleep(3);
@@ -695,7 +697,7 @@ public class ControlTest {
                 }
                 Thread.sleep(3);
             }
-            World w = app.debugWorld();
+            World w = app.debug.world();
             if (round == 1) {
                 app.back();
                 frames(2);
@@ -707,28 +709,28 @@ public class ControlTest {
                 Thread.sleep(3);
             }
             check(
-                    app.debugScreen().equals("RESULT") && c.people == 2,
+                    app.debug.screen().equals("RESULT") && c.people == 2,
                     round == 1 ? "The match ends for a host on the pause menu too" : "Both reach the table");
             end(1, 2);
-            check(app.debugHost().vote, "The host votes with the button");
+            check(app.debug.host().vote, "The host votes with the button");
             c.vote = true;
-            for (int i = 0; i < 400 && app.debugWorld() == w; i++) {
+            for (int i = 0; i < 400 && app.debug.world() == w; i++) {
                 frames(1);
                 c.update(dt, in);
                 Thread.sleep(3);
             }
             check(
-                    app.debugWorld() != w
-                            && app.debugScreen().equals("PLAY")
-                            && app.debugHost().world == app.debugWorld(),
+                    app.debug.world() != w
+                            && app.debug.screen().equals("PLAY")
+                            && app.debug.host().world == app.debug.world(),
                     "The rematch puts the host back in the cockpit");
         }
         c.close();
-        app.debugOpen("TITLE");
+        app.debug.open("TITLE");
         frames(2);
         Host h = new Host("HOST", new Loadout(1, 0, 0), 47115);
         h.setup.setBots(2);
-        app.debugJoin(here, 47115);
+        app.debug.join(here, 47115);
         for (int i = 0; i < 400 && h.humans() < 2; i++) {
             frames(1);
             h.update(dt);
@@ -743,8 +745,8 @@ public class ControlTest {
             }
             Thread.sleep(3);
         }
-        check(app.debugScreen().equals("PLAY"), "The guest is in the match");
-        World w = app.debugWorld();
+        check(app.debug.screen().equals("PLAY"), "The guest is in the match");
+        World w = app.debug.world();
         h.world.state = World.TEAM1_WON;
         for (int i = 0; i < 260; i++) {
             frames(1);
@@ -758,17 +760,17 @@ public class ControlTest {
             h.update(dt);
             Thread.sleep(3);
         }
-        check(h.votes() == 1 << app.debugClient().myShip && h.rematchIn < 0, "A guest's button votes");
+        check(h.votes() == 1 << app.debug.client().myShip && h.rematchIn < 0, "A guest's button votes");
         h.vote = true;
-        for (int i = 0; i < 400 && app.debugWorld() == w; i++) {
+        for (int i = 0; i < 400 && app.debug.world() == w; i++) {
             frames(1);
             h.update(dt);
             Thread.sleep(3);
         }
-        check(app.debugWorld() != w && app.debugScreen().equals("PLAY"), "The guest is taken into the rematch");
+        check(app.debug.world() != w && app.debug.screen().equals("PLAY"), "The guest is taken into the rematch");
         h.close();
         frames(20);
-        app.debugOpen("TITLE");
+        app.debug.open("TITLE");
         frames(2);
     }
 
@@ -788,13 +790,13 @@ public class ControlTest {
     static void flow() throws Exception {
         app.prefs.control = Prefs.CTRL_TILT;
         app.prefs.killCam = false;
-        app.debugSkirmish(World.MODE_SURVIVAL, 0, 2);
+        app.debug.skirmish(World.MODE_SURVIVAL, 0, 2);
         frames(30);
-        app.debugWorld().wave = 7;
+        app.debug.world().wave = 7;
         app.back();
         frames(2);
         check(
-                app.debugScreen().equals("PAUSE") && app.synth.engineLevel == 0 && app.synth.engineBoost == 0,
+                app.debug.screen().equals("PAUSE") && app.synth.engineLevel == 0 && app.synth.engineBoost == 0,
                 "The engine is silent while paused");
         app.back();
         frames(2);
@@ -802,13 +804,13 @@ public class ControlTest {
         app.back();
         frames(2);
         pick(0);
-        check(app.debugScreen().equals("PLAY"), "RESUME goes back to the battle");
+        check(app.debug.screen().equals("PLAY"), "RESUME goes back to the battle");
         // The whole settings screen, in the middle of a battle
         app.back();
         frames(2);
         pick(2);
-        check(app.debugInSettings(), "The pause menu opens the settings");
-        Ship held = app.debugMe();
+        check(app.debug.inSettings(), "The pause menu opens the settings");
+        Ship held = app.debug.me();
         V3 was = new V3(held.pos.x, held.pos.y, held.pos.z);
         float sens = app.prefs.sensitivity;
         int view = app.prefs.view;
@@ -820,22 +822,22 @@ public class ControlTest {
         check(held.pos.dist(was) == 0, "The battle waits meanwhile");
         tap(30, 22);
         check(
-                app.debugScreen().equals("PAUSE") && !app.debugInSettings() && app.prefs.view == view,
+                app.debug.screen().equals("PAUSE") && !app.debug.inSettings() && app.prefs.view == view,
                 "The back arrow returns to the pause menu, and no flight button behind it is pressed");
         pick(2);
         app.back();
         frames(2);
-        check(app.debugScreen().equals("PAUSE") && !app.debugInSettings(), "So does the back button");
+        check(app.debug.screen().equals("PAUSE") && !app.debug.inSettings(), "So does the back button");
         app.back();
         frames(2);
-        check(app.debugScreen().equals("PLAY"), "And from there back into the battle");
+        check(app.debug.screen().equals("PLAY"), "And from there back into the battle");
         frames(20);
         plat.tiltV = new float[] {0, .1f};
         frames(3);
-        float quick = Math.abs(app.debugMe().in.roll);
+        float quick = Math.abs(app.debug.me().in.roll);
         app.prefs.sensitivity = sens;
         frames(3);
-        float slow = Math.abs(app.debugMe().in.roll);
+        float slow = Math.abs(app.debug.me().in.roll);
         plat.tiltV = new float[] {0, 0};
         check(quick > slow && slow > 0, "The new sensitivity steers at once (" + slow + " to " + quick + ")");
         app.back();
@@ -848,7 +850,7 @@ public class ControlTest {
         app.back();
         frames(2);
         check(
-                app.debugScreen().equals("PAUSE") && !app.debugInSettings(),
+                app.debug.screen().equals("PAUSE") && !app.debug.inSettings(),
                 "Pausing again opens the pause menu, not the settings");
         app.back();
         frames(2);
@@ -856,14 +858,15 @@ public class ControlTest {
         frames(2);
         pick(3);
         check(
-                app.debugScreen().equals("SKIRMISH") && plat.save.contains("bestwave=7"),
-                "Quitting a survival run keeps the furthest wave and returns to its setup (" + app.debugScreen() + ")");
-        app.debugSkirmish(World.MODE_TDM, 0, 3);
+                app.debug.screen().equals("SKIRMISH") && plat.save.contains("bestwave=7"),
+                "Quitting a survival run keeps the furthest wave and returns to its setup (" + app.debug.screen()
+                        + ")");
+        app.debug.skirmish(World.MODE_TDM, 0, 3);
         frames(30);
         float bx = W / 2 + 89, by = 331; // Where PLAY AGAIN will be
         ev(0, 3, bx, by);
         frames(3);
-        app.debugWorld().state = World.TEAM0_WON;
+        app.debug.world().state = World.TEAM0_WON;
         frames(3);
         ev(2, 3, bx, by);
         frames(2);
@@ -872,25 +875,25 @@ public class ControlTest {
         ev(2, 3, bx, by);
         frames(2);
         check(
-                app.debugScreen().equals("RESULT"),
+                app.debug.screen().equals("RESULT"),
                 "Thumbs still flying when a match ends don't press the buttons that appear");
         frames(40);
         app.back();
         frames(2);
-        check(app.debugScreen().equals("SKIRMISH"), "Android's back button works on the score sheet");
-        app.debugSkirmish(World.MODE_TDM, 0, 3);
+        check(app.debug.screen().equals("SKIRMISH"), "Android's back button works on the score sheet");
+        app.debug.skirmish(World.MODE_TDM, 0, 3);
         frames(30);
-        World old = app.debugWorld();
+        World old = app.debug.world();
         old.state = World.DRAW;
         frames(60);
         tap(bx, by);
-        check(app.debugScreen().equals("PLAY") && app.debugWorld() != old, "PLAY AGAIN starts a new match");
-        old = app.debugWorld();
+        check(app.debug.screen().equals("PLAY") && app.debug.world() != old, "PLAY AGAIN starts a new match");
+        old = app.debug.world();
         app.back();
         frames(2);
         pick(1);
-        check(app.debugScreen().equals("PLAY") && app.debugWorld() != old, "RESTART does too, from the pause menu");
-        app.debugWorld().wave = 0;
+        check(app.debug.screen().equals("PLAY") && app.debug.world() != old, "RESTART does too, from the pause menu");
+        app.debug.world().wave = 0;
         app.back();
         frames(2);
         pick(3);
@@ -1016,7 +1019,7 @@ public class ControlTest {
     static void railgun() {
         app.prefs.hangar[1].secondary = Secondary.RAIL;
         begin(Prefs.CTRL_TOUCH);
-        Ship me = app.debugMe();
+        Ship me = app.debug.me();
         int had = me.ammo;
         float x = W - 170, y = 360 - 48;
         ev(0, 3, x, y);
@@ -1055,7 +1058,7 @@ public class ControlTest {
 
     /** The save goes out as a file and comes back in, and any other file is turned away. */
     static void saveFile() {
-        app.debugSettings();
+        app.debug.settings();
         app.prefs.fov = 71;
         frames(2);
         float cell = (W - 2 * 34 - 24) / 4, row = 304 + 18, x = 34 + 2 * (cell + 8) + 20, by = 80 + 200 - 56 + 19;
@@ -1129,8 +1132,8 @@ public class ControlTest {
 
     /** Everything the hangar's saved loadouts can do, and finding them again the next time. */
     static void loadouts() {
-        app.debugShip(1);
-        app.debugHangar(0);
+        app.debug.ship(1);
+        app.debug.hangar(0);
         frames(2);
         float edge = 34, w = (W - 2 * edge - 24) / 2, x = edge + w + 24;
         float row = 48 + 19, step = 42, rename = x + w - 86, copy = rename + 33, delete = copy + 33, save = x + w - 131;
@@ -1271,7 +1274,7 @@ public class ControlTest {
         again.surfaceChanged(1560, 720);
         again.frame(1 / 60f);
         app = again;
-        app.debugHangar(0);
+        app.debug.hangar(0);
         press(34 + 10, 55); // Any ship: that saves.
         check(
                 saved().equals(names) && next.save.contains(from),

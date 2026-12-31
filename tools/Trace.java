@@ -280,14 +280,14 @@ public class Trace {
         app.synth.await();
         app.surfaceCreated();
         app.surfaceChanged(1560, 720);
-        app.debugMission(mission);
+        app.debug.mission(mission);
         app.frame(1 / 60f);
         tap(app, 1400, 640);
-        app.debugSkipIntro();
+        app.debug.skipIntro();
         short[] out = new short[2 * Synth.RATE / 60];
         begin();
-        for (int t = 0; t < 60 * 60 && app.debugMe() != null; t++) {
-            Ship me = app.debugMe();
+        for (int t = 0; t < 60 * 60 && app.debug.me() != null; t++) {
+            Ship me = app.debug.me();
             if (t % 240 == 0) {
                 app.touchEvent(0, 1, 1360, 560); // The gun
             } else if (t % 240 == 150) {

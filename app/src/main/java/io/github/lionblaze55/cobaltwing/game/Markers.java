@@ -21,9 +21,14 @@ final class Markers extends Part {
             return;
         }
         float d = world.hill.pos.dist(me.pos);
-        int c = world.hill.owner == me.team
-                ? Ui.COBALT
-                : world.hill.owner == 2 ? Ui.AMBER : world.hill.owner < 0 ? Ui.INK : Ui.RED;
+        int c = Ui.RED;
+        if (world.hill.owner == me.team) {
+            c = Ui.COBALT;
+        } else if (world.hill.owner < 0) {
+            c = Ui.INK;
+        } else if (world.hill.owner == 2) {
+            c = Ui.AMBER; // Both teams are in it.
+        }
         if (d < Hill.RADIUS) {
             app.hud.notice(world.hill.owner == 2 ? "CONTESTED" : "HOLDING THE HILL", 9, c, 1);
             return;

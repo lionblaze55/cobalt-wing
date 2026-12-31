@@ -233,7 +233,7 @@ final class Menus extends Part {
     boolean dailyRecord;
 
     long today() {
-        return app.debugDay >= 0 ? app.debugDay : LocalDate.now().toEpochDay();
+        return app.debug.day >= 0 ? app.debug.day : LocalDate.now().toEpochDay();
     }
 
     private static String dayName(long day) {

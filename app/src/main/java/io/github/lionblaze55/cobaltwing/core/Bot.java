@@ -413,17 +413,25 @@ public final class Bot {
             if (b.team == s.team || !b.targetable() || boss != null && b.pos.dist(boss.pos) > leash) {
                 continue;
             }
-            // Enemies go for transports; wingmen help with generators and frigates.
-            float bias = b.kind == Body.TRANSPORT
-                    ? .8f
-                    : b.kind == Body.TURRET ? 1.6f : b.kind == Body.REACTOR ? .4f : b.kind == Body.ENGINE ? .65f : .8f;
-            float d = b.pos.dist(s.pos) * bias;
+            float d = b.pos.dist(s.pos) * appeal(b.kind);
             if (d < bd) {
                 bd = d;
                 best = World.BODY_ID + b.id;
             }
         }
         return best;
+    }
+
+    /**
+     * How far away a station, a freighter or a part of the big ship seems when picking a target: less is more tempting.
+     */
+    private static float appeal(int kind) {
+        return switch (kind) {
+            case Body.TURRET -> 1.6f;
+            case Body.ENGINE -> .65f;
+            case Body.REACTOR -> .4f;
+            default -> .8f;
+        };
     }
 
     private static V3 ctfWaypoint(World w, Ship s) {

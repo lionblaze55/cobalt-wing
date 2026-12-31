@@ -1,15 +1,18 @@
-package io.github.lionblaze55.cobaltwing.render;
+package io.github.lionblaze55.cobaltwing.render.models;
 
-import static io.github.lionblaze55.cobaltwing.render.Kit.c;
-import static io.github.lionblaze55.cobaltwing.render.Kit.h;
-import static io.github.lionblaze55.cobaltwing.render.Kit.lit;
+import static io.github.lionblaze55.cobaltwing.render.models.Colors.*;
+import static io.github.lionblaze55.cobaltwing.render.models.Kit.c;
+import static io.github.lionblaze55.cobaltwing.render.models.Kit.h;
+import static io.github.lionblaze55.cobaltwing.render.models.Kit.lit;
+
+import io.github.lionblaze55.cobaltwing.render.Gfx;
 
 /** The parts of a dreadnought that can be shot off. Each is a mesh of its own. */
-final class CapitalParts {
+public final class CapitalParts {
     private CapitalParts() {}
 
     /** An engine bell, one unit in radius. When it is shot off, the cowl around it is left with a dark socket. */
-    static Gfx.Mesh engine() {
+    public static Gfx.Mesh engine() {
         Kit k = new Kit();
         float[] metal = c(.13f, .12f, .14f);
         k.nozzle(0, 0, .95f, .95f, metal, lit(1.5f, .5f, .18f));
@@ -23,7 +26,7 @@ final class CapitalParts {
     }
 
     /** The reactor: a hot core in a cage. */
-    static Gfx.Mesh reactor() {
+    public static Gfx.Mesh reactor() {
         Kit k = new Kit();
         float[] rib = c(.36f, .13f, .15f), frame = c(.16f, .15f, .19f);
         k.tube(0, 0, -.62f, .62f, .62f, .62f, 16, lit(1.4f, .62f, .18f));
@@ -52,10 +55,10 @@ final class CapitalParts {
     /**
      * A flak gun, one unit in radius, on the hull's own mounts. It stands on y = -.6 and its barrels point along -Z.
      */
-    static Gfx.Mesh gun() {
+    public static Gfx.Mesh gun() {
         final Kit k = new Kit();
         k.frame(new float[] {1, 0, 0}, new float[] {0, 0, 1}, new float[] {0, 1, 0}, 0, 0, 0);
-        k.tube(0, 0, -.62f, -.4f, .72f, .66f, 14, Capital.DARK);
+        k.tube(0, 0, -.62f, -.4f, .72f, .66f, 14, DARK);
         k.reset();
         k.shell(
                 0,
@@ -66,7 +69,7 @@ final class CapitalParts {
                     h(.36f, .64f, .42f, .24f, -.16f),
                     h(.7f, .42f, .26f, .2f, -.16f)
                 },
-                (x, y, z) -> k.facet == 0 ? Capital.ARMOR : k.facet == 1 ? Capital.PLATE : Capital.PLATE2);
+                k.stripes(ARMOR, PLATE, PLATE2));
         for (int e = -1; e <= 1; e += 2) {
             // Cheeks
             k.shell(
@@ -75,19 +78,19 @@ final class CapitalParts {
                     new float[][] {
                         h(-.4f, .08f, .2f, .16f, -.12f), h(-.2f, .13f, .3f, .2f, -.12f), h(.4f, .13f, .3f, .2f, -.12f)
                     },
-                    (x, y, z) -> k.facet == 0 ? Capital.PLATE : Capital.ARMOR2);
+                    k.stripes(PLATE, ARMOR2));
             // The barrels are raised a little.
             float c = (float) Math.cos(.3), s = (float) Math.sin(.3);
             k.frame(new float[] {1, 0, 0}, new float[] {0, c, s}, new float[] {0, -s, c}, e * .27f, .02f, -.35f);
-            k.gun(0, 0, -1.35f, .1f, .062f, Capital.DARK, Capital.PLATE2, Capital.EMBER);
-            k.box(0, .02f, -.12f, .17f, .17f, .22f, Capital.PLATE);
+            k.gun(0, 0, -1.35f, .1f, .062f, DARK, PLATE2, EMBER);
+            k.box(0, .02f, -.12f, .17f, .17f, .22f, PLATE);
             k.reset();
-            k.box(e * .3f, .29f, .2f, .12f, .05f, .22f, Capital.PLATE2);
+            k.box(e * .3f, .29f, .2f, .12f, .05f, .22f, PLATE2);
         }
         // The sight
-        k.box(0, .3f, -.02f, .1f, .08f, .14f, Capital.DARK);
-        k.box(0, .31f, -.17f, .07f, .045f, .02f, Capital.HOT);
-        k.box(0, -.3f, .72f, .3f, .1f, .06f, Capital.SLIT);
+        k.box(0, .3f, -.02f, .1f, .08f, .14f, DARK);
+        k.box(0, .31f, -.17f, .07f, .045f, .02f, HOT);
+        k.box(0, -.3f, .72f, .3f, .1f, .06f, SLIT);
         return k.build();
     }
 }

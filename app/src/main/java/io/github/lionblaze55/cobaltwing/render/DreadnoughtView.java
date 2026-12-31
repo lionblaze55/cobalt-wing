@@ -5,6 +5,7 @@ import io.github.lionblaze55.cobaltwing.core.Dreadnought;
 import io.github.lionblaze55.cobaltwing.core.Quat;
 import io.github.lionblaze55.cobaltwing.core.V3;
 import io.github.lionblaze55.cobaltwing.core.World;
+import io.github.lionblaze55.cobaltwing.render.models.Capital;
 import java.util.concurrent.FutureTask;
 
 /** Draws a dreadnought: whole, arriving out of its jump, or breaking up. */

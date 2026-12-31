@@ -56,7 +56,7 @@ public final class Gfx {
         final int vao, vbo, count, mode;
         public float radius;
 
-        Mesh(float[] data, int n, int mode) {
+        public Mesh(float[] data, int n, int mode) {
             this.mode = mode;
             if (keep) {
                 kept = Arrays.copyOf(data, n);
@@ -86,7 +86,7 @@ public final class Gfx {
             }
         }
 
-        void draw() {
+        public void draw() {
             glBindVertexArray(vao);
             glDrawArrays(mode, 0, count);
         }

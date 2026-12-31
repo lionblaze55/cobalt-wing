@@ -3,6 +3,12 @@ package io.github.lionblaze55.cobaltwing.render;
 import io.github.lionblaze55.cobaltwing.core.Dreadnought;
 import io.github.lionblaze55.cobaltwing.core.Hulls;
 import io.github.lionblaze55.cobaltwing.core.V3;
+import io.github.lionblaze55.cobaltwing.render.models.Capital;
+import io.github.lionblaze55.cobaltwing.render.models.Fortress;
+import io.github.lionblaze55.cobaltwing.render.models.Freighter;
+import io.github.lionblaze55.cobaltwing.render.models.Frigate;
+import io.github.lionblaze55.cobaltwing.render.models.Generator;
+import io.github.lionblaze55.cobaltwing.render.models.Yard;
 
 /**
  * Compares each big model with the solids you collide with: what looks solid must be, and what looks empty must not.
@@ -105,15 +111,15 @@ public class HullTest {
     public static void main(String[] a) {
         android.opengl.GLES30.out = new java.io.PrintWriter(new java.io.StringWriter());
         android.opengl.GLES30.resourcesOnly = true;
-        compare("Citadel", Hulls.CITADEL, 2.5f, 1.5f, () -> Structures.fortress(68, true));
-        compare("Ring fort", Hulls.FORT, 2.5f, 1.5f, () -> Structures.fortress(22, false));
-        compare("Freighter", Hulls.FREIGHTER, 2.5f, 1.5f, Structures::freighter);
-        compare("Frigate", Hulls.FRIGATE, 2.5f, 1.5f, Structures::frigate);
-        compare("Generator", Hulls.GENERATOR, 2.5f, 1.5f, Structures::generator);
+        compare("Citadel", Hulls.CITADEL, 2.5f, 1.5f, () -> Fortress.build(68, true));
+        compare("Ring fort", Hulls.FORT, 2.5f, 1.5f, () -> Fortress.build(22, false));
+        compare("Freighter", Hulls.FREIGHTER, 2.5f, 1.5f, Freighter::build);
+        compare("Frigate", Hulls.FRIGATE, 2.5f, 1.5f, Frigate::build);
+        compare("Generator", Hulls.GENERATOR, 2.5f, 1.5f, Generator::build);
         String[] yard = {"Crane", "Half-built ship", "Habitat"};
         for (int i = 0; i < 3; i++) {
             final int w = i;
-            compare(yard[i], Hulls.YARD[i], 29 * Hulls.YARD_SCALE, 1.5f, () -> Structures.yard(w));
+            compare(yard[i], Hulls.YARD[i], 29 * Hulls.YARD_SCALE, 1.5f, () -> Yard.build(w));
         }
         // Its aerials and dishes are not solid.
         compare("Dreadnought", Dreadnought.BOXES, Dreadnought.SCALE, 2, () -> Capital.half(0), () -> Capital.half(1));

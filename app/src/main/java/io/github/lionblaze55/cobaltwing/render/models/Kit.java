@@ -1,6 +1,7 @@
-package io.github.lionblaze55.cobaltwing.render;
+package io.github.lionblaze55.cobaltwing.render.models;
 
 import android.opengl.GLES30;
+import io.github.lionblaze55.cobaltwing.render.Gfx;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -9,7 +10,10 @@ import java.util.HashMap;
  * The parts everything built in code is made of: skins with sharp edges (shell) or rounded ones (body), wings and claws
  * (blade), plates, rings, tubes, guns and engine bells. Call the parts, then build() or faces().
  */
-final class Kit {
+public final class Kit {
+    /** Everything bigger than a fighter is drawn this many times as big as it is built here. */
+    public static final float UNIT = 2.5f;
+
     /** Right halves of hull outlines, top to bottom: {x, y} from -1 to 1. A hull's skin is stretched over these. */
     // A sharp-edged fuselage with a dark band at the widest point
     static final float[][] CHINE = {{.3f, 1}, {1, .12f}, {1, -.22f}, {.42f, -1}};
@@ -58,6 +62,15 @@ final class Kit {
      */
     static float[] s(float z, float w, float top, float bottom, float y, float square) {
         return new float[] {z, w, top, bottom, y, square};
+    }
+
+    /**
+     * Paints each facet of a shell in one color, from the top down. The last color is for all that are left, and for the
+     * ends.
+     */
+    Paint stripes(float[]... colors) {
+        int rest = colors.length - 1;
+        return (x, y, z) -> colors[facet < 0 || facet > rest ? rest : facet];
     }
 
     /** Adds a thin band of cross-sections at each z, so a seam can be painted there. */
@@ -138,6 +151,18 @@ final class Kit {
         frame(new float[] {c, s, 0}, new float[] {-s, c, 0}, new float[] {0, 0, 1}, x, y, z);
     }
 
+    /** Stands the kit up: what is built along Z from here on rises along Y. */
+    void upright() {
+        frame(new float[] {1, 0, 0}, new float[] {0, 0, -1}, new float[] {0, 1, 0}, 0, 0, 0);
+    }
+
+    /** Turns the kit to face outward from the axis at an angle: X runs around, Y points out and Z runs down. */
+    void facing(double a, float out, float y) {
+        float co = (float) Math.cos(a), si = (float) Math.sin(a);
+        frame(new float[] {-si, 0, co}, new float[] {co, 0, si}, new float[] {0, -1, 0}, co * out, y, si * out);
+    }
+
+    /** Back to building straight ahead, after any of the above. */
     void reset() {
         t = null;
         mirrored = false;

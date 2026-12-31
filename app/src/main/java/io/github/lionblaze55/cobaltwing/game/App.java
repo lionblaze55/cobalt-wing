@@ -7,23 +7,16 @@ import io.github.lionblaze55.cobaltwing.content.Secondary;
 import io.github.lionblaze55.cobaltwing.content.ShipClass;
 import io.github.lionblaze55.cobaltwing.core.Config;
 import io.github.lionblaze55.cobaltwing.core.Loadout;
-import io.github.lionblaze55.cobaltwing.core.MatchSetup;
 import io.github.lionblaze55.cobaltwing.core.Quat;
 import io.github.lionblaze55.cobaltwing.core.Ship;
 import io.github.lionblaze55.cobaltwing.core.Slot;
 import io.github.lionblaze55.cobaltwing.core.V3;
 import io.github.lionblaze55.cobaltwing.core.World;
 import io.github.lionblaze55.cobaltwing.game.Touches.Touch;
-import io.github.lionblaze55.cobaltwing.net.Client;
-import io.github.lionblaze55.cobaltwing.net.Discovery;
-import io.github.lionblaze55.cobaltwing.net.Host;
 import io.github.lionblaze55.cobaltwing.render.Camera;
 import io.github.lionblaze55.cobaltwing.render.Scene;
 import io.github.lionblaze55.cobaltwing.render.Ui;
-import java.io.IOException;
-import java.net.InetAddress;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Random;
 
 /** The game: which screen is up, the frame loop, and starting and ending matches. Runs entirely on the GL thread. */
@@ -45,6 +38,9 @@ public final class App extends Part {
     final Hud hud = new Hud(this);
     final KillCam cams = new KillCam(this);
     final EndScreen end = new EndScreen(this);
+
+    /** For the tests and the screenshots. The game itself never sets anything here. */
+    public final Debug debug = new Debug(this);
 
     /** The match everything else looks at, or nulls when there is none. */
     void match(World w, Ship m) {
@@ -175,8 +171,8 @@ public final class App extends Part {
             V3 target = new V3(8.8f, -1.9f, 0);
             scene.camera.lookAt(new V3(8.8f, 6.2f, 23), target);
             scene.drawShipPreview(
-                    debugShape >= 0 ? debugShape : ShipClass.ALL[prefs.currentShip].shape,
-                    debugTeam,
+                    debug.shape >= 0 ? debug.shape : ShipClass.ALL[prefs.currentShip].shape,
+                    debug.team,
                     hangarScreen.paint,
                     menus.previewRot);
         } else if (screen == Screen.TITLE) {
@@ -228,10 +224,8 @@ public final class App extends Part {
         ui.end();
     }
 
-    public long debugDay = -1, debugSeed = -1; // Today, and the dice of a Bot Battle, unless they are below 0.
-
     Random dice() {
-        return debugSeed >= 0 ? new Random(debugSeed) : new Random();
+        return debug.seed >= 0 ? new Random(debug.seed) : new Random();
     }
 
     /** Starts the same solo game over. */
@@ -258,7 +252,7 @@ public final class App extends Part {
         c.roster.add(new Slot(prefs.callsign, 0, l, false));
         World w = new World(c, true);
         Ship p = w.ships.get(0);
-        p.lives = w.mission.objective == Mission.FREE ? -1 : prefs.difficulty == 0 ? 3 : prefs.difficulty == 1 ? 2 : 1;
+        p.lives = w.mission.objective == Mission.FREE ? -1 : 3 - prefs.difficulty;
         beginMatch(w, p);
     }
 
@@ -327,11 +321,11 @@ public final class App extends Part {
             cams.countDown(dt);
         }
         smoother.blendIn(world, still ? 0 : 1 - V3.clamp(acc / World.DT, 0, 1));
-        if (debugDrawn != null && world.ships.size() > 1) {
+        if (debug.drawn != null && world.ships.size() > 1) {
             V3 q = world.ships.get(1).pos;
-            debugDrawn[0] = q.x;
-            debugDrawn[1] = q.y;
-            debugDrawn[2] = q.z;
+            debug.drawn[0] = q.x;
+            debug.drawn[1] = q.y;
+            debug.drawn[2] = q.z;
         }
         if (paused || !cams.film(dt)) {
             drawFlight(dt, back, still);
@@ -388,7 +382,7 @@ public final class App extends Part {
         ui.begin();
         // A tap on the menu must not reach the flight buttons behind it.
         ArrayList<Touch> held = screen == Screen.PAUSE ? holdTouches() : new ArrayList<>();
-        if (!debugNoHud && !(still && settings.pauseSettings)) {
+        if (!debug.noHud && !(still && settings.pauseSettings)) {
             hud.draw(still ? 0 : dt);
         }
         touches.addAll(held);
@@ -496,140 +490,5 @@ public final class App extends Part {
             pause();
         }
         touchEvent(3, 0, 0, 0);
-    }
-
-    public World debugWorld() {
-        return world;
-    }
-
-    public Ship debugMe() {
-        return me;
-    }
-
-    public String debugScreen() {
-        return screen.name();
-    }
-
-    public void debugMission(int m) {
-        missionIdx = m;
-        screen = Screen.BRIEFING;
-    }
-
-    public void debugSkipIntro() {
-        cams.introT = 0;
-    }
-
-    public int debugShape = -1, debugTeam = 0;
-    public float[] debugDrawn;
-    public boolean debugNoHud;
-
-    public void debugKill() {
-        hud.killBanner.show("ACE BANE DESTROYED");
-        hud.killBanner.streak = 2;
-    }
-
-    public float debugThrottle = -1; // 0 to 1 holds the throttle there; 2 also boosts.
-
-    public void debugDaily(long day) {
-        debugDay = day;
-        screen = Screen.DAILY;
-    }
-
-    public void debugSkirmish(int mode, int env, int bots) {
-        net.closeNet();
-        MatchSetup s = setupScreen.botBattle();
-        s.mode = mode;
-        s.env = env;
-        s.setBots(bots);
-        startSkirmish();
-    }
-
-    /** Opens any screen by name, for the screenshots. */
-    public void debugOpen(String name) {
-        net.closeNet();
-        screen = Screen.valueOf(name);
-        map.mapPlaced = false;
-        if (screen == Screen.LOBBY && net.host == null) {
-            try {
-                net.host = new Host(prefs.callsign, prefs.hangar[prefs.currentShip], 0, dice());
-            } catch (IOException e) {
-                screen = Screen.LOCAL;
-            }
-        }
-        if (screen == Screen.JOIN && net.discovery == null) {
-            try {
-                net.discovery = new Discovery();
-            } catch (IOException e) {
-                screen = Screen.LOCAL;
-            }
-        }
-        if (screen == Screen.LOCAL) {
-            net.joinError =
-                    "No answer from that phone. Its game may have started already, be full, or be a different version.";
-        }
-    }
-
-    public Host debugHost() {
-        return net.host;
-    }
-
-    public Client debugClient() {
-        return net.client;
-    }
-
-    public void debugJoin(InetAddress a, int port) throws IOException {
-        net.closeNet();
-        net.client = new Client(a, port, prefs.callsign, prefs.hangar[prefs.currentShip]);
-        screen = Screen.LOBBY;
-    }
-
-    public boolean debugInSettings() {
-        return screen == Screen.PAUSE && settings.pauseSettings;
-    }
-
-    public void debugSettings() {
-        screen = Screen.SETTINGS;
-    }
-
-    /** True if no mission on the map reaches up under the title bar or down past the bottom line. */
-    public boolean debugMapClear() {
-        for (int i = 0; i < Mission.ALL.length; i++) {
-            if (MissionMap.nodeY(i) - 13 - 12 < 50 || MissionMap.nodeY(i) + 13 > ui.h - 22) {
-                return false;
-            }
-        }
-        return true;
-    }
-
-    public void debugProgress(int done) {
-        for (int i = 0; i < prefs.medals.length; i++) {
-            prefs.medals[i] = i < done ? 2 : 0;
-        }
-        map.mapPlaced = false;
-    }
-
-    public void debugMedals(int m) {
-        Arrays.fill(prefs.medals, m);
-        prefs.medals[0] = 0;
-    }
-
-    public void debugPaint(int p) {
-        for (Loadout l : prefs.hangar) {
-            l.paint = p;
-        }
-    }
-
-    public void debugHangar(float t) {
-        screen = Screen.HANGAR;
-        time = t;
-    }
-
-    public void debugAward() {
-        prefs.awards = 0;
-        hud.awards.unlock(0, "5 ENEMIES DESTROYED");
-    }
-
-    public void debugShip(int ship) {
-        prefs.currentShip = ship;
     }
 }

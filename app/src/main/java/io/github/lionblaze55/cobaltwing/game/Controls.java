@@ -69,11 +69,11 @@ final class Controls extends Part {
         in.throttle = throttleSet;
         in.flight = prefs.fighter ? Input.FIGHTER : Input.INTERCEPTOR;
         buttons = boost(buttons, dt);
-        if (app.debugThrottle >= 0) {
+        if (app.debug.throttle >= 0) {
             in.pitch = 0;
             in.roll = 0;
-            in.throttle = Math.min(1, app.debugThrottle);
-            buttons = app.debugThrottle > 1 ? Input.BOOST : 0;
+            in.throttle = Math.min(1, app.debug.throttle);
+            buttons = app.debug.throttle > 1 ? Input.BOOST : 0;
         }
         if (orderTap) {
             orderTap = false;

@@ -1,0 +1,142 @@
+package io.github.lionblaze55.cobaltwing.render.models;
+
+import static io.github.lionblaze55.cobaltwing.render.models.Kit.b;
+import static io.github.lionblaze55.cobaltwing.render.models.Kit.h;
+import static io.github.lionblaze55.cobaltwing.render.models.Kit.on;
+import static io.github.lionblaze55.cobaltwing.render.models.Kit.s;
+import static io.github.lionblaze55.cobaltwing.render.models.Kit.seams;
+
+/**
+ * The Dart: a needle of a cockpit in front of one great engine, with three fins. Shaped like the thing it is named for.
+ */
+final class Dart {
+    private Dart() {}
+
+    static void build(Kit k, Palette c) {
+        final float[] W = c.W, S = c.S, D = c.D, M = c.M, P = c.P, G = c.G, H = c.H;
+        k.shell(
+                0,
+                Kit.CHINE,
+                seams(
+                        new float[][] {
+                            h(-9.4f, .03f, .025f, .025f, 0),
+                            h(-7.6f, .2f, .15f, .12f, 0),
+                            h(-6, .36f, .25f, .2f, 0),
+                            h(-4.2f, .56f, .37f, .3f, .02f),
+                            h(-2.4f, .7f, .47f, .38f, .05f),
+                            h(-1, .6f, .45f, .4f, .08f),
+                            h(.4f, .42f, .4f, .4f, .1f)
+                        },
+                        -6,
+                        -2.3f),
+                (x, y, z) -> {
+                    if (on(z, -6, -2.3f)) {
+                        return D;
+                    }
+                    if (z < -7.6f) {
+                        return P;
+                    }
+                    return switch (k.facet) {
+                        case -1, 0, 1 -> z > -2.3f ? M : W;
+                        case 2 -> z > -5 && z < -2.3f ? G : D;
+                        default -> S;
+                    };
+                });
+        Ships.canopy(
+                k,
+                c,
+                new float[][] {
+                    s(-5.4f, .05f, .04f, .04f, .26f, 2),
+                    s(-4.5f, .3f, .27f, .2f, .33f, 2),
+                    s(-3.3f, .41f, .42f, .25f, .43f, 2),
+                    s(-2.3f, .41f, .42f, .25f, .5f, 2),
+                    s(-1.4f, .27f, .22f, .2f, .54f, 2),
+                    s(-.9f, .05f, .04f, .04f, .52f, 2)
+                },
+                -3.9f,
+                -2.7f);
+        // The engine: air goes in through a ring around the fuselage.
+        k.hoop(0, .1f, -1.1f, .7f, 1.02f, 1.12f, .88f, 18, W, D, P);
+        k.frontCap = D;
+        k.body(
+                0,
+                seams(
+                        new float[][] {
+                            s(-.2f, .7f, .7f, .7f, .1f, 2),
+                            s(.7f, 1.1f, 1.1f, 1.1f, .1f, 2),
+                            s(2.6f, 1.1f, 1.1f, 1.1f, .1f, 2),
+                            s(3.4f, 1.04f, 1.04f, 1.04f, .1f, 2),
+                            s(4.3f, .9f, .9f, .9f, .1f, 2),
+                            s(5, .74f, .74f, .74f, .1f, 2)
+                        },
+                        1.5f,
+                        3.4f),
+                16,
+                (x, y, z) -> on(z, 1.5f, 3.4f) ? D : z > 3.4f ? H : z > 2.5f && z < 3.1f ? P : y < -.25f ? S : W);
+        k.bands(0, .1f, 3.8f, 4.4f, 1.0f, 1, D);
+        k.bands(0, .1f, 4.45f, 4.45f, .9f, 1, D);
+        for (int i = 0; i < 3; i++) {
+            double a = Math.toRadians(90 + i * 120);
+            float co = (float) Math.cos(a), si = (float) Math.sin(a);
+            k.bar(
+                    new float[] {co * .3f, .1f + si * .3f, -.5f},
+                    new float[] {co * .93f, .1f + si * .93f, -.5f},
+                    .05f,
+                    D);
+        }
+        // A spine from the cockpit over the engine to the fin.
+        k.shell(
+                0,
+                Kit.BRICK,
+                new float[][] {
+                    h(-1.7f, .1f, .06f, .1f, .56f),
+                    h(-.9f, .2f, .16f, .3f, 1.02f),
+                    h(1.2f, .22f, .14f, .2f, 1.2f),
+                    h(2.6f, .14f, .08f, .1f, 1.16f)
+                },
+                k.stripes(W, M));
+        k.vents(0, 1.35f, -.6f, .9f, .13f, 4, 1, D);
+        // Three fins: one up, two down and out, with a gun on each.
+        Ships.lined(
+                k,
+                new float[][] {b(0, 1.12f, 1.6f, 4.9f, .13f), b(0, 2.5f, 3.4f, 5.9f, .07f), b(0, 3.6f, 5, 6.6f, .03f)},
+                new float[][] {W, P},
+                null,
+                false,
+                .5f,
+                D);
+        Ships.lined(
+                k,
+                new float[][] {
+                    b(.9f, -.32f, .9f, 4.8f, .17f), b(3.5f, -1.45f, 3.3f, 5.8f, .09f), b(4.2f, -3, 5, 6.7f, .03f)
+                },
+                new float[][] {W, P},
+                G,
+                true,
+                .45f,
+                D);
+        for (int e = -1; e <= 1; e += 2) {
+            k.shell(
+                    e * 2.2f,
+                    Kit.BRICK,
+                    new float[][] {
+                        h(1.0f, .12f, .12f, .12f, -1.08f),
+                        h(1.6f, .25f, .22f, .22f, -1.1f),
+                        h(3.7f, .25f, .22f, .22f, -1.1f),
+                        h(4.3f, .13f, .1f, .1f, -1.1f)
+                    },
+                    k.stripes(M, D));
+            k.gun(e * 2.2f, -1.1f, -3.6f, 1.5f, .075f, D, M, G);
+        }
+        // A sensor under the nose
+        k.body(
+                0,
+                new float[][] {
+                    s(-7.2f, .03f, .03f, .03f, -.2f, 2),
+                    s(-6.7f, .16f, .05f, .12f, -.16f, 2),
+                    s(-6, .03f, .03f, .03f, -.2f, 2)
+                },
+                8,
+                (x, y, z) -> D);
+    }
+}

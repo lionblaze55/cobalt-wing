@@ -2,7 +2,7 @@ package io.github.lionblaze55.cobaltwing.core;
 
 /** The dreadnought: its shape and guns, its slow circle around the arena, and how it breaks up. */
 public final class Dreadnought {
-    /** Meters per unit of the dreadnought's plans: the boxes below, its parts, and its model in render.Capital. */
+    /** Meters per unit of the dreadnought's plans: the boxes below, its parts, and its model in render.models.Capital. */
     public static final float SCALE = 2.5f;
 
     /**

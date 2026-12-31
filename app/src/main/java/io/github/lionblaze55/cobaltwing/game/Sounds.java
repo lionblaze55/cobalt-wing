@@ -395,13 +395,21 @@ final class Sounds extends Part {
             if (team == me.team) {
                 synth.play(GUNS[kind], g * .28f, pan);
             } else {
-                // Bigger enemies fire deeper: drones yap, hunters and aces bark, turrets thud.
-                float pitch = by == null
-                        ? .7f
-                        : by.loadout.ship == ShipClass.DRONE ? 1.25f : by.loadout.ship == ShipClass.HUNTER ? .82f : 1;
-                synth.play(Sound.ENEMY, g * .34f, pan, by != null && by.ace ? pitch * .85f : pitch);
+                synth.play(Sound.ENEMY, g * .34f, pan, enemyPitch(by));
             }
         }
+    }
+    /** Bigger enemies fire deeper: drones yap, hunters and aces bark, turrets thud. by is null for a turret. */
+    private static float enemyPitch(Ship by) {
+        if (by == null) {
+            return .7f;
+        }
+        float pitch = switch (by.loadout.ship) {
+            case ShipClass.DRONE -> 1.25f;
+            case ShipClass.HUNTER -> .82f;
+            default -> 1;
+        };
+        return by.ace ? pitch * .85f : pitch;
     }
 
     private void hit(Event e, float d, float g, float pan) {
@@ -454,12 +462,13 @@ final class Sounds extends Part {
     }
 
     private void round(Event e) {
-        app.hud.status(
-                e.a == Event.ROUND_START
-                        ? "FIGHT"
-                        : e.a == Event.ROUND_DRAWN
-                                ? "ROUND DRAWN"
-                                : e.a == me.team ? "YOU TAKE THE ROUND" : "ROUND LOST");
+        if (e.a == Event.ROUND_START) {
+            app.hud.status("FIGHT");
+        } else if (e.a == Event.ROUND_DRAWN) {
+            app.hud.status("ROUND DRAWN");
+        } else {
+            app.hud.status(e.a == me.team ? "YOU TAKE THE ROUND" : "ROUND LOST");
+        }
         synth.play(e.a == Event.ROUND_START ? Sound.LOCKED : e.a == me.team ? Sound.AWARD : Sound.EDGE, .8f);
         if (e.a == Event.ROUND_START) {
             scene.camera.snap(me);

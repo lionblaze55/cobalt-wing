@@ -1,10 +1,11 @@
-package io.github.lionblaze55.cobaltwing.render;
+package io.github.lionblaze55.cobaltwing.render.models;
 
-import static io.github.lionblaze55.cobaltwing.render.Kit.b;
-import static io.github.lionblaze55.cobaltwing.render.Kit.c;
-import static io.github.lionblaze55.cobaltwing.render.Kit.h;
-import static io.github.lionblaze55.cobaltwing.render.Kit.lit;
+import static io.github.lionblaze55.cobaltwing.render.models.Colors.*;
+import static io.github.lionblaze55.cobaltwing.render.models.Kit.b;
+import static io.github.lionblaze55.cobaltwing.render.models.Kit.c;
+import static io.github.lionblaze55.cobaltwing.render.models.Kit.h;
 
+import io.github.lionblaze55.cobaltwing.render.Gfx;
 import java.util.ArrayList;
 import java.util.Random;
 
@@ -21,30 +22,7 @@ import java.util.Random;
  * come apart when the reactor goes. Engines, reactor and guns are separate meshes, so each can disappear when it is
  * shot off.
  */
-final class Capital {
-    static final float[] PLATE = c(.21f, .20f, .25f),
-            PLATE2 = c(.145f, .14f, .18f),
-            DECK = c(.10f, .10f, .125f),
-            DARK = c(.05f, .05f, .065f);
-    static final float[] ARMOR = c(.38f, .13f, .16f), ARMOR2 = c(.25f, .09f, .12f);
-    static final float[] EMBER = {1.25f, .12f, .04f, .8f},
-            LAMP = lit(1.5f, 1.1f, .7f),
-            SLIT = {.9f, .14f, .05f, .6f},
-            HOT = lit(1.6f, .75f, .3f),
-            CUT = {1.1f, .4f, .1f, .7f};
-
-    /**
-     * What field paints with: two shades of plate, deck, dark, pipes and armor, and the heat in the gaps. Kit.pal holds
-     * it.
-     */
-    static final float[][] PALETTE = {PLATE, PLATE2, DECK, DARK, ARMOR, ARMOR2, SLIT};
-
-    /** Outlines for Kit.shell: the hull (an armored belt over a sloped belly), a ridge, and a blade's edge. */
-    static final float[][] HULL = {{1, 1}, {1, 0}, {.7f, -1}},
-            RIDGE = {{.62f, 1}, {1, .2f}, {1, -1}},
-            TIER = {{.8f, 1}, {1, .6f}, {1, -1}},
-            EDGE = {{.25f, 1}, {1, .1f}, {1, -.3f}, {.3f, -1}};
-
+public final class Capital {
     private final Kit k = new Kit();
     private final Random r;
 
@@ -55,7 +33,7 @@ final class Capital {
 
     private Capital(boolean bow) {
         this.bow = bow;
-        k.pal = PALETTE;
+        k.pal = HOLLOW;
         r = new Random(bow ? 40 : 41);
         z0 = bow ? -400 : 0;
         z1 = bow ? 0 : 400;
@@ -93,7 +71,7 @@ final class Capital {
     }
 
     /** Both halves, each cut across into slices. */
-    static Slice[][] slices() {
+    public static Slice[][] slices() {
         final int cuts = 4;
         Slice[][] out = new Slice[2][cuts];
         for (int w = 0; w < 2; w++) {
@@ -134,7 +112,7 @@ final class Capital {
         return out;
     }
 
-    static Gfx.Mesh half(int which) {
+    public static Gfx.Mesh half(int which) {
         float[] f = halfFaces(which);
         return new Gfx.Mesh(f, f.length, android.opengl.GLES30.GL_TRIANGLES);
     }
@@ -156,6 +134,7 @@ final class Capital {
             c.mouth();
         } else {
             c.tower();
+            c.reactorWell();
             c.stern();
         }
         c.brokenEnd();
@@ -172,15 +151,12 @@ final class Capital {
         float[][] st = clip(hull, z0, z1);
         k.frontCap = bow ? DARK : CUT;
         k.backCap = bow ? CUT : DARK;
-        k.shell(
-                0,
-                HULL,
-                st,
-                (x, y, z) -> k.facet == 0
-                        ? DECK
-                        : k.facet == 1
-                                ? (((int) Math.floor((z + 200) / 25) & 1) == 0 ? PLATE : PLATE2)
-                                : k.facet == 2 ? PLATE2 : DARK);
+        k.shell(0, HULL, st, (x, y, z) -> switch (k.facet) {
+            case 0 -> DECK;
+            case 1 -> ((int) Math.floor((z + 200) / 25) & 1) == 0 ? PLATE : PLATE2;
+            case 2 -> PLATE2;
+            default -> DARK;
+        });
         for (int i = 0; i < 16; i++) {
             float zc = -187.5f + i * 25;
             if (zc < z0 || zc > z1) {
@@ -327,11 +303,11 @@ final class Capital {
         for (int e = -1; e <= 1; e += 2) {
             k.frontCap = bow ? null : CUT;
             k.backCap = bow ? CUT : null;
-            k.shell(
-                    e * 30,
-                    RIDGE,
-                    rs,
-                    (x, y, z) -> k.facet == 0 ? PLATE : k.facet == 1 ? (y > 21.5f ? ARMOR : ARMOR2) : PLATE2);
+            k.shell(e * 30, RIDGE, rs, (x, y, z) -> switch (k.facet) {
+                case 0 -> PLATE;
+                case 1 -> y > 21.5f ? ARMOR : ARMOR2;
+                default -> PLATE2;
+            });
             for (float z = -162.5f; z < 165; z += 25) {
                 if (z < z0 || z > z1) {
                     continue;
@@ -416,13 +392,7 @@ final class Capital {
         for (int e = -1; e <= 1; e += 2) {
             k.frontCap = bow ? null : CUT;
             k.backCap = bow ? CUT : null;
-            k.shell(
-                    e * 47,
-                    Kit.SLAB,
-                    deck,
-                    (x, y, z) -> k.facet == 0
-                            ? PLATE
-                            : k.facet == 1 ? ARMOR : k.facet == 2 ? PLATE2 : k.facet == 3 ? ARMOR2 : DARK);
+            k.shell(e * 47, Kit.SLAB, deck, k.stripes(PLATE, ARMOR, PLATE2, ARMOR2, DARK));
             if (!bow) {
                 continue;
             }
@@ -549,11 +519,13 @@ final class Capital {
                         h(-198, 10, 8, 7, -6),
                         h(-160, 10, 9, 7, -5)
                     },
-                    (x, y, z) -> k.facet == 0
-                            ? ARMOR
-                            : k.facet == 1
-                                    ? (z < -214 ? ARMOR2 : PLATE)
-                                    : k.facet == 2 ? (z < -200 ? EMBER : DARK) : k.facet == 3 ? PLATE2 : DARK);
+                    (x, y, z) -> switch (k.facet) {
+                        case 0 -> ARMOR;
+                        case 1 -> z < -214 ? ARMOR2 : PLATE;
+                        case 2 -> z < -200 ? EMBER : DARK;
+                        case 3 -> PLATE2;
+                        default -> DARK;
+                    });
             Machinery.field(k, r, e * 28 - 2, e * 28 + 2, -211, -181, 1.1f, 2.4f, 1.6f);
             // Teeth of armor along the edges
             for (int i = 0; i < 5; i++) {
@@ -615,17 +587,17 @@ final class Capital {
                 0,
                 TIER,
                 new float[][] {h(168, 28, 14, 14, 16), h(196, 28, 14, 14, 16)},
-                (x, y, z) -> k.facet == 0 ? PLATE : k.facet == 1 ? ARMOR : PLATE2);
+                k.stripes(PLATE, ARMOR, PLATE2));
         k.shell(
                 0,
                 TIER,
                 new float[][] {h(171, 14, 8, 8, 38), h(177, 20, 8, 8, 38), h(196, 20, 8, 8, 38)},
-                (x, y, z) -> k.facet == 0 ? PLATE : k.facet == 1 ? ARMOR2 : PLATE);
+                k.stripes(PLATE, ARMOR2, PLATE));
         k.shell(
                 0,
                 TIER,
                 new float[][] {h(176, 9, 6, 6, 52), h(181, 13, 6, 6, 52), h(195, 13, 6, 6, 52)},
-                (x, y, z) -> k.facet == 0 ? ARMOR : k.facet == 1 ? ARMOR2 : PLATE2);
+                k.stripes(ARMOR, ARMOR2, PLATE2));
         // The bridge windows, under a brow
         for (int i = -9; i <= 9; i++) {
             k.box(i * .82f, 53, 177.4f, .3f, .55f, 1.4f, HOT);
@@ -666,27 +638,7 @@ final class Capital {
                         .14f,
                         DARK);
             }
-            // The two lesser towers beside the reactor.
-            k.shell(
-                    e * 31,
-                    TIER,
-                    new float[][] {h(145, 5, 6, 6, 30), h(148, 6, 6, 6, 30), h(163, 6, 6, 6, 30)},
-                    (x, y, z) -> k.facet == 0 ? PLATE : k.facet == 1 ? ARMOR2 : PLATE2);
-            k.shell(
-                    e * 31,
-                    TIER,
-                    new float[][] {h(148, 3.4f, 3, 3, 39), h(151, 4.6f, 3, 3, 39), h(161, 4.6f, 3, 3, 39)},
-                    (x, y, z) -> k.facet == 0 ? ARMOR : k.facet == 1 ? ARMOR2 : PLATE);
-            for (int i = -3; i <= 3; i++) {
-                k.box(e * 31 + i * .8f, 39.4f, 149.1f, .28f, .4f, 1, HOT);
-            }
-            k.box(e * 31, 40.6f, 149, 3.4f, .35f, 1.6f, ARMOR);
-            Machinery.dish(k, e * 31, 42, 156, 2.6f, e);
-            k.bar(new float[] {e * 33.5f, 42, 160}, new float[] {e * 34, 56, 161}, .2f, DARK);
-            k.light(e * 34, 56, 161, .25f, EMBER);
-            Machinery.wall(k, e, e * 37);
-            Machinery.field(k, r, 25, 33, 149, 162, 0, 2.6f, .6f);
-            k.reset();
+            lesserTower(e);
         }
         // The crown
         k.blade(
@@ -694,7 +646,34 @@ final class Capital {
                 new float[][] {ARMOR, ARMOR2},
                 EMBER,
                 false);
-        // The ring the reactor sits in, braced to the walls.
+    }
+
+    /** One of the two smaller towers beside the reactor. e is the side: -1 or 1. */
+    private void lesserTower(int e) {
+        k.shell(
+                e * 31,
+                TIER,
+                new float[][] {h(145, 5, 6, 6, 30), h(148, 6, 6, 6, 30), h(163, 6, 6, 6, 30)},
+                k.stripes(PLATE, ARMOR2, PLATE2));
+        k.shell(
+                e * 31,
+                TIER,
+                new float[][] {h(148, 3.4f, 3, 3, 39), h(151, 4.6f, 3, 3, 39), h(161, 4.6f, 3, 3, 39)},
+                k.stripes(ARMOR, ARMOR2, PLATE));
+        for (int i = -3; i <= 3; i++) {
+            k.box(e * 31 + i * .8f, 39.4f, 149.1f, .28f, .4f, 1, HOT);
+        }
+        k.box(e * 31, 40.6f, 149, 3.4f, .35f, 1.6f, ARMOR);
+        Machinery.dish(k, e * 31, 42, 156, 2.6f, e);
+        k.bar(new float[] {e * 33.5f, 42, 160}, new float[] {e * 34, 56, 161}, .2f, DARK);
+        k.light(e * 34, 56, 161, .25f, EMBER);
+        Machinery.wall(k, e, e * 37);
+        Machinery.field(k, r, 25, 33, 149, 162, 0, 2.6f, .6f);
+        k.reset();
+    }
+
+    /** The ring the reactor sits in, braced to the walls, with the pipes that run up into it. */
+    private void reactorWell() {
         k.hoop(0, 17, 159, 169, 17.5f, 18.5f, 14, 28, ARMOR, new float[] {.8f, .16f, .06f, .5f}, PLATE2);
         for (int i = 0; i < 14; i++) {
             double a = i * Math.PI / 7 + .2;
@@ -843,12 +822,12 @@ final class Capital {
     }
 
     /** A stretch of the hull with a ball around it, so that what is out of view can be skipped. */
-    static final class Slice {
-        float[] faces;
-        Gfx.Mesh mesh;
-        float x, y, z, r;
+    public static final class Slice {
+        public float[] faces;
+        public Gfx.Mesh mesh;
+        public float x, y, z, r;
 
-        void draw() {
+        public void draw() {
             if (mesh == null) {
                 mesh = new Gfx.Mesh(faces, faces.length, android.opengl.GLES30.GL_TRIANGLES);
                 faces = null;
