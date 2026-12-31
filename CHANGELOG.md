@@ -18,7 +18,7 @@
   about half as many commands in arenas with rocks and girders. How it plays hasn't changed.
 - Kicking a player and importing a save file now ask in the same box as everything else.
 - A railgun trail from the last match no longer shows up at the start of the next.
-- Old, unused code is gone.
+- Under the hood, unused code is gone, long methods are split into short steps, and there are new checks for both.
 
 ## 0.17.0
 

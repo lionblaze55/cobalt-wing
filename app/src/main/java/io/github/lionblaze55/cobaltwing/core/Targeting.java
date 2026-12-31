@@ -22,6 +22,21 @@ public final class Targeting {
 
     /** Picks the enemy closest to the nose and winds up the missile lock while it stays near the crosshair. */
     void updateLock(Ship s, float dt) {
+        int best = nearestTheNose(s);
+        if (best != s.target) {
+            s.lockT = 0;
+        }
+        s.target = best;
+        float need = Secondary.ALL[s.loadout.secondary].lock * s.st.lockScale;
+        if (best >= 0 && need > 0 && s.ammo > 0) {
+            windUp(s, need, dt);
+        } else {
+            s.lockT = 0;
+        }
+        s.lockHeld = s.lockT >= 1 ? s.lockHeld + dt : 0;
+    }
+
+    private int nearestTheNose(Ship s) {
         V3 f = s.rot.forward();
         int best = -1;
         float bestDot = .86f;
@@ -43,13 +58,7 @@ public final class Targeting {
                     dot = Math.max(dot, s.pos.aim(at, f));
                 }
             }
-            if (o.id == s.target) {
-                dot += .03f;
-            }
-            // Anyone in the open comes first.
-            if (dot > bestDot && !s.bot && hidden(s, o.id)) {
-                dot -= .08f;
-            }
+            dot = preferred(s, o.id, dot, bestDot);
             if (dot > bestDot) {
                 bestDot = dot;
                 best = o.id;
@@ -57,51 +66,47 @@ public final class Targeting {
         }
         for (int i = 0; i < world.bodies.size(); i++) {
             Body b = world.bodies.get(i);
-            if (b.team == s.team || !b.targetable()) {
+            if (b.team == s.team || !b.targetable() || b.pos.dist2(s.pos) > 2000 * 2000) {
                 continue;
             }
-            if (b.pos.dist2(s.pos) > 2000 * 2000) {
-                continue;
-            }
-            float dot = s.pos.aim(b.pos, f)
-                    - (b.parent >= 0 && b.kind == Body.TURRET ? .015f : 0)
-                    + (World.BODY_ID + b.id == s.target ? .03f : 0);
-            if (dot > bestDot && !s.bot && hidden(s, World.BODY_ID + b.id)) {
-                dot -= .08f;
-            }
+            // The big parts of a dreadnought come before its many turrets.
+            float dot = s.pos.aim(b.pos, f) - (b.parent >= 0 && b.kind == Body.TURRET ? .015f : 0);
+            dot = preferred(s, World.BODY_ID + b.id, dot, bestDot);
             if (dot > bestDot) {
                 bestDot = dot;
                 best = World.BODY_ID + b.id;
             }
         }
-        if (best != s.target) {
-            s.lockT = 0;
+        return best;
+    }
+
+    /** Sticks with the target it has, and for people puts anyone in the open first. */
+    private float preferred(Ship s, int target, float dot, float toBeat) {
+        if (target == s.target) {
+            dot += .03f;
         }
-        s.target = best;
-        float need = Secondary.ALL[s.loadout.secondary].lock * s.st.lockScale;
-        if (best >= 0 && need > 0 && s.ammo > 0) {
-            V3 tp = pos(best);
-            float dot = s.pos.aim(tp, f);
-            Ship prey = s.bot && best < World.BODY_ID && world.ships.get(best).human ? world.ships.get(best) : null;
-            if (prey != null) {
-                need *= Difficulty.ALL[world.skill(s)].lock;
-            }
-            // Timed from StarPagga footage: brackets close on a target inside the ring in roughly 0.5 to 1 second.
-            boolean inside = dot > LOCK_CONE && tp.dist(s.pos) < 1300;
-            // Looking for what is in the way is slow, so only when it matters.
-            boolean covered = (inside || s.lockT > 0) && hidden(s, best);
-            if (covered) { // Something came between: the lock is gone.
-                s.lockT = 0;
-            } else if (inside && (prey == null || mayHunt(s, prey))) {
-                s.lockT = Math.min(1, s.lockT + dt / need);
-            } else {
-                // Brackets fall away quickly, as in the original footage.
-                s.lockT = Math.max(0, s.lockT - dt * 3);
-            }
+        return dot > toBeat && !s.bot && hidden(s, target) ? dot - .08f : dot;
+    }
+
+    /** need: the seconds it takes. */
+    private void windUp(Ship s, float need, float dt) {
+        V3 at = pos(s.target);
+        Ship o = s.target < World.BODY_ID ? world.ships.get(s.target) : null,
+                prey = s.bot && o != null && o.human ? o : null;
+        if (prey != null) {
+            need *= Difficulty.ALL[world.skill(s)].lock;
+        }
+        // Timed from StarPagga footage: brackets close on a target inside the ring in roughly 0.5 to 1 second.
+        boolean inside = s.pos.aim(at, s.rot.forward()) > LOCK_CONE && at.dist(s.pos) < 1300;
+        // Looking for what is in the way is slow, so only when it matters.
+        if ((inside || s.lockT > 0) && hidden(s, s.target)) { // Something came between: the lock is gone.
+            s.lockT = 0;
+        } else if (inside && (prey == null || mayHunt(s, prey))) {
+            s.lockT = Math.min(1, s.lockT + dt / need);
         } else {
-            s.lockT = 0;
+            // Brackets fall away quickly, as in the original footage.
+            s.lockT = Math.max(0, s.lockT - dt * 3);
         }
-        s.lockHeld = s.lockT >= 1 ? s.lockHeld + dt : 0;
     }
 
     // Left to themselves, every computer pilot in range would lock on to the same person at once, and again the moment

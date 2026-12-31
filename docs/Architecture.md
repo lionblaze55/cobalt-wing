@@ -29,7 +29,7 @@ Each part of a match keeps its own rules and its own state:
 |---|---|
 | `Builder`, `Spawner` | Fill the arena before the match, and bring ships into it. |
 | `Flight`, `Collisions` | How ships fly, and what they fly into. |
-| `Targeting`, `Weapons`, `Damage` | Locks and aim, guns and missiles, and what a hit does. |
+| `Targeting`, `Weapons`, `Guidance`, `Damage` | Locks and aim, guns and launching, missiles on their way, and what a hit does. |
 | `Remark` | The line about each pilot in the table after a match. |
 | `Dreadnought`, `Orders` | The big ship, and what you tell your wingmen. |
 | `Campaign`, `Survival`, `Hill`, `Duel`, `Flags` | The rules of each mode. |
@@ -47,11 +47,14 @@ it the match, the settings, the drawing tools, and the buttons, rows and headers
 | `Multiplayer` | Hosting, joining, the connection during a match, and the rematch vote. |
 | `Hud` | What you see while flying. Each piece is a class of its own: `Crosshair`, `Markers`, `Gauges`, `Radar`, `Comms`, `KillBanner`, `UpgradeCards`, `ZoneWarning`, `Awards`. |
 | `Controls`, `Stick`, `Sounds` | What you touch and hear while flying. |
-| `KillCam`, `Replay` | The slow look at a kill, and the clip of how you got shot down. |
+| `KillCam`, `Replay` | The slow look at a kill, the clip of how you got shot down, and the last look before the score sheet. |
 | `EndScreen` | The leaderboard, medals and what comes next. |
 | `Prefs` | Settings and progress, and the save file. |
 | `Touches`, `Tilt`, `Smoother` | Fingers, the motion sensor, and moving ships evenly on fast screens. |
 | `Platform`, `Update` | What the game needs from Android, and the state of an update. |
+
+`App.frameGame` is one frame of a match, step by step: read the controls and move the match along (`advance`), play what
+happened, then draw the kill cam (`KillCam.film`) or the flight (`drawFlight`). `Bot.think` is laid out the same way.
 
 A new screen is a method on a `Part`, a name in `App.Screen` and a line in `App.frameMenu`. Start it with `header`, keep
 `edge()` away from the sides, and put what moves on at `barY()`, so it matches the others. A part that remembers something
@@ -85,7 +88,8 @@ railgun's timing is judged by the phone it was fired on.
 - **A survival upgrade:** add it to `Perk`, and its effect in `Stats`.
 - **A daily twist:** add it to `Daily`, and its effect where the code checks `twist`.
 - **A module:** add it to `ShipModule`, and its effect in `Stats`.
-- **A gun or missile:** add it to `Gun` or `Secondary`. Most of what they do is in the numbers there; the rest is in `Weapons`.
+- **A gun or missile:** add it to `Gun` or `Secondary`. Most of what they do is in the numbers there; the rest is in `Weapons`
+  and `Guidance`.
 - **An arena:** add it to `Env.ALL`.
 - **A ship:** add it to `ShipClass.ALL`, with the ends of its gun barrels. Build its model in `Ships` from the parts in
   `Kit`, and list its engines in `Ships.NOZZLES`. The kit has skins with sharp edges (`shell`), rounded ones (`body`),
@@ -100,6 +104,9 @@ railgun's timing is judged by the phone it was fired on.
 - **A piece of music:** add a track to `Score`: a chord per bar, a melody, and bass, arpeggio and drum patterns, all
   written as text. The notes at the top of that file explain the format. Give it a number in `Score` and `Synth`,
   and choose where it plays in `Sounds.updateMusic`. `sh tools/run.sh MusicDemo <folder>` writes every piece to a WAV file.
+
+Anything that can't be undone asks first with `app.question.ask`. Colors have names in `Ui`, and `Ui.fit` keeps a long name
+inside its box.
 
 Run `sh tools/verify.sh` afterwards: it plays bot matches in every arena and the whole campaign. Then run
 `./gradlew format`, which lays out the code.

@@ -21,8 +21,9 @@ sh tools/verify.sh             # the game, on any computer with a JDK
 sh tools/check-apk.sh app/build/outputs/apk/release/app-release.apk    # what ended up in the app
 ```
 
-`verify.sh` runs five programs:
+`verify.sh` runs six programs:
 
+- `Leftovers` finds methods and fields that nothing uses anymore.
 - `HullTest` compares every big model with the solids you collide with (`core/Hulls`). Run it after changing a model.
 - `SimTest` plays bot matches in every arena and mode, and the campaign with a bot pilot.
 - `NetTest` runs a host and two clients over real UDP, with and without lost packets. It depends on timing and
@@ -31,6 +32,17 @@ sh tools/check-apk.sh app/build/outputs/apk/release/app-release.apk    # what en
 - `ControlTest` puts fingers on the real game's stick, buttons and gauge, and tilts and shakes a pretend phone.
 
 GitHub runs all of this on every push, and once a month. See [Upkeep](Upkeep.md).
+
+## Tidying up safely
+
+```
+sh tools/compare.sh            # against the last commit
+sh tools/compare.sh v0.17.1    # against a release
+```
+
+This runs the game as it was and as it is now, and says what differs: the course of 200 matches, the music, the sound of
+five flights, and what is drawn on every screen. After tidying up it should say that nothing did. If you meant to change
+something, it shows what else changed with it. It takes two to three minutes.
 
 `tools/run.sh` compiles the game for a computer and runs one of the programs in `tools`, such as `sh tools/run.sh SimTest`.
 It needs nothing but a JDK.

@@ -55,6 +55,15 @@ steps. The rules are at [developer.android.com/developer-verification](https://d
 Everything else can be made again. The key can't: without it no phone accepts an update. Keep a copy, with its password,
 in two places that don't depend on each other. See [Releasing](Releasing.md#signing).
 
+## Keeping the code easy to change
+
+- One class for each topic, and one method for each step. When a method no longer fits on a screen or two, give its parts
+  names of their own.
+- Tidy up in a commit of its own, and check it with `sh tools/compare.sh`. See
+  [Building and testing](Building-and-testing.md#tidying-up-safely).
+- `verify.sh` fails when something isn't used anymore. Delete it: git remembers.
+- Leave a comment where the reason isn't obvious from the code, and update it with the code.
+
 ## Code layout
 
 `./gradlew format` lays out every Java file the same way, and the build on GitHub fails if one is out of line. Don't
