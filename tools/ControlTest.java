@@ -492,6 +492,7 @@ public class ControlTest {
         flow();
         tiltMaths();
         railgun();
+        power();
         saveFile();
         loadouts();
         System.out.println(fails == 0 ? "ALL PASS" : fails + " FAILED");
@@ -1048,6 +1049,44 @@ public class ControlTest {
         frames(5);
         check(full && me.ammo == had - 1, "Pausing with a full charge doesn't fire it");
         app.prefs.hangar[1].secondary = Secondary.MISSILE;
+    }
+
+    /** The phone works hard only while someone flies. */
+    static void power() {
+        app.debug.settings();
+        frames(2);
+        boolean menu = plat.fps == 60 && !plat.lit && !plat.feeling;
+        begin(Prefs.CTRL_TILT);
+        frames(2);
+        boolean flight = plat.fps == 0 && plat.lit && plat.feeling;
+        app.back();
+        frames(2);
+        boolean paused = plat.fps == 30 && !plat.lit && !plat.feeling;
+        ev(0, 4, 5, 5);
+        frames(1);
+        boolean touched = plat.fps == 60;
+        ev(3, 4, 0, 0);
+        frames(2);
+        app.back();
+        frames(2);
+        boolean again = plat.fps == 0 && plat.lit && plat.feeling;
+        begin(Prefs.CTRL_TOUCH);
+        frames(2);
+        boolean stick = plat.fps == 0 && plat.lit && !plat.feeling;
+        check(
+                menu && flight && paused && touched && again && stick,
+                "Menus and the pause screen spare the battery, and flying gets everything it needs (" + menu + ", "
+                        + flight + ", " + paused + ", " + touched + ", " + again + ", " + stick + ")");
+        Tilt t = new Tilt();
+        hold(t, 40, 0, 1, 0);
+        hold(t, 40, 25, 1, 500);
+        boolean turning = Math.abs(t.read()[1]) > .2f;
+        t.rest();
+        boolean straight = t.read()[0] == 0 && t.read()[1] == 0;
+        hold(t, 40, 25, 1, 9000);
+        check(
+                turning && straight && Math.abs(t.read()[1]) > .4f,
+                "Sensors that rest steer straight, and pick up at once where the phone is");
     }
 
     private static void press(float x, float y) {

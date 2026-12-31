@@ -118,7 +118,8 @@ final class Guidance {
                 continue;
             }
             world.emit(Event.HIT, Event.HIT_MISSILE, s.id, m.pos.x, m.pos.y, m.pos.z, m.owner, 0, 0);
-            world.damage.hurt(s, world.damage.scale(m.dmg, m.owner, s), m.owner, false);
+            world.damage.hurt(s, world.damage.scale(m.dmg, m.owner, s), m.owner, true);
+            m.struck = s.id;
             if (m.owner >= 0 && m.owner < world.ships.size() && world.state == World.RUNNING) {
                 world.ships.get(m.owner).missileHits++;
             }
@@ -127,7 +128,7 @@ final class Guidance {
         return false;
     }
 
-    /** It goes off, and the bigger ones hurt everything around. */
+    /** It goes off, and the bigger ones hurt everyone around. The one it hit has had its share. */
     private void blast(Missile m) {
         int size = m.blast > 0 ? (int) (m.blast * 1.4f) : 18;
         world.emit(Event.BOOM, -1, size, m.pos.x, m.pos.y, m.pos.z, 0, 0, 0);
@@ -135,7 +136,7 @@ final class Guidance {
             return;
         }
         for (Ship s : world.ships) {
-            if (s.alive && s.team != m.team && s.pos.dist(m.pos) < m.blast) {
+            if (s.alive && s.team != m.team && s.id != m.struck && s.pos.dist(m.pos) < m.blast) {
                 world.damage.hurt(s, world.damage.scale(m.dmg * .6f, m.owner, s), m.owner, true);
             }
         }

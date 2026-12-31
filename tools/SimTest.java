@@ -1020,8 +1020,92 @@ public class SimTest {
                 "A slug does 120, and 180 on time (" + late[0] + ", " + perfect[0] + ")");
         check(late[1] == late[0], "It goes through one ship and hits the next");
         check(late[3] == 0, "The guns rest while it charges");
-        check(slug(1.1f, 8, false)[0] > 0 && slug(1.1f, 11, false)[0] == 0, "It has to be well aimed");
+        check(slug(1.1f, 13, false)[0] > 0 && slug(1.1f, 16, false)[0] == 0, "It has to be well aimed");
         check(slug(1.1f, 0, true)[0] == 0, "A rock stops it");
+    }
+
+    /** The railgun's help is half a degree, only for people, and its green means that it hits. */
+    static void slugAim() {
+        java.util.Random r = new java.util.Random(8);
+        int[] shots = new int[2], hits = new int[2]; // White, green
+        float widest = 0, widestBot = 0;
+        for (int n = 0; n < 4000; n++) {
+            World w = pair(1, 0, 0);
+            Ship a = w.ships.get(0), b = w.ships.get(1);
+            a.setLoadout(new Loadout(1, 0, Secondary.RAIL));
+            w.spawner.spawn(a, true);
+            boolean bot = n % 4 == 0;
+            a.bot = bot;
+            float far = 150 + r.nextFloat() * 1300, off = r.nextFloat() * 32, way = r.nextFloat() * 6.2832f;
+            V3 at = new V3(off * (float) Math.cos(way), off * (float) Math.sin(way), -far);
+            if (n % 3 == 0) { // Something that may be in the way
+                Rock k = new Rock();
+                k.radius = 10 + r.nextFloat() * 25;
+                k.pos.set(new V3(r.nextFloat() * 60 - 30, r.nextFloat() * 60 - 30, -far * (.2f + .6f * r.nextFloat())));
+                w.rocks.add(k);
+            }
+            float before = 0;
+            int green = 0;
+            for (int t = 0; t < 4; t++) {
+                a.pos.set(0, 0, 0);
+                a.vel.set(0, 0, 0);
+                a.yaw = a.pitch = a.bank = 0;
+                a.rot.set(new Quat());
+                b.pos.set(at);
+                b.vel.set(0, 0, 0);
+                b.regenDelay = 9;
+                if (t == 2) {
+                    before = b.hull + b.shield;
+                    a.charge = 2;
+                    green = w.targeting.alive(a.target) && w.targeting.railOnCourse(a, a.target) ? 1 : 0;
+                }
+                a.in.buttons = 0;
+                w.step();
+            }
+            boolean hit = b.hull + b.shield < before;
+            shots[green]++;
+            hits[green] += hit ? 1 : 0;
+            if (hit && far > 500 && far < 600) {
+                widest = bot ? widest : Math.max(widest, off);
+                widestBot = bot ? Math.max(widestBot, off) : widestBot;
+            }
+        }
+        check(
+                shots[1] > 400 && hits[1] >= shots[1] * .985f && hits[0] <= shots[0] * .015f,
+                "The railgun's green is a hit (" + hits[1] + " of " + shots[1] + "), and anything else a miss ("
+                        + hits[0] + " of " + shots[0] + " hit)");
+        check(
+                widest > 11 && widest < 15.5f && widestBot < 9.5f,
+                "Its help is small: 500 to 600 m away it hits " + widest + " m off, and " + widestBot
+                        + " m off without help");
+    }
+
+    /** While a railgun charges, the marker goes to whoever it points at, not to the one marked before. */
+    static void slugMark() {
+        World w = pair(1, 0, 0);
+        Ship a = w.ships.get(0), b = w.ships.get(1), c = w.addShip("C", 1, new Loadout(1, 0, 0), false);
+        a.setLoadout(new Loadout(1, 0, Secondary.RAIL));
+        w.spawner.spawn(a, true);
+        w.spawner.spawn(c, true);
+        int[] marked = new int[2];
+        boolean green = false;
+        for (int t = 0; t < 120; t++) {
+            a.pos.set(0, 0, 0);
+            a.yaw = a.pitch = a.bank = 0;
+            a.rot.set(new Quat());
+            b.pos.set(t < 30 ? 0 : 60, 0, -700);
+            c.pos.set(t < 30 ? 900 : 0, 0, -300);
+            b.vel.set(0, 0, 0);
+            c.vel.set(0, 0, 0);
+            a.in.buttons = t >= 40 ? Input.MISSILE : 0;
+            w.step();
+            if (t == 38) {
+                marked[0] = a.target;
+            }
+        }
+        marked[1] = a.target;
+        green = w.targeting.railOnCourse(a, a.target);
+        check(marked[0] == b.id && marked[1] == c.id && green, "A charging railgun marks the one it points at");
     }
 
     /** The heavy laser is so fast that it could skip over things. */
@@ -1059,6 +1143,49 @@ public class SimTest {
                 through == 0 && hits == shots,
                 "The lance never skips a rock (" + through + "), and hits " + hits + " of " + shots
                         + " ships 700 m away");
+    }
+
+    /** A cloak ends with the first shot, a warhead hits a ship once, and a defense matrix softens it. */
+    static void modules() {
+        World w = pair(1, 0, 0);
+        Ship a = w.ships.get(0), b = w.ships.get(1);
+        a.setLoadout(new Loadout(1, 0, 0, ShipModule.CLOAK));
+        w.spawner.spawn(a, true);
+        a.in.buttons = Input.CLOAK;
+        w.step();
+        boolean hidden = a.cloaked();
+        a.in.buttons = 0;
+        for (int i = 0; i < 60; i++) {
+            w.step();
+        }
+        hidden &= a.cloaked();
+        a.in.buttons = Input.FIRE;
+        w.step();
+        check(hidden && !a.cloaked(), "A cloak hides a ship until it shoots");
+        float[] took = new float[2];
+        for (int matrix = 0; matrix < 2; matrix++) {
+            b.setLoadout(new Loadout(3, 0, 0, matrix == 1 ? ShipModule.MATRIX : 0));
+            w.spawner.spawn(b, true);
+            Missile m = new Missile();
+            m.owner = a.id;
+            m.team = a.team;
+            m.kind = Secondary.ANTIMATTER;
+            m.target = -1;
+            m.life = 5;
+            m.dmg = Secondary.ALL[m.kind].damage;
+            m.blast = Secondary.ALL[m.kind].blast;
+            m.pos.set(b.pos);
+            w.missiles.clear();
+            w.missiles.add(m);
+            a.in.buttons = 0;
+            b.regenDelay = 9;
+            w.step();
+            took[matrix] = b.st.hull + b.st.shield - b.hull - b.shield;
+        }
+        check(
+                Math.abs(took[0] - 110) < .1f && Math.abs(took[1] - 66) < .1f,
+                "An anti-matter missile hits once for 110, and a defense matrix takes 40% off (" + took[0] + ", "
+                        + took[1] + ")");
     }
 
     /** Torpedoes are for things that stand still. */
@@ -1652,7 +1779,7 @@ public class SimTest {
                         p.rot.set(Quat.yawPitchBank(p.yaw, p.pitch, 0));
                         p.heat = 0;
                         p.in.pitch = p.in.roll = 0;
-                        p.in.buttons = t > 60 && t < 240 && w.targeting.softLock(p, e.id) && e.pos.dist(p.pos) < 500
+                        p.in.buttons = t > 60 && t < 240 && w.targeting.onCourse(p, e.id) && e.pos.dist(p.pos) < 500
                                 ? Input.FIRE
                                 : 0;
                         w.step();
@@ -1702,8 +1829,8 @@ public class SimTest {
                     q.in.roll = st[1];
                     g.step();
                 }
-                boolean a = ps[0].target >= 0 && full.targeting.softLock(ps[0], ps[0].target),
-                        b = ps[1].target >= 0 && none.targeting.softLock(ps[1], ps[1].target);
+                boolean a = ps[0].target >= 0 && full.targeting.onCourse(ps[0], ps[0].target),
+                        b = ps[1].target >= 0 && none.targeting.onCourse(ps[1], ps[1].target);
                 if (a == b && ps[0].target == ps[1].target) {
                     same++;
                 } else {
@@ -1738,7 +1865,7 @@ public class SimTest {
                     }
                     at = at.minus(p.pos).norm();
                     p.rot.set(Quat.yawPitchBank((float) Math.atan2(-at.x, -at.z), (float) Math.asin(at.y), 0));
-                    if (w.targeting.softLock(p, World.BODY_ID + b.id)) {
+                    if (w.targeting.onCourse(p, World.BODY_ID + b.id)) {
                         green++;
                     } else {
                         hid++;
@@ -1750,6 +1877,88 @@ public class SimTest {
                 green > 40 && hid > 40,
                 "Around a dreadnought, green shows for parts in the open (" + green
                         + ") and not for those behind its hull (" + hid + ")");
+    }
+
+    /** Green says that a shot will hit, from near and far, whatever it is aimed at, however badly it is aimed. */
+    static void greenIsTrue() {
+        java.util.Random r = new java.util.Random(5);
+        for (int gun = 0; gun < Gun.ALL.length; gun++) {
+            int[] shots = new int[2], hits = new int[2]; // Amber, green
+            for (int n = 0; n < 900; n++) {
+                World w = solo(n % 3 == 2 ? 6 : 3);
+                Ship p = w.ships.get(0);
+                p.setLoadout(new Loadout(n % 4, gun, 0));
+                for (Ship s : w.ships) {
+                    s.active = s.alive = s == p;
+                }
+                w.rocks.clear();
+                w.bodies.clear();
+                int target;
+                V3 at = p.pos.plus(
+                        p.rot.forward().times(80 + r.nextFloat() * Gun.ALL[gun].speed * Gun.ALL[gun].life * 1.05f));
+                Ship e = null;
+                Body b = null;
+                if (n % 3 < 2) {
+                    e = w.addShip("E", 1, new Loadout(1, 0, 0), false);
+                    e.human = false;
+                    w.spawner.spawn(e, true);
+                    target = e.id;
+                } else {
+                    int[] kinds = {Body.GENERATOR, Body.TURRET, Body.FRIGATE};
+                    float[] sizes = {26, 12, 60};
+                    int k = n / 3 % 3;
+                    b = w.addBody(kinds[k], 1, at.x, at.y, at.z, sizes[k], 1e6f, "B");
+                    b.cd = 99;
+                    target = World.BODY_ID + b.id;
+                }
+                double off = Math.toRadians(r.nextFloat() * 7), way = r.nextFloat() * 6.2832;
+                V3 aim = at.minus(p.pos).norm();
+                V3 side = p.rot.right()
+                        .times((float) Math.cos(way))
+                        .plus(p.rot.up().times((float) Math.sin(way)));
+                V3 nose = aim.times((float) Math.cos(off)).plus(side.times((float) Math.sin(off)));
+                p.yaw = (float) Math.atan2(-nose.x, -nose.z);
+                p.pitch = (float) Math.asin(nose.y);
+                p.bank = 0;
+                p.rot.set(Quat.yawPitchBank(p.yaw, p.pitch, 0));
+                V3 home = p.pos.plus(new V3(0, 0, 0)), drift = side.times(r.nextFloat() * 60);
+                int green = 0, seq = 0;
+                boolean hit = false;
+                for (int t = 0; t < 150 && !hit; t++) {
+                    // Both hold still or drift, so that only the aim matters.
+                    p.pos.set(home);
+                    p.vel.set(0, 0, 0);
+                    p.rot.set(Quat.yawPitchBank(p.yaw, p.pitch, 0));
+                    if (e != null) {
+                        e.pos.set(at.plus(drift.times(t * World.DT)));
+                        e.vel.set(drift);
+                    }
+                    if (t == 10) {
+                        green = w.targeting.onCourse(p, target) ? 1 : 0;
+                        shots[green]++;
+                    }
+                    p.in.buttons = t == 10 ? Input.FIRE : 0;
+                    w.step();
+                    for (Event v : w.events) {
+                        if (v.seq > seq) {
+                            seq = v.seq;
+                            hit |= v.type == Event.HIT
+                                    && (v.a == Event.HIT_SHIP || v.a == Event.HIT_BODY)
+                                    && v.vx == p.id;
+                        }
+                    }
+                }
+                if (hit) {
+                    hits[green]++;
+                }
+            }
+            check(
+                    shots[1] > 100
+                            && hits[1] >= shots[1] * .97f
+                            && hits[0] < shots[0] * (gun == Gun.SCATTER ? .3f : .12f), // Scattered shots can be lucky
+                    Gun.ALL[gun].name + ": green shots hit (" + hits[1] + " of " + shots[1] + "), amber ones miss ("
+                            + hits[0] + " of " + shots[0] + " hit)");
+        }
     }
 
     // ---- Flying over the top ----
@@ -2093,6 +2302,9 @@ public class SimTest {
         walls();
         changeFlight();
         railgun();
+        slugAim();
+        slugMark();
+        modules();
         lance();
         torpedoes();
         remarks();
@@ -2108,6 +2320,7 @@ public class SimTest {
         daily();
         asks();
         softLock();
+        greenIsTrue();
         reloads();
         overheat();
         overTheTop();

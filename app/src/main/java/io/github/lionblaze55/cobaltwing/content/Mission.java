@@ -36,8 +36,8 @@ public final class Mission {
                 .wave(4, 0, 0)
                 .tips(
                         "Steer until a drone sits inside the ring.",
-                        "Hold the laser button, bottom right, and aim at the box ahead of the drone. Green means your"
-                                + " shots bend toward it.",
+                        "Hold the laser button, bottom right, and aim at the box ahead of the drone. Green means you"
+                                + " are on target.",
                         "Hold BOOST to catch a drone that is getting away. It refills when you let go.",
                         "Press ROLL while you steer to one side. You slide that way, out of the line of fire.",
                         "The arrows at the edge of the ring point at drones you cannot see.",

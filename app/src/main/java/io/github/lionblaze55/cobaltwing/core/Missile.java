@@ -10,4 +10,6 @@ public final class Missile {
     public final V3 netPos = new V3();
     /** Seconds until it burns out, what it does if it hits, and how far that reaches. */
     public float life, dmg, blast;
+    /** The ship it hit, or -1. Its blast then only hurts the others. */
+    int struck = -1;
 }

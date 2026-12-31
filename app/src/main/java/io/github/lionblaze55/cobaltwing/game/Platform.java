@@ -20,6 +20,12 @@ public interface Platform {
     void recenterTilt();
     /** Called when flying starts and stops. In flight, Android's back swipe is kept off the edges of the screen. */
     default void flying(boolean on) {}
+    /** How many frames a second are enough for now, or 0 for as many as setMaxRefresh allows. */
+    default void pace(int fps) {}
+    /** Whether the screen stays lit when nobody touches it. Off at the start. */
+    default void keepScreenOn(boolean on) {}
+    /** Whether tilt() and consumeShake() are needed now. The sensors rest while they aren't. Off at the start. */
+    default void feelMotion(boolean on) {}
     /** Offers a line of text to other apps. */
     default void share(String text) {}
     /** Lets the player keep some text as a file, wherever they like. done hears whether it worked. */

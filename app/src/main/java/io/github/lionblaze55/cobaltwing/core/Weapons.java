@@ -8,6 +8,10 @@ import io.github.lionblaze55.cobaltwing.content.ShipClass;
 public final class Weapons {
     /** How long an early press of the missile or roll button is remembered, in seconds. */
     private static final float ASK = .25f;
+    /** How much of a full shield one shield battery gives back. */
+    private static final float CELL = .65f;
+    /** Seconds a cloak lasts, and from switching it on until it can be used again. Shooting ends it early. */
+    private static final float CLOAK_FOR = 4, CLOAK_AGAIN = 30;
 
     private final World world;
     public int nextMissileId = 1;
@@ -127,12 +131,12 @@ public final class Weapons {
     /** The cloak and the spare shield battery, on their buttons. */
     private void useModules(Ship s) {
         if (s.in.pressed(Input.CLOAK) && s.st.cloak && s.cloakCd <= 0) {
-            s.cloakT = 6;
-            s.cloakCd = 20;
+            s.cloakT = CLOAK_FOR;
+            s.cloakCd = CLOAK_AGAIN;
         }
         if (s.in.pressed(Input.BATTERY) && s.batteries > 0 && s.shield < s.st.shield) {
             s.batteries--;
-            s.shield = s.st.shield;
+            s.shield = Math.min(s.st.shield, s.shield + s.st.shield * CELL);
         }
     }
 
@@ -140,6 +144,7 @@ public final class Weapons {
 
     /** One pull of the trigger: heat, the next barrel in turn, and its bolts. */
     private void fireGun(Ship s) {
+        s.cloakT = 0; // Shooting gives you away.
         int g = s.loadout.gun;
         int mounts = ShipClass.ALL[s.loadout.ship].guns;
         // Four mounts fire twice as fast as two.
@@ -343,6 +348,7 @@ public final class Weapons {
             return false;
         }
         s.ammo--;
+        s.cloakT = 0;
         s.missileCd = k == Secondary.MISSILE ? .55f : 1.4f;
         s.lockT = 0;
         s.lockHeld = 0;
@@ -396,6 +402,7 @@ public final class Weapons {
                 s.missileCd = 1;
                 if (world.authoritative) {
                     s.ammo--;
+                    s.cloakT = 0;
                     fireRail(s, isPerfect(s));
                 }
             }
@@ -412,7 +419,7 @@ public final class Weapons {
     /** It arrives the moment it is fired, and goes through every ship on the way to the first solid thing. */
     private void fireRail(Ship s, boolean perfect) {
         float dmg = Secondary.ALL[Secondary.RAIL].damage * (perfect ? Secondary.PERFECT : 1) * (s.st.twin ? 1.5f : 1);
-        V3 from = s.pos.plus(s.rot.rot(0, -.8f, -6)), way = s.rot.forward();
+        V3 from = Targeting.railMuzzle(s), way = world.targeting.railWay(s);
         Bolt slug = new Bolt();
         slug.pos.set(from);
         slug.dmg = dmg;

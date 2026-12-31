@@ -135,6 +135,14 @@ public final class Synth {
 
     // ---- Mixing ----
 
+    /** With the sound turned all the way down there is nothing to work out. The music picks up where it was. */
+    private void hush(short[] out, int n) {
+        for (Voice v : voices) {
+            v.data = null;
+        }
+        java.util.Arrays.fill(out, 0, n * 2, (short) 0);
+    }
+
     /** Fills n frames of interleaved stereo 16-bit samples. */
     public void fill(short[] out, int n) {
         while (qTail != qHead) {
@@ -142,6 +150,10 @@ public final class Synth {
             qTail++;
         }
         float volTo = masterVolume, musTo = musicOn ? musicVolume : 0;
+        if (volTo <= 0 && vol < .0001f) {
+            hush(out, n);
+            return;
+        }
         engine.set(engineLevel, enginePitch, engineBoost);
         music.set(track, intensity, tension, muffle);
         for (int i = 0; i < n; i++) {

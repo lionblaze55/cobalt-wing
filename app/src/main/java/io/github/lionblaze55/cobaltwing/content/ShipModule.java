@@ -14,13 +14,13 @@ public record ShipModule(String name, String info) {
 
     public static final ShipModule[] ALL = {
         new ShipModule("EMPTY", "No module fitted."),
-        new ShipModule("SHIELD GENERATOR", "+45% shield, faster recharge."),
-        new ShipModule("SHIELD BATTERY", "2 instant shield refills. Button in flight."),
-        new ShipModule("DEFENSE MATRIX", "+2 rolls, faster recharge, 25% less blast damage."),
+        new ShipModule("SHIELD GENERATOR", "+40% shield, faster recharge."),
+        new ShipModule("SHIELD BATTERY", "2 cells, each gives back 65% shield at once."),
+        new ShipModule("DEFENSE MATRIX", "+2 rolls, faster recharge, 40% less missile damage."),
         new ShipModule("AFTERBURNER", "Twice the boost, and it recharges faster."),
         new ShipModule("THRUSTERS", "+18% turn and roll rate."),
         new ShipModule("COMPUTER", "Locks 40% faster. Gun assist reaches wider."),
-        new ShipModule("CLOAKING DEVICE", "6 seconds hidden from radar and locks."),
-        new ShipModule("ARMOR PLATE", "+40% hull."),
+        new ShipModule("CLOAKING DEVICE", "Invisible for 4 s, or until you shoot. 30 s to recharge."),
+        new ShipModule("ARMOR PLATE", "+50% hull."),
     };
 }

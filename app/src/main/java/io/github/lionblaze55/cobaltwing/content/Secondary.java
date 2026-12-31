@@ -9,8 +9,8 @@ public final class Secondary {
                 .rack(4, 10)
                 .warhead(32, 0)
                 .lock(.8f),
-        new Secondary("ANTI-MATTER MISSILE", "Huge hit, slower lock. 2 per pylon, 20 s to reload.")
-                .rack(2, 20)
+        new Secondary("ANTI-MATTER MISSILE", "Huge hit, slower lock. 2 per pylon, 25 s to reload.")
+                .rack(2, 25)
                 .warhead(110, 26)
                 .lock(1.6f),
         new Secondary(
@@ -31,6 +31,9 @@ public final class Secondary {
      * hits. It reaches this far, and has to pass this close to a ship.
      */
     public static final float CHARGE = 1, PERFECT_FOR = .5f, PERFECT = 1.5f, RAIL_RANGE = 1600, RAIL_WIDTH = 9;
+
+    /** The aim help: a person's slug turns at most this many degrees, if that is enough to hit the marked enemy. */
+    public static final float RAIL_PULL = .5f;
 
     public final String name, info;
     /** How many hang on each pylon. */

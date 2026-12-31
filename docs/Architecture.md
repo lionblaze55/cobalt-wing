@@ -55,6 +55,7 @@ it the match, the settings, the drawing tools, and the buttons, rows and headers
 | `EndScreen` | The leaderboard, medals and what comes next. |
 | `Prefs` | Settings and progress, and the save file. |
 | `Touches`, `Tilt`, `Smoother` | Fingers, the motion sensor, and moving ships evenly on fast screens. |
+| `Power` | Tells the phone how much the screen that is up needs, to spare the battery. |
 | `Platform`, `Update` | What the game needs from Android, and the state of an update. |
 | `Debug` | Lets the tests and the screenshots look inside and jump to any screen. |
 

@@ -12,12 +12,12 @@ public final class Gun {
                 .assist(.5f),
         // Nearly instant, so it needs less help with the aim.
         new Gun("BEAM LASER", "Heavy, near-instant bolts. Runs hot, tight reset.")
-                .shots(26, 3, 950, 1)
+                .shots(20, 3, 950, 1)
                 .heat(3, 3.2f, 3.8f)
                 .reset(1.6f, .3f)
                 .assist(.2f),
         new Gun("SCATTER GUN", "Three bolts per shot. Overheats and cools fast.")
-                .shots(6, 5, 400, 1.1f)
+                .shots(7, 5, 400, 1.1f)
                 .bolts(3)
                 .heat(2.4f, 1.7f, 2.4f)
                 .reset(.9f, .4f)
@@ -26,7 +26,7 @@ public final class Gun {
         new Gun(
                         "LANCE LASER",
                         "One heavy shot at a time, from far away. Almost no aim assist. Four shots, then it must cool.")
-                .shots(85, .5f, 2000, .8f)
+                .shots(68, .5f, 2000, .8f)
                 .heat(6.4f, 3.5f, 3.6f)
                 .reset(1.4f, .3f)
                 .assist(.12f)

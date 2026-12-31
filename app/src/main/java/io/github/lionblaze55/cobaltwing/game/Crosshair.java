@@ -125,27 +125,18 @@ final class Crosshair extends Part {
         }
     }
 
-    /** The railgun charging: a ring closes around the crosshair, turns green for a perfect shot, then stays white. */
+    /** The railgun charging: a ring closes around the crosshair and turns green when it is ready. */
     private void railGauge(float x, float y) {
         if (me.charge <= 0) {
             return;
         }
         float full = Math.min(1, me.charge / Secondary.CHARGE), pi = (float) Math.PI;
-        boolean perfect = Weapons.isPerfect(me);
         ui.circle(x, y, 19, 1, Ui.INK, .3f);
-        float thick = full < 1 ? 2.4f : 3;
-        int color = full < 1 ? Ui.COBALT : 0xFFFFFF;
-        if (perfect) {
-            thick = 5;
-            color = Ui.GREEN;
-        }
-        ui.arc(x, y, 19, -pi / 2, -pi / 2 + 2 * pi * full, thick, color, 1);
-        // Four marks run in with it, to feel the moment coming.
-        float far = 19 + 16 * (1 - full);
-        for (int i = 0; i < 4 && full < 1; i++) {
-            float c = (float) Math.cos(i * pi / 2 + pi / 4), s = (float) Math.sin(i * pi / 2 + pi / 4);
-            ui.line(x + c * far, y + s * far, x + c * (far + 6), y + s * (far + 6), 1.6f, Ui.INK, .4f + .6f * full);
-        }
+        // Green is ready, and dims once the moment for full damage is over. With the box on the target green too, it
+        // hits.
+        int color = full < 1 ? Ui.COBALT : Ui.GREEN;
+        float bright = full < 1 || Weapons.isPerfect(me) ? 1 : .45f;
+        ui.arc(x, y, 19, -pi / 2, -pi / 2 + 2 * pi * full, 2.6f, color, bright);
     }
 
     static int heatColor(float h) {

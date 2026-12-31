@@ -3,6 +3,7 @@ package io.github.lionblaze55.cobaltwing.core;
 import io.github.lionblaze55.cobaltwing.content.Difficulty;
 import io.github.lionblaze55.cobaltwing.content.Gun;
 import io.github.lionblaze55.cobaltwing.content.Secondary;
+import io.github.lionblaze55.cobaltwing.content.ShipClass;
 import io.github.lionblaze55.cobaltwing.content.ShipModule;
 
 /**
@@ -18,6 +19,10 @@ public final class Targeting {
 
     public static final float LOCK_CONE = (float) Math.cos(Math.toRadians(LOCK_CONE_DEG));
     private static final float BEND_FOR = 1;
+    /** Below this part of its full strength the soft lock is off. */
+    private static final float WORTH = .2f;
+    /** See blocked. */
+    private static final float LOOSE = .8f, ALL = 1;
 
     private final World world;
 
@@ -59,8 +64,8 @@ public final class Targeting {
             }
             float dot = s.pos.aim(o.pos, f);
             // People aim ahead of a target, at the box, which can bring the nose closer to someone else. It still
-            // counts.
-            if (!s.bot && d2 < 800 * 800) {
+            // counts. Not with a railgun, which needs no lead.
+            if (!s.bot && s.charge <= 0 && d2 < 800 * 800) {
                 V3 at = intercept(s, o.id);
                 if (at != null) {
                     dot = Math.max(dot, s.pos.aim(at, f));
@@ -91,7 +96,7 @@ public final class Targeting {
     /** Sticks with the target it has, and for people puts anyone in the open first. */
     private float preferred(Ship s, int target, float dot, float toBeat) {
         if (target == s.target) {
-            dot += .03f;
+            dot += s.charge > 0 ? .0003f : .03f; // A railgun goes for whoever it points at.
         }
         return dot > toBeat && !s.bot && hidden(s, target) ? dot - .08f : dot;
     }
@@ -238,8 +243,12 @@ public final class Targeting {
 
     // ---- What is in the way ----
 
-    /** Whether a hull, a rock or a hill stands between a ship's guns and a spot next to its target. */
-    private boolean blocked(Ship s, int target, V3 at) {
+    /**
+     * Whether a hull, a rock or a hill stands between a ship's guns and a spot next to its target. edge is how much of a
+     * rock counts: LOOSE for locks, which shouldn't flicker as a rock's edge slides by, and ALL for whether a shot gets
+     * past.
+     */
+    private boolean blocked(Ship s, int target, V3 at, float edge) {
         V3 way = at.minus(s.pos);
         float d = way.len(),
                 stop = d - (target >= World.BODY_ID ? world.bodies.get(target - World.BODY_ID).radius : 0) - 4;
@@ -269,13 +278,13 @@ public final class Targeting {
                     && b.kind != Body.CAPITAL
                     && b.radius > 14
                     && World.BODY_ID + b.id != target
-                    && V3.segDist2(s.pos, end, b.pos) < b.radius * b.radius * .8f) {
+                    && V3.segDist2(s.pos, end, b.pos) < b.radius * b.radius * edge) {
                 return true;
             }
         }
         for (Rock r : world.rocks) {
             if (r.kind != 1) {
-                if (V3.segDist2(s.pos, end, r.pos) < r.radius * r.radius * .8f) {
+                if (V3.segDist2(s.pos, end, r.pos) < r.radius * r.radius * edge) {
                     return true;
                 }
             } else if (V3.segDist2(s.pos, end, r.pos)
@@ -301,10 +310,10 @@ public final class Targeting {
 
     /** Whether something solid stands between a ship and its target. No lock of any kind works through that. */
     public boolean hidden(Ship s, int target) {
-        return blocked(s, target, pos(target));
+        return blocked(s, target, pos(target), LOOSE);
     }
 
-    // ---- Aim ----
+    // ---- Aim: the guns ----
 
     /**
      * Where to point so that a shot fired now meets the target: a spot in space, or null if it can't catch up. Shots
@@ -355,14 +364,109 @@ public final class Targeting {
     }
 
     /**
+     * Whether a shot fired now hits, as long as the target flies on the way it does. The box is green then. The soft lock
+     * alone doesn't promise that: far away, a shot that bends toward the target can still pass it by.
+     */
+    public boolean onCourse(Ship s, int target) {
+        V3 at = intercept(s, target);
+        if (at == null) {
+            return false;
+        }
+        Gun gun = Gun.ALL[s.loadout.gun];
+        float pull = bendsTo(target) ? assist(s, target) : 0;
+        if (pull < gun.assist * WORTH) {
+            pull = 0;
+        }
+        if (at.dist(s.pos) > gun.speed * gun.life) {
+            return false;
+        }
+        // The barrels take turns, so it has to be right for all of them.
+        for (float[] end : ShipClass.ALL[s.loadout.ship].muzzles) {
+            V3 from = s.pos.plus(s.rot.rot(end[0], end[1], end[2]));
+            if (!meets(target, from, bent(s, from, at, pull), at, World.SHIP_RADIUS + gun.margin)) {
+                return false;
+            }
+        }
+        return !hidden(s, target) && !blocked(s, target, at, ALL);
+    }
+
+    /**
+     * Whether a shot from a place hits a target that is at another place by then. way is the shot's direction, and width
+     * is how close to a ship it has to pass.
+     */
+    private boolean meets(int target, V3 from, V3 way, V3 at, float width) {
+        V3 to = at.minus(from);
+        float far = to.dot(way), miss = to.minus(way.times(far)).len();
+        if (far <= 0) {
+            return false;
+        }
+        if (target < World.BODY_ID) {
+            return miss < width;
+        }
+        Body b = world.bodies.get(target - World.BODY_ID);
+        if (b.solids == null) {
+            return miss < b.radius;
+        }
+        return miss < b.reach && strikesHull(b, from.plus(b.pos).minus(at), way, far);
+    }
+
+    /** Whether a line meets the hull of something that isn't simply a ball. far is where it passes closest to it. */
+    private boolean strikesHull(Body b, V3 from, V3 way, float far) {
+        for (float k = Math.max(0, far - b.reach); k < far + b.reach; k += 4) {
+            if (world.collisions.hullTouch(b, from.x + way.x * k, from.y + way.y * k, from.z + way.z * k, 1.5f)
+                    != null) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // ---- Aim: the railgun ----
+
+    /** Where a slug starts. */
+    static V3 railMuzzle(Ship s) {
+        return s.pos.plus(s.rot.rot(0, -.8f, -6));
+    }
+
+    /** The way a slug would leave the ship now: straight ahead, or for people a touch closer to the marked enemy. */
+    V3 railWay(Ship s) {
+        V3 ahead = s.rot.forward(), from = railMuzzle(s);
+        if (s.bot || s.target >= World.BODY_ID || !alive(s.target)) {
+            return ahead;
+        }
+        V3 at = world.ships.get(s.target).seenBy(s), to = at.minus(from).norm();
+        if (ahead.dot(to) < .99f || meets(s.target, from, ahead, at, Secondary.RAIL_WIDTH)) {
+            return ahead; // Nowhere near, or a hit already.
+        }
+        double off = Math.acos(ahead.dot(to)), most = Math.toRadians(Secondary.RAIL_PULL);
+        V3 way = off <= most
+                ? to
+                : ahead.plus(to.minus(ahead).times((float) (most / off))).norm();
+        return meets(s.target, from, way, at, Secondary.RAIL_WIDTH) && !hidden(s, s.target) ? way : ahead;
+    }
+
+    /** Whether a slug fired now hits. The box is green then. */
+    public boolean railOnCourse(Ship s, int target) {
+        V3 from = railMuzzle(s),
+                way = railWay(s),
+                at = target < World.BODY_ID ? world.ships.get(target).seenBy(s) : pos(target);
+        float far = from.along(way, at);
+        return far < Secondary.RAIL_RANGE
+                && meets(target, from, way, at, Secondary.RAIL_WIDTH)
+                && !blocked(s, target, from.plus(way.times(far)), ALL);
+    }
+
+    // ---- Aim: the guns' soft lock ----
+
+    /**
      * Whether the soft lock is on: shots bend toward this target, and nothing is in the way. Missiles have no say in
      * it.
      */
     public boolean softLock(Ship s, int target) {
-        if (assist(s, target) < Gun.ALL[s.loadout.gun].assist * .2f) {
+        if (assist(s, target) < Gun.ALL[s.loadout.gun].assist * WORTH) {
             return false;
         }
-        return !hidden(s, target) && !blocked(s, target, intercept(s, target));
+        return !hidden(s, target) && !blocked(s, target, intercept(s, target), LOOSE);
     }
 
     /** How strongly the gun assist would pull a shot toward a target, 0 to ASSIST. */
@@ -396,7 +500,7 @@ public final class Targeting {
         int best = -1;
         float pull = 0;
         // The one with the box comes first.
-        if (alive(s.target) && (s.target < World.BODY_ID || world.bodies.get(s.target - World.BODY_ID).radius < 40)) {
+        if (alive(s.target) && bendsTo(s.target)) {
             pull = softLock(s, s.target) ? assist(s, s.target) : 0;
             if (pull > 0) {
                 best = s.target;
@@ -427,9 +531,19 @@ public final class Targeting {
         if (best < 0) {
             return f;
         }
-        // From the barrel, so both sides meet at the target.
-        return f.times(1 - pull)
-                .plus(intercept(s, best).minus(from).norm().times(pull))
+        return bent(s, from, intercept(s, best), pull);
+    }
+
+    /** Whether shots bend toward this at all. The big ones are easy enough to hit. */
+    private boolean bendsTo(int target) {
+        return target < World.BODY_ID || world.bodies.get(target - World.BODY_ID).radius < 40;
+    }
+
+    /** Straight ahead, bent toward a point. From the barrel, so both sides meet there. pull goes from 0 to 1. */
+    private static V3 bent(Ship s, V3 from, V3 at, float pull) {
+        return s.rot.forward()
+                .times(1 - pull)
+                .plus(at.minus(from).norm().times(pull))
                 .norm();
     }
 }

@@ -38,6 +38,7 @@ below are files in there. [Architecture](Architecture.md) explains how the parts
 | To change | Look in |
 |---|---|
 | How the stick feels | `game/Stick` |
+| What rests in menus to save battery | `game/Power` |
 | How tilting feels | `shapeTilt` in `game/Controls`, and `game/Tilt` for reading the phone |
 | Where the round buttons are | `place` in `game/Controls`. `game/Gauges` draws them. |
 | Shaking to roll | `jolt` in `game/Tilt` |

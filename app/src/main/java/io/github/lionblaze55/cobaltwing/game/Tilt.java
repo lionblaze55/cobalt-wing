@@ -71,6 +71,11 @@ public final class Tilt {
         }
     }
 
+    /** The readings stop here. Until there are new ones it steers straight, not the way the phone was held before. */
+    public void rest() {
+        have = false;
+    }
+
     public void center() {
         needCenter = true;
     }

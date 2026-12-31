@@ -24,8 +24,8 @@ final class MotionSensor implements SensorEventListener {
     private final float[] matrix = new float[9];
     /** When the motion sensor last spoke. */
     private volatile long felt;
-    /** False while the game is in the background. */
-    private volatile boolean awake;
+    /** Whether the game is in front, and whether it needs the sensors now. They only run when both are true. */
+    private volatile boolean awake, needed;
 
     MotionSensor(Activity activity) {
         this.activity = activity;
@@ -45,15 +45,18 @@ final class MotionSensor implements SensorEventListener {
 
     void resume() {
         awake = true;
-        felt = System.nanoTime();
         listen();
     }
 
     void pause() {
         awake = false;
-        if (motionSensor != null) {
-            sensors.unregisterListener(this);
-        }
+        listen();
+    }
+
+    /** See Platform.feelMotion. */
+    void need(boolean on) {
+        needed = on;
+        listen();
     }
 
     @Override
@@ -91,19 +94,24 @@ final class MotionSensor implements SensorEventListener {
             return null;
         }
         // Some phones let the motion sensor fall silent. Starting it again brings the steering back.
-        if (awake && System.nanoTime() - felt > 400000000L) {
+        if (awake && needed && System.nanoTime() - felt > 400000000L) {
             felt = System.nanoTime();
             activity.runOnUiThread(this::listen);
         }
         return tilt.read();
     }
 
-    /** Asks Android for the sensors, once more if it already had. */
+    /** Starts the sensors, once more if they already ran, or stops them while the game has no use for them. */
     private void listen() {
-        if (!awake || motionSensor == null) {
+        if (motionSensor == null) {
             return;
         }
         sensors.unregisterListener(this);
+        if (!awake || !needed) {
+            tilt.rest();
+            return;
+        }
+        felt = System.nanoTime();
         sensors.registerListener(this, motionSensor, 10000); // 100 times a second
         if (shakeSensor != null && shakeSensor != motionSensor) {
             sensors.registerListener(this, shakeSensor, SensorManager.SENSOR_DELAY_GAME);

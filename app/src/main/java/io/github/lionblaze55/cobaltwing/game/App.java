@@ -40,6 +40,7 @@ public final class App extends Part {
     final Hud hud = new Hud(this);
     final KillCam cams = new KillCam(this);
     final EndScreen end = new EndScreen(this);
+    final Power power = new Power(this);
 
     /** For the tests and the screenshots. The game itself never sets anything here. */
     public final Debug debug = new Debug(this);
@@ -151,6 +152,7 @@ public final class App extends Part {
             wasFlying = fly;
             plat.flying(fly);
         }
+        power.update();
     }
 
     /** A frame of any screen but the match itself. */

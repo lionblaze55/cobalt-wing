@@ -17,13 +17,16 @@ public final class Damage {
 
     // ---- Ships ----
 
-    /** Damage to a ship: the shield first, then the hull. by is the ship it came from, or -1 or CRASH. */
-    public void hurt(Ship s, float d, int by, boolean blast) {
+    /**
+     * Damage to a ship: the shield first, then the hull. by is the ship it came from, or -1 or CRASH. warhead: it was a
+     * missile, a torpedo or an explosion, which a Defense Matrix takes some of.
+     */
+    public void hurt(Ship s, float d, int by, boolean warhead) {
         if (!s.alive) {
             return;
         }
-        if (blast) {
-            d *= s.st.blastScale;
+        if (warhead) {
+            d *= s.st.warheadScale;
         }
         if (world.cfg.twist == Daily.GLASS && d < 1000) {
             d *= s.human ? 1.5f : 2;

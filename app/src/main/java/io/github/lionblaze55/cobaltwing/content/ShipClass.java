@@ -9,7 +9,7 @@ public final class ShipClass {
 
     public static final ShipClass[] ALL = {
         new ShipClass("DART", "Gives up heavy weapons and shields for speed and agility.")
-                .toughness(70, 60)
+                .toughness(78, 68)
                 .flight(165, 1.5f, 3.4f)
                 .carries(2, 1, 2)
                 .shape(0, new float[][] {{-2.2f, -1.1f, -8}, {2.2f, -1.1f, -8}}),
@@ -19,13 +19,13 @@ public final class ShipClass {
                 .carries(2, 2, 2)
                 .shape(3, new float[][] {{-1.3f, -.5f, -8}, {1.3f, -.5f, -8}}),
         new ShipClass("BROADSIDE", "A bigger reactor powers double the pulse lasers.")
-                .toughness(110, 85)
+                .toughness(95, 72)
                 .flight(136, 1.2f, 2.9f)
                 .carries(4, 1, 2)
                 .shape(5, new float[][] {{-3.5f, 1.64f, -8}, {3.5f, 1.64f, -8}, {-3.5f, .96f, -8}, {3.5f, .96f, -8}}),
         new ShipClass("BULWARK", "Extra shield generators. Takes far more punishment.")
                 .toughness(150, 180)
-                .flight(118, 1f, 2.6f)
+                .flight(122, 1.05f, 2.6f)
                 .carries(2, 1, 3)
                 .shape(2, new float[][] {{-.95f, -.52f, -8}, {.95f, -.52f, -8}}),
         // The Hollow.

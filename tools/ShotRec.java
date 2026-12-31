@@ -71,6 +71,26 @@ public class ShotRec {
         @Override
         public void recenterTilt() {}
 
+        /** What the game last said it needs. */
+        public int fps;
+
+        public boolean lit, feeling;
+
+        @Override
+        public void pace(int fps) {
+            this.fps = fps;
+        }
+
+        @Override
+        public void keepScreenOn(boolean on) {
+            lit = on;
+        }
+
+        @Override
+        public void feelMotion(boolean on) {
+            feeling = on;
+        }
+
         @Override
         public boolean consumeShake() {
             return false;
@@ -677,6 +697,11 @@ public class ShotRec {
                 }
             }
             shot("b" + view + "_perfect");
+            for (int i = 0; i < 40; i++) {
+                e.pos.set(me.pos.plus(me.rot.forward().times(260)).plus(new V3(0, 3, 0)));
+                app.frame(1 / 60f);
+            }
+            shot("b" + view + "_late");
             app.touchEvent(2, 9, (plat.sensor ? 62 : bx) * W / vw(), (plat.sensor ? vh() - 62 : by) * W / vw());
             run(4);
             shot("b" + view + "_fired");

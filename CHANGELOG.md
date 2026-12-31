@@ -1,5 +1,37 @@
 # Changelog
 
+## 0.17.3
+
+- **Green means on target.** The box ahead of your target used to turn green as soon as your shots bent toward it, and many
+  of those were never going to hit, above all from far away. Now it is green when a shot fired at that moment is on course.
+  It can still miss if the target turns away. Your shots bend just as much as before.
+- **The railgun says the same.** While it charges, the box sits right on your target and is green when your aim is good. The
+  ring is thin and shows the charge: blue while it fills, bright green for full damage, and dim once that moment has
+  passed. Both green means fire.
+- **The railgun marks whoever you point at** while it charges. Before, it could hold on to an enemy off to the side.
+- The four lines that closed in on the crosshair while the railgun charged are gone. The ring shows the same thing.
+- **A touch of aim help for the railgun:** a slug turns by up to half a degree if that is enough to hit your target.
+  Computer pilots don't get it.
+- **Less battery:** menus draw at most about 60 times a second and a paused match 30, unless you touch it. The motion
+  sensors only run while you fly with tilt. The screen can switch itself off in menus, but not in flight or in a lobby.
+  With the sound at zero, no sound is worked out. Flying is as smooth as before.
+- **Balance:** every ship, gun, missile, module and survival upgrade was compared in thousands of simulated fights, and
+  what stood out was brought closer to the rest. The Talon, the pulse cannon, homing missiles and how fast anything locks
+  are as before. So is the railgun, apart from its aim.
+  - **Ships:** the Dart is tougher (hull 70 to 78, shield 60 to 68). The Bulwark is a little faster and turns 5% faster.
+    The Broadside, with its four guns, is less tough (hull 110 to 95, shield 85 to 72).
+  - **Guns:** beam laser 26 to 20 damage, lance laser 85 to 68, scatter gun 6 to 7 for each bolt.
+  - **Anti-matter missile:** its own blast no longer hurts the ship it hit a second time, and it takes 25 s to reload
+    instead of 20. Torpedoes don't hit a ship twice either. Against stations and turrets nothing changes.
+  - **Cloaking device:** shooting ends it. It lasts 4 s instead of 6, and is ready again after 30 s instead of 20.
+  - **Defense matrix:** takes 40% off every missile hit. Before, it took 25% off blasts only, so homing missiles got
+    through in full. Rolls come back faster too.
+  - **Armor plate** gives 50% more hull instead of 40%. The **afterburner** has a little more boost and refills faster.
+  - **Shield generator** gives 40% more shield instead of 45%, and its recharge is a little slower. A **shield battery**
+    gives back 65% of the shield each time instead of all of it.
+  - **Survival upgrades:** Rapid Fire 18% to 20%, Bigger Shield 25% to 20%.
+- In a multiplayer match, all phones should have the same version.
+
 ## 0.17.2
 
 - **Tilt steering works on tablets.** Many tablets count landscape as upright, and the game took that for a hard turn to

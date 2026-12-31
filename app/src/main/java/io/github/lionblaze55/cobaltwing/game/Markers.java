@@ -130,10 +130,7 @@ final class Markers extends Part {
             String what = me.loadout.secondary == Secondary.RAIL ? "SLUG IN " : "MISSILE IN ";
             ui.text(what + wait, x, y + r + 5, 6, Ui.AMBER, .9f, 1);
         }
-        // The railgun needs no lead: aim straight at them.
-        if (me.charge <= 0) {
-            leadBox(!covered);
-        }
+        aimBox(!covered);
     }
 
     /** Name, distance and how much is left. */
@@ -150,14 +147,19 @@ final class Markers extends Part {
         }
     }
 
-    /** Where to point so that a bolt fired now meets the target. Green while the soft lock is on. */
-    private void leadBox(boolean open) {
-        V3 lead = world.targeting.intercept(me, me.target);
-        float[] p = lead == null ? null : scene.camera.project(lead);
+    /**
+     * Where to point: ahead of the target for the guns, and straight at it for a railgun that is charging. Green while a
+     * shot would hit, if the target flies on like that.
+     */
+    private void aimBox(boolean open) {
+        boolean rail = me.charge > 0;
+        V3 at = rail ? world.targeting.pos(me.target) : world.targeting.intercept(me, me.target);
+        float[] p = at == null ? null : scene.camera.project(at);
         if (p != null && p[2] > 1) {
-            boolean helped = open && world.targeting.softLock(me, me.target);
-            float w = helped ? 1.8f : 1.2f;
-            ui.box(p[0] * ui.w - 6, p[1] * ui.h - 6, 12, 12, w, helped ? Ui.GREEN : Ui.AMBER, 1);
+            boolean hits = open
+                    && (rail ? world.targeting.railOnCourse(me, me.target) : world.targeting.onCourse(me, me.target));
+            float w = hits ? 1.8f : 1.2f;
+            ui.box(p[0] * ui.w - 6, p[1] * ui.h - 6, 12, 12, w, hits ? Ui.GREEN : Ui.AMBER, 1);
         }
     }
 

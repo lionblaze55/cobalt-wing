@@ -13,9 +13,9 @@ public record Perk(String name, String info, int max) {
             REGEN = 8;
 
     public static final Perk[] ALL = {
-        new Perk("RAPID FIRE", "Guns fire 18% faster.", 3),
+        new Perk("RAPID FIRE", "Guns fire 20% faster.", 3),
         new Perk("HEAVY ROUNDS", "Guns hit 20% harder.", 3),
-        new Perk("BIGGER SHIELD", "25% more shield.", 3),
+        new Perk("BIGGER SHIELD", "20% more shield.", 3),
         new Perk("PLATING", "25% more hull, and a full repair now.", 3),
         new Perk("MAGAZINE", "50% more missiles, and a refill now.", 2),
         new Perk("TWIN RACK", "Missiles launch in pairs. Railguns hit 50% harder.", 1),

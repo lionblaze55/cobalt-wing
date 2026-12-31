@@ -50,9 +50,9 @@ final class Menus extends Part {
                     {
                         {
                             "GUNS",
-                            "Aim at the box ahead of the target. When it turns green, your shots bend toward it. Fire"
-                                + " in bursts: guns overheat. If they do, lift and tap GUN as the needle crosses the"
-                                + " green to reset them. You get one try."
+                            "Aim at the box ahead of the target. Green means you are on target. Fire in bursts:"
+                                    + " guns overheat. If they do, lift and tap GUN as the needle crosses the"
+                                    + " green to reset them. You get one try."
                         },
                         {
                             "MISSILES",

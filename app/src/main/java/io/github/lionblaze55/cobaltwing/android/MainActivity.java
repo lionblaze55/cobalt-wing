@@ -56,7 +56,6 @@ public final class MainActivity extends Activity implements Platform, GLSurfaceV
     @Override
     protected void onCreate(Bundle saved) {
         super.onCreate(saved);
-        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         motion = new MotionSensor(this);
         vibrator = (Vibrator) getSystemService(Context.VIBRATOR_SERVICE);
         wifi = new WifiDirect(this);
@@ -82,6 +81,7 @@ public final class MainActivity extends Activity implements Platform, GLSurfaceV
         view.onResume();
         hideSystemBars();
         motion.resume();
+        refresh.resume();
         wifi.resume();
         sound.start();
         lastFrame = 0;
@@ -93,6 +93,7 @@ public final class MainActivity extends Activity implements Platform, GLSurfaceV
         view.queueEvent(() -> app.onPause());
         view.onPause();
         motion.pause();
+        refresh.pause();
         wifi.pause();
         sound.stop();
     }
@@ -180,6 +181,16 @@ public final class MainActivity extends Activity implements Platform, GLSurfaceV
         refresh.set(high);
     }
 
+    @Override
+    public void pace(int fps) {
+        refresh.pace(fps);
+    }
+
+    @Override
+    public void keepScreenOn(boolean on) {
+        runOnUiThread(() -> view.setKeepScreenOn(on));
+    }
+
     // ---- Touch ----
 
     @Override
@@ -212,6 +223,11 @@ public final class MainActivity extends Activity implements Platform, GLSurfaceV
     }
 
     // ---- Motion ----
+
+    @Override
+    public void feelMotion(boolean on) {
+        runOnUiThread(() -> motion.need(on));
+    }
 
     @Override
     public float[] tilt() {
