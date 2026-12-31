@@ -155,6 +155,7 @@ public final class Scene {
                     rolls.start(e.a, e.b == 1 ? 1 : -1);
                     particles.flares(e.x, e.y, e.z);
                 }
+                case Event.RAIL -> railTrails.add(new RailTrail(e, fxClock));
                 case Event.LIGHTNING -> lightning = 1;
                 default -> {}
             }
@@ -428,6 +429,7 @@ public final class Scene {
         }
         drawBolts(w);
         drawMissiles(w);
+        drawRails(w, me);
         particles.draw();
         for (int i = 0; i < w.bodies.size(); i++) {
             Body b = w.bodies.get(i);
@@ -468,10 +470,15 @@ public final class Scene {
         for (int i = 0; i < w.bolts.size(); i++) {
             Bolt b = w.bolts.get(i);
             float r, g, bl;
+            boolean lance = b.kind == Gun.LANCE;
             if (b.team == 1) {
                 r = 1.5f;
                 g = .28f;
                 bl = .22f;
+            } else if (lance) {
+                r = 1.2f;
+                g = .75f;
+                bl = 1.7f;
             } else if (b.kind == Gun.BEAM) {
                 r = .55f;
                 g = 1.1f;
@@ -481,9 +488,102 @@ public final class Scene {
                 g = 1.25f;
                 bl = .65f;
             }
-            float trail = b.kind == Gun.BEAM ? 26 : 13, sp = b.vel.len();
+            float sp = b.vel.len();
+            // The lance draws a long line, but never one that starts behind its gun.
+            float trail =
+                    lance ? Math.min(130, sp * (Gun.ALL[Gun.LANCE].life - b.life) + 4) : b.kind == Gun.BEAM ? 26 : 13;
             tail.set(b.pos.x - b.vel.x / sp * trail, b.pos.y - b.vel.y / sp * trail, b.pos.z - b.vel.z / sp * trail);
-            glow.beam(tail, b.pos, b.kind == Gun.BEAM ? 1.3f : 1.1f, r, g, bl, 1);
+            glow.beam(tail, b.pos, lance ? 1.35f : b.kind == Gun.BEAM ? 1.3f : 1.1f, r, g, bl, 1);
+        }
+    }
+
+    /** Where a slug has just been: a hot line that fades, with rings that widen around it. */
+    private static final class RailTrail {
+        final V3 from, way;
+        final float length;
+        final boolean perfect;
+        final int by;
+        final float born;
+
+        RailTrail(Event e, float now) {
+            born = now;
+            from = new V3(e.x, e.y, e.z);
+            length = Math.max(1, new V3(e.vx, e.vy, e.vz).len());
+            way = new V3(e.vx, e.vy, e.vz).times(1 / length);
+            perfect = e.b == 1;
+            by = e.a;
+        }
+    }
+
+    private static final float RAIL_FADE = .9f;
+
+    private final ArrayList<RailTrail> railTrails = new ArrayList<>();
+
+    private void drawRails(World w, Ship me) {
+        for (int i = railTrails.size() - 1; i >= 0; i--) {
+            RailTrail t = railTrails.get(i);
+            float age = fxClock - t.born;
+            if (age < 0 || age > RAIL_FADE) {
+                railTrails.remove(i);
+                continue;
+            }
+            boolean red = t.by >= 0 && t.by < w.ships.size() && w.ships.get(t.by).team == 1;
+            float k = 1 - age / RAIL_FADE, hot = Math.max(0, 1 - age * 6);
+            float r = red ? 1.5f : t.perfect ? .5f : .35f,
+                    g = red ? .4f : t.perfect ? 1.5f : .8f,
+                    b = red ? .25f : t.perfect ? .9f : 1.6f;
+            // The shooter flies along its own trail. What is right in front of the eye would fill the screen.
+            float along = camera.pos.minus(t.from).dot(t.way);
+            boolean inside = camera.pos.dist(t.from.plus(t.way.times(along))) < 14;
+            float near = inside ? Math.max(0, along + 11) : 0, wide = inside ? .6f : 1;
+            if (near > t.length - 30) {
+                continue;
+            }
+            V3 from = t.from.plus(t.way.times(near)), to = t.from.plus(t.way.times(t.length));
+            // It fades in where it would otherwise begin with a hard edge.
+            for (int part = inside ? 0 : 2; part < 3; part++) {
+                V3 end = part == 2 ? to : from.plus(t.way.times(9 + part * 9));
+                float a = k * k * (part == 0 ? .2f : part == 1 ? .55f : 1);
+                glow.beam(from, end, (.5f + 1.6f * hot) * wide, r + hot, g + hot, b + hot, a);
+                glow.beam(from, end, (2.4f + 3 * hot) * wide, r, g, b, .35f * a);
+                from = end;
+            }
+            // Any two directions across it will do.
+            V3
+                    side =
+                            t.way.cross(Math.abs(t.way.y) < .9f ? new V3(0, 1, 0) : new V3(1, 0, 0))
+                                    .norm(),
+                    up = side.cross(t.way);
+            for (float d = 24; d < Math.min(t.length, 700); d += 24 + d * .05f) {
+                float close = Math.min(1, (d - along) / 90);
+                if (inside && close <= .2f) {
+                    continue;
+                }
+                glow.ring(
+                        t.from.x + t.way.x * d,
+                        t.from.y + t.way.y * d,
+                        t.from.z + t.way.z * d,
+                        side,
+                        up,
+                        1.2f + age * 7,
+                        .3f,
+                        r,
+                        g,
+                        b,
+                        .7f * k * k * (inside ? close : 1),
+                        12);
+            }
+        }
+        // The glow at the nose of a ship that is charging. From inside your own you have the gauge.
+        for (Ship s : w.ships) {
+            if (s.charge <= 0 || !s.alive || s.cloaked() || camera.inside && s.id == camera.shipId) {
+                continue;
+            }
+            float k = Math.min(1, s.charge), flicker = .8f + .2f * (float) Math.sin(fxClock * 40);
+            V3 p = s.pos.plus(s.rot.rot(0, -.8f, -7));
+            boolean red = s.team == 1;
+            glow.sprite(
+                    p.x, p.y, p.z, (1 + 3.2f * k) * flicker, red ? 1.5f : .5f, red ? .5f : .9f, red ? .3f : 1.6f, k);
         }
     }
 

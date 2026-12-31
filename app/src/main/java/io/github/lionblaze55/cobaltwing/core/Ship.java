@@ -20,6 +20,50 @@ public final class Ship {
 
     public int perkWave, twist;
 
+    /** true rolls and pulls, false banks to turn. */
+    public boolean fighter;
+
+    /**
+     * How many ticks old the picture is that its pilot sees, on another phone. The host judges their shots by it, or
+     * they would have to aim ahead of what is on their screen.
+     */
+    public int behind;
+
+    /** Flown from another phone. */
+    public boolean remote;
+
+    /** The most the host makes up for: a third of a second. */
+    public static final int MOST_BEHIND = 20;
+
+    private final V3[] track = new V3[MOST_BEHIND + 1];
+    private int newest;
+
+    {
+        for (int i = 0; i < track.length; i++) {
+            track[i] = new V3();
+        }
+    }
+
+    /** Remembers where it is now, once a tick. */
+    void remember() {
+        newest = (newest + 1) % track.length;
+        track[newest].set(pos);
+    }
+
+    /** It has only just appeared here. */
+    void forget() {
+        for (V3 v : track) {
+            v.set(pos);
+        }
+    }
+
+    /** Where this ship is on the screen of the one who shoots at it. */
+    V3 seenBy(Ship shooter) {
+        return shooter == null || shooter.behind <= 0
+                ? pos
+                : track[(newest - Math.min(shooter.behind, MOST_BEHIND) + track.length) % track.length];
+    }
+
     // ---- Where it is ----
     public final V3 pos = new V3(), vel = new V3();
     public final Quat rot = new Quat();
@@ -66,6 +110,9 @@ public final class Ship {
     /** Which way it rolls: 1 right, -1 left. */
     public float rollDir = 1;
 
+    /** Seconds its railgun has been charging. */
+    public float charge;
+
     public int ammo, evades, batteries;
     /** Which gun fires next. */
     public int side;
@@ -85,6 +132,19 @@ public final class Ship {
     public int kills, deaths, shots, hits, bestStreak, killsThisLife;
     /** Damage done, and flags captured or seconds on the hill. */
     public float dealt, goals;
+    /** Shot down by whom last and how often, times it flew into something, and rams. Missiles that hit and were shaken. */
+    public final int[] downedBy = new int[MatchSetup.MAX_SHIPS];
+
+    public int crashes, rams, missileHits, shaken, rolls;
+    /** Railgun shots, those that hit, and the farthest hit with any gun. */
+    public int rails, railHits;
+
+    public float farthest, boosted;
+    /** What the table says about it (see Remark). */
+    public Remark remark = Remark.NONE;
+
+    public int remarkN, remarkWho;
+
     /** Kills in a row, and the seconds left to add to them. */
     public int streak;
 
@@ -108,7 +168,7 @@ public final class Ship {
     public final V3 seenVel = new V3();
 
     public void refit() {
-        st = new Stats(loadout, perks, twist);
+        st = new Stats(loadout, perks, twist, fighter);
     }
 
     /** The name shown to players. Aces get one of their own. */
@@ -122,6 +182,7 @@ public final class Ship {
 
     public void setLoadout(Loadout l) {
         loadout = l;
+        fighter = in.wantsFighter(l);
         refit();
     }
 }

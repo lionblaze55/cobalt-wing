@@ -14,7 +14,9 @@ take some damage. At a shallow angle you slide along it. Shots and missiles stop
 
 **Touch stick:** choose it in Settings. Put a thumb down on the left half of the screen
 and drag. The stick appears where you touch and stays there until you lift your thumb, however far you slide.
-Sensitivity sets how far the thumb travels for a full turn.
+Until then it is invisible. Its size can be set from 50% to 200%, and the edge of the ring is always a full turn, so a
+bigger stick gives finer aim and a smaller one needs less movement. Sensitivity above 100% reaches the full turn before
+the edge, and below 100% it makes the middle gentler.
 
 Up/down and left/right can each be inverted in Settings. Tilt and the stick each
 remember their own choice, so the rows show whichever one you are using.
@@ -65,8 +67,12 @@ others hold off for a while: 25 seconds on Cadet, 16 on Pilot and 9 on Ace.
 
 ## Interceptors and fighters
 
-Each ship can fly either way. Choose in the hangar or on the mission briefing.
+Each ship can fly either way. The hangar and the mission briefing set how you start. To change in flight, tap the button at
+the top left that says INTERCEPTOR or FIGHTER.
 
 - **Interceptor:** bank to turn. The horizon stays level, so you always know which way is up. Pull right over the top
   to loop. Let go and the ship rolls itself level again.
 - **Fighter:** roll until the enemy is above you, then pull back toward them. It's harder, but turns 20% faster.
+
+The change is instant. Going to fighter moves nothing until you steer, and going back to interceptor rolls the ship level.
+Only you see and hear it. Computer pilots stay the way they start.

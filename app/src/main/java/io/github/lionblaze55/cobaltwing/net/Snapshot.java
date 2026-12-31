@@ -9,6 +9,7 @@ import io.github.lionblaze55.cobaltwing.core.Loadout;
 import io.github.lionblaze55.cobaltwing.core.MatchSetup;
 import io.github.lionblaze55.cobaltwing.core.Missile;
 import io.github.lionblaze55.cobaltwing.core.Quat;
+import io.github.lionblaze55.cobaltwing.core.Remark;
 import io.github.lionblaze55.cobaltwing.core.Secondary;
 import io.github.lionblaze55.cobaltwing.core.Ship;
 import io.github.lionblaze55.cobaltwing.core.V3;
@@ -28,6 +29,7 @@ final class Snapshot {
     /** A new match counts its events from the start. */
     void reset() {
         lastEvent = 0;
+        tick = 0;
     }
 
     static void write(ByteBuffer b, World w) {
@@ -64,8 +66,11 @@ final class Snapshot {
         writeEvents(b, w);
     }
 
+    /** The host's clock when the last one was sent. */
+    int tick;
+
     void read(ByteBuffer b, World w, int myShip) {
-        b.getInt();
+        tick = b.getInt();
         w.state = b.get();
         w.score[0] = b.getShort();
         w.score[1] = b.getShort();
@@ -112,7 +117,7 @@ final class Snapshot {
                 .put((byte) Math.ceil(s.ventT * 25));
         b.putShort((short) s.target).put((byte) (s.lockT * 100));
         b.putShort((short) s.kills).putShort((short) s.deaths).put((byte) (s.respawnT * 10));
-        b.put((byte) Math.max(0, s.cloakCd));
+        b.put((byte) Math.max(0, s.cloakCd)).put((byte) Math.min(100, s.charge * 50));
     }
 
     private static void readShip(ByteBuffer b, World w, int myShip) {
@@ -131,7 +136,7 @@ final class Snapshot {
         float lock = b.get() / 100f;
         int kills = b.getShort(), deaths = b.getShort();
         float respawn = (b.get() & 255) / 10f;
-        float cloakCd = b.get();
+        float cloakCd = b.get(), charge = b.get() / 50f;
         if (s == null) {
             return;
         }
@@ -165,6 +170,9 @@ final class Snapshot {
         s.deaths = deaths;
         s.respawnT = respawn;
         s.cloakCd = cloakCd;
+        if (id != myShip || !s.alive) {
+            s.charge = charge;
+        }
         s.netPos.set(x, y, z);
         s.netVel.set(vx, vy, vz);
         s.netRot.set(q);
@@ -377,21 +385,27 @@ final class Snapshot {
                         .putInt(s.shots)
                         .putInt(s.hits)
                         .put((byte) s.bestStreak)
-                        .putShort((short) s.goals);
+                        .putShort((short) s.goals)
+                        .put((byte) s.remark.ordinal())
+                        .putShort((short) s.remarkN)
+                        .put((byte) s.remarkWho);
             }
         }
         b.put(at, (byte) n);
     }
 
     static void readRecords(ByteBuffer b, World world) {
-        int n = b.get() & 255;
-        for (int i = 0; i < n; i++) {
+        int pilots = b.get() & 255;
+        for (int i = 0; i < pilots; i++) {
             int id = b.get() & 255,
                     dealt = b.getInt(),
                     shots = b.getInt(),
                     hits = b.getInt(),
                     best = b.get(),
-                    goals = b.getShort();
+                    goals = b.getShort(),
+                    remark = b.get(),
+                    n = b.getShort(),
+                    who = b.get();
             if (id >= world.ships.size()) {
                 continue;
             }
@@ -401,6 +415,10 @@ final class Snapshot {
             s.hits = hits;
             s.bestStreak = best;
             s.goals = goals;
+            Remark[] all = Remark.values();
+            s.remark = remark >= 0 && remark < all.length ? all[remark] : Remark.NONE;
+            s.remarkN = n;
+            s.remarkWho = who;
         }
     }
 }

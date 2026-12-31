@@ -224,7 +224,8 @@ public final class Targeting {
      * carry the ship's own speed, so only the difference between the two matters.
      */
     public V3 intercept(Ship s, int target) {
-        V3 r = pos(target).minus(s.pos), v = vel(target).minus(s.vel);
+        V3 r = (target < World.BODY_ID ? world.ships.get(target).seenBy(s) : pos(target)).minus(s.pos),
+                v = vel(target).minus(s.vel);
         float sp = Gun.ALL[s.loadout.gun].speed, a = v.dot(v) - sp * sp, b = 2 * r.dot(v), c = r.dot(r);
         if (a > -1) {
             return null;

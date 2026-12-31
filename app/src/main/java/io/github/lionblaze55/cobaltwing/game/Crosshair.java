@@ -1,6 +1,7 @@
 package io.github.lionblaze55.cobaltwing.game;
 
 import io.github.lionblaze55.cobaltwing.core.Gun;
+import io.github.lionblaze55.cobaltwing.core.Secondary;
 import io.github.lionblaze55.cobaltwing.core.Targeting;
 import io.github.lionblaze55.cobaltwing.core.V3;
 import io.github.lionblaze55.cobaltwing.core.Weapons;
@@ -98,6 +99,7 @@ final class Crosshair extends Part {
         ui.line(x + 3, y, x + 9, y, 1.1f, Ui.INK, .9f);
         ui.line(x, y - 9, x, y - 3, 1.1f, Ui.INK, .9f);
         ui.line(x, y + 3, x, y + 9, 1.1f, Ui.INK, .9f);
+        railGauge(x, y);
         // Hit marker: four ticks snap in around the crosshair when a shot lands, red on a kill.
         if (hitMark > 0) {
             hitMark -= dt;
@@ -114,6 +116,31 @@ final class Crosshair extends Part {
                         kill ? Ui.RED : 0xFFFFFF,
                         a);
             }
+        }
+    }
+
+    /** The railgun charging: a ring closes around the crosshair, turns green for a perfect shot, then stays white. */
+    private void railGauge(float x, float y) {
+        if (me.charge <= 0) {
+            return;
+        }
+        float full = Math.min(1, me.charge / Secondary.CHARGE), pi = (float) Math.PI;
+        boolean perfect = Weapons.isPerfect(me);
+        ui.circle(x, y, 19, 1, Ui.INK, .3f);
+        ui.arc(
+                x,
+                y,
+                19,
+                -pi / 2,
+                -pi / 2 + 2 * pi * full,
+                perfect ? 5 : full < 1 ? 2.4f : 3,
+                perfect ? Ui.GREEN : full < 1 ? Ui.COBALT : 0xFFFFFF,
+                1);
+        // Four marks run in with it, to feel the moment coming.
+        float far = 19 + 16 * (1 - full);
+        for (int i = 0; i < 4 && full < 1; i++) {
+            float c = (float) Math.cos(i * pi / 2 + pi / 4), s = (float) Math.sin(i * pi / 2 + pi / 4);
+            ui.line(x + c * far, y + s * far, x + c * (far + 6), y + s * (far + 6), 1.6f, Ui.INK, .4f + .6f * full);
         }
     }
 

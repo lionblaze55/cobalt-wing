@@ -18,6 +18,7 @@ Every ship, gun, missile and module is available from the start; paint is earned
 | Pulse cannon | A fast all-rounder. Easy to land hits with. | 3.4 s | 2.6 s | 3 s | 0.4 s |
 | Beam laser | Slow, heavy shots that arrive almost at once. | 3 s | 3.2 s | 3.8 s | 0.3 s |
 | Scatter gun | Three bolts per shot, at short range. | 2.4 s | 1.7 s | 2.4 s | 0.4 s |
+| Lance laser | One heavy shot (85) every 2 seconds, nearly instant, up to 1,600 m. Almost no aim assist, and it has to pass closer to a ship than other shots do. | Four shots | 3.5 s | 3.6 s | 0.3 s |
 
 **Gun assist:** the box ahead of your target shows where to aim, and it leads a turning target too. When your crosshair is
 within a few degrees of it, the box turns green and your shots bend up to half of the way toward it. The closer you aim,
@@ -46,11 +47,30 @@ pilots try to swerve away, and the light ships are good at it. Teammates only bu
 |---|---|---|---|
 | Homing missile | 4 | 10 s | Locks in under a second. |
 | Anti-matter missile | 2 | 20 s | A huge hit, but takes twice as long to lock. |
-| Fusion torpedo | 2 | 15 s | No lock. A big blast for frigates and stations. |
+| Siege torpedo | 2 | 15 s | No lock and slow. A big blast that does double damage to anything that isn't a ship: turrets, frigates, stations and dreadnoughts. |
+| Railgun | 2 | 12 s | No lock. Hold to charge, let go to fire. |
 
 Used missiles come back one at a time. The ring on the missile button shows how far along the next one is, and
 shooting an enemy down gives you one right away. With none left you can't lock, and the time to the next one shows under
 your target.
+
+## Railgun
+
+Hold the missile button and a ring closes around the crosshair in one second. Let go to fire. The slug arrives at once,
+so aim straight at the enemy, not ahead of them. It goes through every ship in the line until it meets something solid,
+as far as 1,600 m.
+
+- **On time:** for half a second the ring is green. Let go then and the slug does 180 damage.
+- **Late:** 120 damage. You can hold a charge for as long as you like.
+- **Early:** nothing is fired, and it costs nothing.
+
+Your guns rest while it charges, there is no aim assist, and you carry two slugs for each pylon. Shooting someone down
+gives one back at once. If you hear coils ticking and you aren't charging, someone has a railgun pointed at you.
+
+## Saved loadouts
+
+**SAVED LOADOUTS** at the top of the hangar keeps up to five for each ship. Save what is fitted under a name, tap one to
+fit it, and rename or delete it there. The button shows the name of the one you are flying.
 
 ## Modules
 

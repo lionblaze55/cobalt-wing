@@ -39,10 +39,10 @@ public final class Loadout {
         if (ship < 0 || ship >= ShipClass.ALL.length) {
             ship = 1;
         }
-        if (gun < 0 || gun > 2) {
+        if (gun < 0 || gun >= Gun.ALL.length) {
             gun = 0;
         }
-        if (secondary < 0 || secondary > 2) {
+        if (secondary < 0 || secondary >= Secondary.ALL.length) {
             secondary = 0;
         }
         if (paint < 0 || paint >= PaintJob.ALL.length) {

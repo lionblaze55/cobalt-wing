@@ -21,8 +21,10 @@ public final class Mission {
                 .in(Env.ORBIT)
                 .objective(FREE)
                 .tips(
-                        "Tilt or use the stick to steer. Slide the gauge on the right to change speed.",
-                        "Slower speeds turn tighter. Try both flight models from the briefing screen.",
+                        "Tilt to steer, or drag on the left half of the screen if you use the stick. The gauge on the"
+                                + " right is your speed.",
+                        "Slower speeds turn tighter. Tap the button under the view, top left, to change between"
+                                + " interceptor and fighter.",
                         "A grid marks the edge of the combat zone. It is solid and flying into it hurts, so turn the"
                                 + " way the arrow points."),
         new Mission(

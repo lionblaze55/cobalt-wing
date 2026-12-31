@@ -13,7 +13,7 @@ router, a server or the internet.
 
 Phones on the same Wi-Fi network or hotspot find each other too, and show up as "same network" in the list.
 
-Everyone needs 0.14.2 or later: it changed how fast shots fly, so it can't join older versions.
+Everyone needs 0.17.0 or later: ships can change how they fly in flight, so it can't join older versions.
 
 ## The lobby
 
@@ -53,6 +53,7 @@ A bot takes over their ship. If the host leaves, the match ends. Guests can also
 ## After the match
 
 The score sheet lists every pilot's kills, losses, damage, share of shots that hit and best streak, which is the most kills without being shot down.
+Under each name is one line about their match, such as who they shot down most, the longest hit or the best aim.
 
 Tap **Rematch** to vote for another round with the same mode, arena and ships. The Rematch column shows who is in. It
 starts right away once everyone has voted, or after ten seconds if more than half have. Bots don't vote. To change ships or

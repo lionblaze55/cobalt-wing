@@ -14,11 +14,26 @@ public final class Input {
     public float pitch, roll, throttle = 0.7f;
     public int buttons, prev;
 
+    /** Whether to fly as an interceptor or a fighter. A pilot can change it in flight. */
+    public static final int AS_SET_UP = 0, INTERCEPTOR = 1, FIGHTER = 2;
+
+    public int flight = AS_SET_UP;
+
     /** The survival upgrade picked (1 to 3), and the wave it was offered after. */
     public int pick, pickWave;
 
     /** How long ago the missile and roll buttons were pressed. A press just too early still counts. */
     float missileAsk = 9, evadeAsk = 9;
+
+    /**
+     * From another phone: how long its railgun had charged when the thumb came up, or 0 if it gave up. Its own phone
+     * times that, so that a slow connection can't spoil a perfect shot.
+     */
+    public float released;
+
+    boolean wantsFighter(Loadout l) {
+        return flight == AS_SET_UP ? l.fighter : flight == FIGHTER;
+    }
 
     public boolean pressed(int b) {
         return (buttons & b) != 0 && (prev & b) == 0;

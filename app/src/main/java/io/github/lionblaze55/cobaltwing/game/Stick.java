@@ -11,8 +11,8 @@ import io.github.lionblaze55.cobaltwing.render.Ui;
 final class Stick extends Part {
     /** The part of the travel around the middle that does nothing, and the slant that still counts as straight. */
     private static final float DEAD = .08f, STRAIGHT = .12f;
-    /** The pause and view buttons are above this. */
-    private static final float TOP_ROW = 66;
+    /** The buttons are in the top left corner, down to here, and along the top. */
+    private static final float CORNER_W = 128, CORNER_H = 94, TOP_ROW = 40;
 
     /** What it asks for, from -1 to 1. */
     float roll, pitch;
@@ -33,9 +33,9 @@ final class Stick extends Part {
         roll = pitch = 0;
     }
 
-    /** How far the thumb travels for a full turn. Sensitivity shortens it; it never caps the turn. */
-    private float travel() {
-        return V3.clamp(52 / prefs.sensitivity, 30, 104);
+    /** The size of the ring. Its edge is always a full turn. */
+    private float radius() {
+        return 52 * prefs.stickSize;
     }
 
     void update() {
@@ -49,7 +49,7 @@ final class Stick extends Part {
             }
             float moved = (float) Math.hypot(t.x - t.sx, t.y - t.sy);
             // On a button or an upgrade card a touch is a tap, until it turns into a drag.
-            boolean tap = t.sy <= TOP_ROW || app.hud.cards.under(t.sx, t.sy);
+            boolean tap = t.sy <= (t.sx < CORNER_W ? CORNER_H : TOP_ROW) || app.hud.cards.under(t.sx, t.sy);
             if (t.job != Touch.Job.STICK && tap && moved < 12) {
                 continue;
             }
@@ -66,17 +66,20 @@ final class Stick extends Part {
     }
 
     private void steer(float dx, float dy) {
+        // Above 100%, sensitivity brings the full turn in from the ring's edge. Below, it makes the middle gentler.
+        float quick = Math.max(1, prefs.sensitivity), gentle = Math.min(1, prefs.sensitivity);
         // Near an edge of the screen the travel to that side shrinks to the room there is, so a full turn is always in
         // reach.
-        float full = travel();
+        float full = radius() / quick;
         float u = dx / (dx < 0 ? V3.clamp(thumb.sx - 6, 8, full) : full);
         float v = dy / (dy > 0 ? V3.clamp(ui.h - 6 - thumb.sy, 8, full) : full);
-        float length = (float) Math.hypot(u, v);
+        float length = Math.min(1, (float) Math.hypot(u, v));
+        length *= gentle + (1 - gentle) * length * length;
         if (length < DEAD) {
             return;
         }
         // Fine aim near the middle, full turn at the rim.
-        float a = (Math.min(1, length) - DEAD) / (1 - DEAD);
+        float a = (length - DEAD) / (1 - DEAD);
         a *= .55f + .45f * a;
         // Diagonals reach full deflection on both axes at the rim, like any other direction.
         float big = Math.max(Math.abs(u), Math.abs(v));
@@ -89,23 +92,24 @@ final class Stick extends Part {
         return Math.signum(v) * Math.max(0, (Math.abs(v) - STRAIGHT) / (1 - STRAIGHT));
     }
 
-    /** A ring the size of its travel, and a knob under the thumb. At rest it waits in the corner, faintly. */
+    /** Shows only while a thumb is on it. */
     void draw() {
-        float r = travel(), x = r + 36, y = ui.h - r - 36, dx = 0, dy = 0;
-        boolean held = thumb != null;
-        if (held) {
-            x = thumb.sx;
-            y = thumb.sy;
-            dx = thumb.x - x;
-            dy = thumb.y - y;
-            float out = Math.max(1, (float) Math.hypot(dx, dy) / r);
-            dx /= out;
-            dy /= out;
+        if (thumb == null) {
+            return;
         }
-        ui.circle(x, y, r, 1, Ui.INK, held ? .45f : .22f);
+        float dx = thumb.x - thumb.sx, dy = thumb.y - thumb.sy;
+        // The knob stops at the ring.
+        float out = Math.max(1, (float) Math.hypot(dx, dy) / radius());
+        drawAt(thumb.sx, thumb.sy, dx / out, dy / out);
+    }
+
+    /** A ring, and a knob dx, dy from its middle. */
+    void drawAt(float x, float y, float dx, float dy) {
+        float knob = 15 * prefs.stickSize;
+        ui.circle(x, y, radius(), 1, Ui.INK, .45f);
         ui.line(x - 5, y, x + 5, y, 1, Ui.INK, .25f);
         ui.line(x, y - 5, x, y + 5, 1, Ui.INK, .25f);
-        ui.disc(x + dx, y + dy, 15, Ui.INK, held ? .28f : .12f);
-        ui.circle(x + dx, y + dy, 15, 1.1f, Ui.INK, held ? .9f : .35f);
+        ui.disc(x + dx, y + dy, knob, Ui.INK, .28f);
+        ui.circle(x + dx, y + dy, knob, 1.1f, Ui.INK, .9f);
     }
 }

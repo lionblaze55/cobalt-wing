@@ -84,6 +84,23 @@ public class ControlTest {
         begin(Prefs.CTRL_TOUCH);
         check(app.debugScreen().equals("PLAY"), "In flight");
 
+        // ---- Interceptor or fighter
+        boolean was = app.debugMe().fighter, set = app.debugMe().loadout.fighter;
+        ev(0, 1, 80, 47);
+        frames(2);
+        ev(2, 1, 80, 47);
+        frames(2);
+        check(
+                app.debugMe().fighter != was && in().roll == 0 && in().pitch == 0,
+                "The button changes how the ship flies, and doesn't steer");
+        ev(0, 1, 80, 47);
+        frames(2);
+        ev(2, 1, 80, 47);
+        frames(2);
+        check(
+                app.debugMe().fighter == was && app.debugMe().loadout.fighter == set,
+                "And changes it back, and the hangar's choice stays");
+
         // ---- Stick
         ev(0, 1, 24, 200);
         frames(1);
@@ -159,6 +176,25 @@ public class ControlTest {
             check(in().roll > .99f, "Full turn at sensitivity " + s);
         }
         app.prefs.sensitivity = 1;
+        // The size of the stick: the edge of the ring is a full turn, and half way there is the same turn at any size.
+        float[] middle = new float[3];
+        for (int i = 0; i < 3; i++) {
+            app.prefs.stickSize = new float[] {.5f, 1, 2}[i];
+            float r = 52 * app.prefs.stickSize;
+            calm();
+            ev(0, 1, 170, 200);
+            frames(1);
+            ev(1, 1, 170 + r / 2, 200);
+            frames(1);
+            middle[i] = in().roll;
+            ev(1, 1, 170 + r, 200);
+            frames(1);
+            check(in().roll > .99f && middle[i] < .6f, "The ring's edge is a full turn at size " + app.prefs.stickSize);
+        }
+        check(
+                Math.abs(middle[0] - middle[1]) < .01f && Math.abs(middle[2] - middle[1]) < .01f,
+                "And half way there is the same turn at every size");
+        app.prefs.stickSize = 1;
         calm();
         ev(0, 1, 150, 200);
         frames(1);
@@ -438,6 +474,9 @@ public class ControlTest {
         check(backs, "The mission map never puts a mission under its title bar, and its back button works");
         flow();
         tiltMaths();
+        railgun();
+        saveFile();
+        loadouts();
         System.out.println(fails == 0 ? "ALL PASS" : fails + " FAILED");
         System.exit(fails == 0 ? 0 : 1);
     }
@@ -955,5 +994,116 @@ public class ControlTest {
         t.jolt(20, 0, 0, 1300 * ms);
         t.jolt(-20, 0, 0, 1420 * ms);
         check(t.takeShake(1430 * ms), "And a real shake right after it still does");
+    }
+
+    /** The railgun fires when the thumb lifts, on the frame. */
+    static void railgun() {
+        app.prefs.hangar[1].secondary = Secondary.RAIL;
+        begin(Prefs.CTRL_TOUCH);
+        Ship me = app.debugMe();
+        int had = me.ammo;
+        float x = W - 170, y = 360 - 48;
+        ev(0, 3, x, y);
+        frames(66);
+        float charge = me.charge;
+        boolean kept = me.ammo == had;
+        ev(2, 3, x, y);
+        frames(2);
+        check(
+                charge > 1 && charge < 1.15f && kept && me.ammo == had - 1 && me.charge == 0,
+                "Holding the button charges the railgun and lifting the thumb fires it (" + charge + " s)");
+        frames(90);
+        ev(0, 3, x, y);
+        frames(20);
+        ev(2, 3, x, y);
+        frames(30);
+        check(me.ammo == had - 1 && me.charge == 0, "Lifting it too early fires nothing");
+        ev(0, 3, x, y);
+        frames(80);
+        boolean full = me.charge > 1;
+        app.back();
+        frames(5);
+        ev(2, 3, x, y);
+        app.back();
+        frames(5);
+        check(full && me.ammo == had - 1, "Pausing with a full charge doesn't fire it");
+        app.prefs.hangar[1].secondary = Secondary.MISSILE;
+    }
+
+    private static void press(float x, float y) {
+        ev(0, 4, x, y);
+        frames(2);
+        ev(2, 4, x, y);
+        frames(2);
+    }
+
+    /** The save goes out as a file and comes back in, and any other file is turned away. */
+    static void saveFile() {
+        app.debugSettings();
+        app.prefs.fov = 71;
+        frames(2);
+        float cell = (W - 2 * 34 - 24) / 4, row = 304 + 18, x = 34 + 2 * (cell + 8) + 20, by = 80 + 200 - 56 + 19;
+        float bw = (480f - 56) / 3, left = (W - 480) / 2;
+        press(x, row);
+        press(left + 36 + 2 * bw + 20, by); // EXPORT
+        app.prefs.fov = 50;
+        press(left + 28 + bw + 20, by); // IMPORT
+        boolean asked = app.prefs.fov == 50;
+        press(left + 36 + 2 * bw + 20, by); // REPLACE
+        check(
+                plat.file != null && plat.file.contains("fov=71") && asked && app.prefs.fov == 71,
+                "A save goes out to a file and comes back in, after a yes");
+        plat.file = "just some notes";
+        app.prefs.fov = 55;
+        press(left + 28 + bw + 20, by);
+        press(left + 36 + 2 * bw + 20, by); // Not REPLACE this time, but EXPORT again
+        check(app.prefs.fov == 55 && plat.file.contains("fov=55"), "Another file is turned away");
+        press(left + 40, by);
+        app.prefs.fov = 58;
+    }
+
+    /** Saving, naming, loading, renaming and deleting a loadout, and finding it again the next time. */
+    static void loadouts() {
+        app.debugShip(1);
+        app.debugHangar(0);
+        frames(2);
+        float edge = 34, w = (W - 2 * edge - 24) / 2, x = edge + w + 24;
+        Loadout l = app.prefs.hangar[1];
+        l.gun = Gun.LANCE;
+        l.secondary = Secondary.RAIL;
+        String fit = l.encode();
+        plat.answer = "Sniper";
+        press(x + w - 75, 24);
+        press(x + w / 2, 48 + 20);
+        l.gun = Gun.PULSE;
+        plat.answer = "Brawler";
+        frames(2);
+        press(x + w / 2, 48 + 42 + 20);
+        press(x + 60, 48 + 18);
+        boolean back = app.prefs.hangar[1].encode().equals(fit);
+        app.prefs.hangar[1].gun = Gun.SCATTER;
+        press(x + 60, 48 + 18);
+        check(
+                back && app.prefs.hangar[1].encode().equals(fit),
+                "A saved loadout comes back, and changes don't touch it");
+        plat.answer = "Long range";
+        press(x + w - 118 + 20, 48 + 18);
+        check(
+                plat.save.contains("LONG RANGE") && plat.save.contains("BRAWLER") && !plat.save.contains("SNIPER"),
+                "It can be renamed");
+        press(x + w - 30, 48 + 42 + 18);
+        boolean asked = plat.save.contains("BRAWLER");
+        press(x + w - 30, 48 + 42 + 18);
+        check(asked && !plat.save.contains("BRAWLER"), "Deleting one takes two taps");
+        ShotRec.Fake next = new ShotRec.Fake();
+        next.save = plat.save;
+        App again = new App(next);
+        again.surfaceCreated();
+        again.surfaceChanged(1560, 720);
+        again.frame(1 / 60f);
+        app = again;
+        app.debugHangar(0);
+        press(34 + 10, 55); // Any ship: that saves.
+        check(next.save.contains("fit0=" + fit + ";LONG RANGE"), "And it is there the next time");
     }
 }

@@ -45,6 +45,9 @@ public final class World {
     /** Points for the daily patrol: what the player shot down. */
     public int points;
 
+    /** Who shot someone down first and last, or -1. */
+    int firstKill = -1, lastKill = -1;
+
     final Random rng;
     final Builder builder = new Builder(this);
     public final Spawner spawner = new Spawner(this);
@@ -211,6 +214,11 @@ public final class World {
         stepBodies();
         if (cfg.mode == MODE_KOTH) {
             hill.step();
+        }
+        if (authoritative) {
+            for (Ship s : ships) {
+                s.remember();
+            }
         }
         weapons.stepBolts();
         weapons.stepMissiles();

@@ -1,6 +1,7 @@
 package io.github.lionblaze55.cobaltwing.game;
 
 import io.github.lionblaze55.cobaltwing.core.Input;
+import io.github.lionblaze55.cobaltwing.core.Secondary;
 import io.github.lionblaze55.cobaltwing.core.V3;
 import io.github.lionblaze55.cobaltwing.core.Weapons;
 import io.github.lionblaze55.cobaltwing.game.Touches.Touch;
@@ -21,6 +22,9 @@ final class Controls extends Part {
     float throttleSet = .7f;
     /** Set when WING is tapped. */
     boolean orderTap;
+
+    /** Whether to fly as a fighter or an interceptor. A mission starts the way the hangar says. */
+    boolean fighter;
 
     /** Boost runs on its own after a tap. */
     boolean boostLatch;
@@ -45,6 +49,7 @@ final class Controls extends Part {
     void begin() {
         throttleSet = .7f;
         boostLatch = orderTap = false;
+        fighter = me.loadout.fighter;
         latch = 0;
     }
 
@@ -66,6 +71,7 @@ final class Controls extends Part {
             in.roll = stick.roll * (prefs.stickInvX ? -1 : 1);
         }
         in.throttle = throttleSet;
+        in.flight = fighter ? Input.FIGHTER : Input.INTERCEPTOR;
         buttons = boost(buttons, dt);
         if (app.debugThrottle >= 0) {
             in.pitch = 0;
@@ -78,6 +84,13 @@ final class Controls extends Part {
             buttons |= Input.ORDER;
         }
         in.buttons = hold(gunReset(buttons), dt);
+    }
+
+    /** Changes between interceptor and fighter. */
+    void changeFlight() {
+        fighter = !fighter;
+        synth.play(Sound.FLIGHT, .55f, 0, fighter ? 1 : .8f);
+        app.hud.status(fighter ? "FIGHTER: ROLL AND PULL" : "INTERCEPTOR: BANK TO TURN", 1.6f);
     }
 
     /** The speed gauge. A finger that lands on it stays with it. Pulling it well past full boosts. */
@@ -207,6 +220,10 @@ final class Controls extends Part {
     /** Brief taps must survive until the next network send, even if a packet is lost. */
     private int hold(int buttons, float dt) {
         int taps = buttons & ONCE;
+        // The railgun fires when the thumb lifts, to the frame.
+        if (me.loadout.secondary == Secondary.RAIL) {
+            taps &= ~Input.MISSILE;
+        }
         if (taps != 0) {
             latch |= taps;
             latchT = app.net.client != null ? .12f : .05f;

@@ -289,11 +289,12 @@ abstract class Part {
     }
 
     static String cleanName(String s) {
+        return cleanName(s, "PILOT", 12);
+    }
+
+    static String cleanName(String s, String other, int most) {
         String t = s == null ? "" : s.replaceAll("[^A-Za-z0-9 _\\-]", "").trim().toUpperCase(java.util.Locale.ROOT);
-        if (t.isEmpty()) {
-            t = "PILOT";
-        }
-        return t.length() > 12 ? t.substring(0, 12) : t;
+        return t.isEmpty() ? other : t.length() > most ? t.substring(0, most) : t;
     }
 
     static final int[] TEAM_COLOR = {0xA0C8FF, 0xFF9A90};

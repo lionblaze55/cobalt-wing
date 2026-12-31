@@ -13,8 +13,13 @@ import io.github.lionblaze55.cobaltwing.net.Discovery;
 import io.github.lionblaze55.cobaltwing.net.Host;
 import io.github.lionblaze55.cobaltwing.net.Link;
 import io.github.lionblaze55.cobaltwing.net.Protocol;
+import java.net.DatagramPacket;
+import java.net.DatagramSocket;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
+import java.net.SocketAddress;
+import java.net.SocketTimeoutException;
+import java.util.ArrayDeque;
 import java.util.Arrays;
 
 /** Real UDP on loopback: one host and two clients, each with its own world, at real-time pace. */
@@ -31,6 +36,147 @@ public class NetTest {
     static Loadout fighter(Loadout l) {
         l.fighter = true;
         return l;
+    }
+
+    /**
+     * A guest behind a slow connection flies at the host, who weaves. The guest aims at what is on its own screen and
+     * fires the railgun at the right moment by its own clock. Packets take some frames each way.
+     */
+    static void slowGuest(int port, int delay) throws Exception {
+        Link.testDropRate = 0;
+        Host h = new Host("host", new Loadout(1, 0, 0), port);
+        h.setup.setBots(0);
+        h.setup.mode = World.MODE_TDM;
+        h.setup.env = Env.ORBIT;
+        Relay r = new Relay(port + 1, port, delay);
+        Client a = new Client(
+                InetAddress.getByName("127.0.0.1"), port + 1, "far", new Loadout(1, Gun.BEAM, Secondary.RAIL));
+        Input in = new Input();
+        float dt = World.DT;
+        for (int i = 0; i < 2000 && (h.humans() < 2 || i < 60); i++) {
+            h.update(dt);
+            a.update(dt, in);
+            r.pump();
+        }
+        h.start();
+        for (int i = 0; i < 2000 && a.world == null; i++) {
+            h.update(dt);
+            a.update(dt, in);
+            r.pump();
+        }
+        check(a.world != null, "A guest with a slow connection got into the match");
+        if (a.world == null) {
+            return;
+        }
+        World hw = h.world, wa = a.world;
+        hw.rocks.clear();
+        wa.rocks.clear();
+        Ship target = hw.ships.get(1 - a.myShip), guest = hw.ships.get(a.myShip);
+        Ship shown = wa.ships.get(1 - a.myShip), mine = wa.ships.get(a.myShip);
+        in = mine.in;
+        int perfect = 0, seq = 0, let = 0, up = 0, onTime = 0, aimed = 0;
+        for (int i = 0; i < 60 * 100; i++) {
+            float s = i * dt;
+            for (Ship o : hw.ships) {
+                o.hull = o.st.hull;
+                o.shield = o.st.shield;
+                o.ammo = o.st.ammo;
+            }
+            target.in.throttle = .85f;
+            target.in.roll = (float) (.75 * Math.sin(.9 * s) + .2 * Math.sin(2.3 * s));
+            target.in.pitch = (float) (.45 * Math.sin(.63 * s + 1));
+            V3 to = shown.pos.minus(mine.pos);
+            float d = to.len();
+            to = to.times(1 / d);
+            float x = to.dot(mine.rot.right()), y = to.dot(mine.rot.up()), z = to.dot(mine.rot.forward());
+            in.roll = z < 0 ? Math.signum(x) : V3.clamp(x * 9, -1, 1);
+            in.pitch = V3.clamp(y * 9, -1, 1);
+            in.throttle = d > 450 ? 1 : d < 250 ? .35f : .8f;
+            // Every third one goes off on time, wherever it points.
+            boolean timed = let % 3 == 2 && mine.charge >= 1.1f,
+                    go = timed || mine.charge >= 1.1f && z > 0 && Math.hypot(x, y) * d < 4 && d < 700;
+            onTime += go && Weapons.isPerfect(mine) ? 1 : 0;
+            let += go ? 1 : 0;
+            aimed += go && !timed ? 1 : 0;
+            up = go ? 6 : up - 1;
+            in.buttons = up > 0 ? 0 : Input.MISSILE;
+            h.update(dt);
+            hw.step();
+            a.update(dt, in);
+            a.smooth(dt);
+            wa.step();
+            r.pump();
+            for (Event e : hw.events) {
+                if (e.seq > seq) {
+                    seq = e.seq;
+                    perfect += e.type == Event.RAIL && e.b == 1 ? 1 : 0;
+                }
+            }
+        }
+        System.out.println("     " + let + " let go, " + guest.rails + " fired, " + perfect + " perfect, "
+                + guest.railHits + " hit, with " + delay * 2 * 1000 / 60 + " ms there and back");
+        check(aimed >= 4 && guest.railHits >= aimed * .85f, "A guest hits what it sees on its own screen");
+        check(
+                onTime > 0 && Math.abs(perfect - onTime) <= 1,
+                "And its own phone decides which shots were perfect (" + onTime + ")");
+        a.close();
+        h.close();
+        r.close();
+    }
+
+    /** Passes packets on between a host and one guest, some frames late. */
+    private static final class Relay {
+        private record Late(int due, byte[] data, boolean toHost) {}
+
+        private final DatagramSocket guestSide, hostSide = new DatagramSocket();
+        private final InetSocketAddress host;
+        private final int delay;
+        private final ArrayDeque<Late> waiting = new ArrayDeque<>();
+        private SocketAddress guest;
+        private int now;
+
+        Relay(int port, int hostPort, int delay) throws Exception {
+            guestSide = new DatagramSocket(port);
+            guestSide.setSoTimeout(1);
+            hostSide.setSoTimeout(1);
+            host = new InetSocketAddress("127.0.0.1", hostPort);
+            this.delay = delay;
+        }
+
+        void pump() throws Exception {
+            now++;
+            take(guestSide, true);
+            take(hostSide, false);
+            while (!waiting.isEmpty() && waiting.peek().due <= now) {
+                Late l = waiting.poll();
+                if (l.toHost) {
+                    hostSide.send(new DatagramPacket(l.data, l.data.length, host));
+                } else if (guest != null) {
+                    guestSide.send(new DatagramPacket(l.data, l.data.length, guest));
+                }
+            }
+        }
+
+        private void take(DatagramSocket from, boolean toHost) throws Exception {
+            DatagramPacket p = new DatagramPacket(new byte[2048], 2048);
+            while (true) {
+                try {
+                    from.receive(p);
+                } catch (SocketTimeoutException e) {
+                    return;
+                }
+                if (toHost) {
+                    guest = p.getSocketAddress();
+                }
+                waiting.add(new Late(now + delay, Arrays.copyOf(p.getData(), p.getLength()), toHost));
+                p.setLength(2048);
+            }
+        }
+
+        void close() {
+            guestSide.close();
+            hostSide.close();
+        }
     }
 
     static void run(float loss, int port) throws Exception {
@@ -96,6 +242,7 @@ public class NetTest {
         ia.pitch = 1;
         ia.throttle = 1;
         ia.buttons = Input.FIRE;
+        boolean seen = true;
         V3 startFwd = hostSideAlice.rot.forward();
         float maxErr = 0, otherErr = 0, minDot = 1;
         int shots = 0, last = 0, snapAcc = 0, tapAt = 0;
@@ -127,6 +274,9 @@ public class NetTest {
             la.in.pitch = ia.pitch;
             la.in.roll = ia.roll;
             la.in.throttle = ia.throttle;
+            ia.flight = i > 200 ? Input.INTERCEPTOR : Input.FIGHTER;
+            la.in.flight = ia.flight;
+            seen &= i < 30 || i > 200 && i < 230 || hostSideAlice.fighter == i <= 200 && la.fighter == i <= 200;
             la.in.buttons = ia.buttons;
             wa.step();
             b.update(dt, ib);
@@ -147,6 +297,7 @@ public class NetTest {
                 shots++;
             }
         }
+        check(seen, "A client changes from fighter to interceptor, and so does its ship on the host");
         check(minDot < .5f, "Client's stick input turned its ship on the host");
         check(maxErr < 45, "Predicted ship stays close to the host's ship (max error " + maxErr + ")");
         check(otherErr < 70, "Other ships track the host (max error " + otherErr + ")");
@@ -188,7 +339,12 @@ public class NetTest {
         }
         Ship ra = wa.ships.get(aliceId);
         check(
-                a.people == 2 && ra.dealt == 1234 && ra.shots == 200 && ra.hits == 50 && ra.bestStreak == 4,
+                a.people == 2
+                        && ra.dealt == 1234
+                        && ra.shots == 200
+                        && ra.hits == 50
+                        && ra.bestStreak == 4
+                        && !Remark.of(wa, ra).isEmpty(),
                 "The guest gets the full table");
         a.vote = true;
         for (int i = 0; i < 300 && Integer.bitCount(a.votes) < 1; i++) {
@@ -619,6 +775,8 @@ public class NetTest {
     public static void main(String[] x) throws Exception {
         run(0, 47111);
         run(.2f, 47112);
+        slowGuest(47120, 0);
+        slowGuest(47130, 2);
         majority();
         seats();
         rules();

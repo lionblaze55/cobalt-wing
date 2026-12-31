@@ -18,7 +18,7 @@ public record Perk(String name, String info, int max) {
         new Perk("BIGGER SHIELD", "25% more shield.", 3),
         new Perk("PLATING", "25% more hull, and a full repair now.", 3),
         new Perk("MAGAZINE", "50% more missiles, and a refill now.", 2),
-        new Perk("TWIN RACK", "Missiles launch in pairs.", 1),
+        new Perk("TWIN RACK", "Missiles launch in pairs. Railguns hit 50% harder.", 1),
         new Perk("ENGINES", "7% faster and tighter turns.", 3),
         new Perk("BOOST TANK", "40% more boost.", 2),
         new Perk("FAST RECHARGE", "Shield comes back 40% faster.", 3),

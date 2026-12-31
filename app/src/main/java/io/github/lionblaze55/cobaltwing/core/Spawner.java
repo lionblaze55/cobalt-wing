@@ -39,6 +39,7 @@ public final class Spawner {
             s.pos.y += s.pos.y >= big.pos.y || world.env.ground ? 70 : -70;
         }
         s.netPos.set(s.pos);
+        s.forget();
         s.yaw = side > 0 ? 0 : (float) Math.PI; // Team 0 faces -Z toward the enemy.
         s.pitch = 0;
         s.bank = 0;
@@ -64,7 +65,7 @@ public final class Spawner {
         s.throttle = .7f;
         s.in.missileAsk = s.in.evadeAsk = 9;
         s.reload = 0;
-        s.heat = s.ventT = s.coolT = 0;
+        s.heat = s.ventT = s.coolT = s.charge = 0;
         s.hunter = -1;
         s.calmT = Difficulty.ALL[world.cfg.difficulty].calm * .6f;
         s.lockHeld = 0;

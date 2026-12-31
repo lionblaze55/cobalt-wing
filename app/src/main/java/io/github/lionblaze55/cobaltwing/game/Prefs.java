@@ -9,6 +9,7 @@ import io.github.lionblaze55.cobaltwing.core.ShipClass;
 import io.github.lionblaze55.cobaltwing.core.ShipModule;
 import io.github.lionblaze55.cobaltwing.core.V3;
 import io.github.lionblaze55.cobaltwing.render.Camera;
+import java.util.ArrayList;
 import java.util.HashMap;
 
 /** Settings and progress, and how they are written to the save: a line each, name=value. */
@@ -16,7 +17,7 @@ public final class Prefs {
     // Controls
     public static final int CTRL_TILT = 0, CTRL_TOUCH = 1;
     public int control = CTRL_TILT;
-    public float sensitivity = 1;
+    public float sensitivity = 1, stickSize = 1;
     public boolean tiltInvY, tiltInvX, stickInvY, stickInvX, shakeRoll = true;
     // Picture, sound and the rest of the settings
     public static final float FOV_MIN = 40, FOV_MAX = 90;
@@ -32,6 +33,11 @@ public final class Prefs {
     // Ships and progress
     public int currentShip = 1;
     public final Loadout[] hangar = new Loadout[ShipClass.PLAYABLE];
+    /** Loadouts kept under a name, for any ship. */
+    record Saved(String name, Loadout fit) {}
+
+    static final int MOST_SAVED = 5; // For each ship
+    final ArrayList<Saved> saved = new ArrayList<>();
     public final int[] medals = new int[Mission.ALL.length]; // 0 none, 1 bronze, 2 silver, 3 gold
     public int totalKills, awards, bestWave;
     long dailyDay;
@@ -41,6 +47,12 @@ public final class Prefs {
 
     int awardsHeld() {
         return Integer.bitCount(awards & ((1 << AWARD_COUNT) - 1));
+    }
+
+    /** Whether some text is a save of this game, and not just any file. */
+    static boolean isSave(String text) {
+        Lines s = new Lines(text);
+        return s.has("save") && s.has("control") && s.has("load0");
     }
 
     void read(String text) {
@@ -55,6 +67,7 @@ public final class Prefs {
         boolean old = !s.has("save"); // From before the mission map and today's ships.
         control = s.number("control", control, CTRL_TILT, CTRL_TOUCH);
         sensitivity = s.number("sens", sensitivity, .5f, 1.75f);
+        stickSize = s.number("sticksize", stickSize, .5f, 2);
         tiltInvY = s.on("invert", false);
         tiltInvX = s.on("tiltx", false);
         stickInvY = s.on("sticky", tiltInvY); // One setting covered both before 0.9.0.
@@ -73,7 +86,7 @@ public final class Prefs {
         } catch (NumberFormatException e) {
             lastCheck = 0;
         }
-        callsign = s.get("name", callsign);
+        callsign = Part.cleanName(s.get("name", callsign));
         named = s.on("named", false);
         difficulty = s.number("difficulty", difficulty, 0, 2);
         currentShip = old ? ShipClass.TALON : s.number("ship", currentShip, 0, ShipClass.PLAYABLE - 1);
@@ -96,6 +109,16 @@ public final class Prefs {
                 }
             }
         }
+        saved.clear();
+        for (int i = 0; s.has("fit" + i); i++) {
+            String[] fit = s.get("fit" + i, "").split(";", 2);
+            Loadout l = Loadout.decode(fit[0]);
+            if (fit.length == 2
+                    && l.ship < ShipClass.PLAYABLE
+                    && saved.stream().filter(o -> o.fit.ship == l.ship).count() < MOST_SAVED) {
+                saved.add(new Saved(Part.cleanName(fit[1], "LOADOUT", 16), l));
+            }
+        }
         for (int i = 0; i < medals.length; i++) {
             medals[i] = s.number("medal" + (old ? oldPlace(i) : i), 0, 0, 3);
         }
@@ -116,6 +139,7 @@ public final class Prefs {
         put(s, "save", 2);
         put(s, "control", control);
         put(s, "sens", sensitivity);
+        put(s, "sticksize", stickSize);
         put(s, "invert", tiltInvY);
         put(s, "tiltx", tiltInvX);
         put(s, "sticky", stickInvY);
@@ -144,6 +168,9 @@ public final class Prefs {
         for (int i = 0; i < hangar.length; i++) {
             put(s, "load" + i, hangar[i].encode());
         }
+        for (int i = 0; i < saved.size(); i++) {
+            put(s, "fit" + i, saved.get(i).fit.encode() + ";" + saved.get(i).name);
+        }
         for (int i = 0; i < medals.length; i++) {
             put(s, "medal" + i, medals[i]);
         }
@@ -165,7 +192,7 @@ public final class Prefs {
         private final HashMap<String, String> map = new HashMap<>();
 
         Lines(String text) {
-            for (String line : text.split("\n")) {
+            for (String line : text.split("\r?\n")) {
                 int e = line.indexOf('=');
                 if (e > 0) {
                     map.put(line.substring(0, e), line.substring(e + 1));

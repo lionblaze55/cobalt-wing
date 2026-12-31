@@ -939,6 +939,192 @@ public class SimTest {
         return w;
     }
 
+    /** Changing between interceptor and fighter in flight. */
+    static void changeFlight() {
+        World w = pair(1, 98, 40);
+        Ship a = w.ships.get(0);
+        float turn = a.st.turn, jump = 0, ahead = 0, up = 0;
+        boolean faster = true, back = true;
+        for (int t = 0; t < 60 * 10; t++) {
+            boolean fighter = t >= 60 && t < 400;
+            a.in.flight = fighter ? Input.FIGHTER : Input.INTERCEPTOR;
+            a.in.roll = t > 120 && t < 330 ? 1 : 0;
+            a.pos.set(0, 0, 0);
+            w.ships.get(1).pos.set(0, 400, 900);
+            Quat was = new Quat();
+            was.set(a.rot);
+            w.step();
+            if (t == 60 || t >= 400) {
+                jump = Math.max(jump, angle(was.right(), a.rot.right()));
+                ahead = Math.max(ahead, angle(was.forward(), a.rot.forward()));
+            }
+            faster &= !fighter || Math.abs(a.st.turn / turn - 1.2f) < .001f;
+            back &= fighter || a.st.turn == turn;
+            up = a.rot.up().y;
+        }
+        check(faster && back, "A fighter turns 20% faster, and only while it is one");
+        check(
+                jump < 5 && ahead < 1 && up > .99f,
+                "Changing moves nothing at once, and an interceptor rolls level again (" + jump + " degrees a frame)");
+        check(!a.loadout.fighter, "And it leaves the hangar's choice alone");
+    }
+
+    private static float angle(V3 a, V3 b) {
+        return (float) Math.toDegrees(Math.acos(Math.min(1, a.dot(b))));
+    }
+
+    /**
+     * The player's ship with a railgun or other fit, and one or two enemies hanging still in front of it. Fires by
+     * holding the missile button for some seconds. Returns the damage to each and the slugs used.
+     */
+    private static float[] slug(float hold, float off, boolean rock) {
+        World w = pair(1, 0, 0);
+        Ship a = w.ships.get(0), b = w.ships.get(1);
+        a.setLoadout(new Loadout(1, 0, Secondary.RAIL));
+        w.spawner.spawn(a, true);
+        Ship c = w.addShip("C", 1, new Loadout(1, 0, 0), false);
+        c.human = false;
+        w.spawner.spawn(c, true);
+        if (rock) {
+            Rock r = new Rock();
+            r.pos.set(new V3(0, 0, -300));
+            r.radius = 30;
+            w.rocks.add(r);
+        }
+        int had = a.ammo, guns = 0, seq = 0;
+        float left = 0;
+        for (int t = 0; t < 60 * 4; t++) {
+            a.pos.set(0, 0, 0);
+            a.yaw = a.pitch = a.bank = 0;
+            a.rot.set(new Quat());
+            b.pos.set(off, 0, -600);
+            c.pos.set(off, 0, -900);
+            b.regenDelay = c.regenDelay = 9;
+            a.in.throttle = b.in.throttle = c.in.throttle = 0;
+            a.in.buttons =
+                    (t < Math.round(hold * 60) ? Input.MISSILE : 0) | (t > 5 && t < hold * 60 - 2 ? Input.FIRE : 0);
+            w.step();
+            for (Event v : w.events) {
+                if (v.seq > seq) {
+                    seq = v.seq;
+                    guns += v.type == Event.SHOT && a.charge > 0 ? 1 : 0;
+                }
+            }
+        }
+        float full = b.st.hull + b.st.shield;
+        return new float[] {full - b.hull - b.shield, full - c.hull - c.shield, had - a.ammo, guns, left};
+    }
+
+    static void railgun() {
+        float[] early = slug(.8f, 0, false), perfect = slug(1.1f, 0, false), late = slug(1.8f, 0, false);
+        check(early[0] == 0 && early[2] == 0, "Letting go of the railgun early costs nothing");
+        check(
+                Math.abs(perfect[0] - 180) < 1 && Math.abs(late[0] - 120) < 1 && perfect[2] == 1 && late[2] == 1,
+                "A slug does 120, and 180 on time (" + late[0] + ", " + perfect[0] + ")");
+        check(late[1] == late[0], "It goes through one ship and hits the next");
+        check(late[3] == 0, "The guns rest while it charges");
+        check(slug(1.1f, 8, false)[0] > 0 && slug(1.1f, 11, false)[0] == 0, "It has to be well aimed");
+        check(slug(1.1f, 0, true)[0] == 0, "A rock stops it");
+    }
+
+    /** The heavy laser is so fast that it could skip over things. */
+    static void lance() {
+        int through = 0, shots = 0, hits = 0;
+        for (int i = 0; i < 60; i++) {
+            World w = pair(1, 0, 0);
+            Ship a = w.ships.get(0), b = w.ships.get(1);
+            a.setLoadout(new Loadout(1, Gun.LANCE, 0));
+            boolean rock = i % 2 == 0;
+            if (rock) {
+                Rock r = new Rock();
+                r.pos.set(new V3(0, 0, -200 - i * 3.7f));
+                r.radius = 10;
+                w.rocks.add(r);
+            }
+            for (int t = 0; t < 40; t++) {
+                a.pos.set(0, 0, 0);
+                a.yaw = a.pitch = a.bank = 0;
+                a.rot.set(new Quat());
+                a.vel.set(0, 0, 0);
+                b.pos.set(0, 0, -700);
+                b.vel.set(0, 0, 0);
+                b.regenDelay = 9;
+                a.in.throttle = b.in.throttle = 0;
+                a.in.buttons = t == 1 ? Input.FIRE : 0;
+                w.step();
+            }
+            boolean hit = b.hull + b.shield < b.st.hull + b.st.shield;
+            shots += rock ? 0 : 1;
+            hits += !rock && hit ? 1 : 0;
+            through += rock && hit ? 1 : 0;
+        }
+        check(
+                through == 0 && hits == shots,
+                "The lance never skips a rock (" + through + "), and hits " + hits + " of " + shots
+                        + " ships 700 m away");
+    }
+
+    /** Torpedoes are for things that stand still. */
+    static void torpedoes() {
+        World w = pair(1, 0, 0);
+        Ship a = w.ships.get(0);
+        a.setLoadout(new Loadout(1, 0, Secondary.TORPEDO));
+        w.spawner.spawn(a, true);
+        w.ships.get(1).pos.set(0, 900, 900);
+        Body t = w.addBody(Body.TURRET, 1, 0, 0, -400, 12, 3000, "T"),
+                near = w.addBody(Body.TURRET, 1, 85, 0, -400, 12, 3000, "N");
+        for (int i = 0; i < 60 * 8; i++) {
+            a.pos.set(0, 2, 0);
+            a.yaw = a.pitch = a.bank = 0;
+            a.rot.set(new Quat());
+            a.in.throttle = 0;
+            a.in.buttons = i == 2 ? Input.MISSILE : 0;
+            w.step();
+        }
+        check(
+                3000 - t.hp >= 480 && 3000 - near.hp == 240,
+                "A torpedo does double damage to a turret (" + (3000 - t.hp) + "), and to one beside it ("
+                        + (3000 - near.hp) + ")");
+    }
+
+    /** Everyone gets a line in the table, titles go to one pilot, and they are true. */
+    static void remarks() {
+        java.util.EnumMap<Remark, Integer> seen = new java.util.EnumMap<>(Remark.class);
+        boolean all = true, once = true, fair = true;
+        for (int m = 0; m < 6; m++) {
+            Config c = new Config();
+            c.mode = m % 3 == 0 ? World.MODE_TDM : m % 3 == 1 ? World.MODE_KOTH : World.MODE_CTF;
+            c.env = m;
+            c.seed = m;
+            c.scoreLimit = 12;
+            for (int i = 0; i < 10; i++) {
+                c.roster.add(new Slot("B" + i, i % 2, new Loadout(i % 4, i % 3, i % 2), true));
+            }
+            World w = new World(c, true);
+            for (int t = 0; t < 60 * 200 && w.state == World.RUNNING; t++) {
+                w.step();
+            }
+            Remark.giveAll(w);
+            java.util.EnumSet<Remark> here = java.util.EnumSet.noneOf(Remark.class);
+            double top = 0;
+            for (Ship s : w.standings()) {
+                top = Math.max(top, s.dealt);
+            }
+            for (Ship s : w.standings()) {
+                String line = Remark.of(w, s);
+                all &= !line.isEmpty() && !line.contains("#") && !line.contains("@");
+                once &= s.remark == Remark.RIVAL || here.add(s.remark) || s.remark.compareTo(Remark.PREY) >= 0;
+                fair &= s.remark != Remark.DAMAGE || s.dealt == top;
+                fair &= s.remark != Remark.UNTOUCHED || s.deaths == 0;
+                seen.merge(s.remark, 1, Integer::sum);
+                if (m == 0) {
+                    System.out.println("     " + s.name + ": " + line);
+                }
+            }
+        }
+        check(all && once && fair, "Every pilot gets a true line after a match, and no title goes out twice " + seen);
+    }
+
     static void shipRam() {
         for (int boost = 0; boost < 2; boost++) {
             for (float off : new float[] {0, 6, 40}) {
@@ -1489,7 +1675,7 @@ public class SimTest {
                 shot[1] > 40 && hit[1] > shot[1] * .8f,
                 "And so do shots at one in a full turn (" + hit[1] + " of " + shot[1] + ")");
         int same = 0, differ = 0, lit = 0; // The same fight with full racks and with empty ones
-        for (int gun = 0; gun < 3; gun++) {
+        for (int gun = 0; gun < Gun.ALL.length; gun++) {
             World full = solo(4), none = solo(4);
             Ship[] ps = {full.ships.get(0), none.ships.get(0)};
             for (Ship q : ps) {
@@ -1616,7 +1802,7 @@ public class SimTest {
      * do.
      */
     static void overheat() {
-        for (int g = 0; g < 3; g++) {
+        for (int g = 0; g < Gun.ALL.length; g++) {
             for (int ship = 1; ship < 3; ship++) {
                 World w = solo(3);
                 Ship p = w.ships.get(0);
@@ -1636,7 +1822,7 @@ public class SimTest {
                 float cooked = -1, back = -1, again = -1, quick = -1;
                 int quiet = 0, seq = 0;
                 boolean slip = false;
-                for (int t = 0; t < 60 * 14 && quick < 0; t++) {
+                for (int t = 0; t < 60 * 22 && quick < 0; t++) {
                     p.pos.set(home);
                     p.hull = p.st.hull;
                     p.shield = p.st.shield;
@@ -1692,7 +1878,7 @@ public class SimTest {
                     p.hull = p.st.hull;
                     p.shield = p.st.shield;
                     e.pos.set(home.plus(new V3(0, 900, 0)));
-                    p.in.buttons = t % 120 < 38 ? Input.FIRE : 0;
+                    p.in.buttons = t % (g == Gun.LANCE ? 180 : 120) < 38 ? Input.FIRE : 0;
                     w.step();
                     never &= p.ventT <= 0;
                 }
@@ -1703,7 +1889,7 @@ public class SimTest {
 
     /** Used missiles come back one at a time, at the pace of their kind, and never past a full rack. */
     static void reloads() {
-        for (int k = 0; k < 3; k++) {
+        for (int k = 0; k < Secondary.ALL.length; k++) {
             World w = solo(3);
             Ship p = w.ships.get(0);
             p.setLoadout(new Loadout(ShipClass.TALON, 0, k));
@@ -1896,6 +2082,11 @@ public class SimTest {
             check(f.pos.y > f0.y + 10, "Fighter stick back climbs (dy " + (f.pos.y - f0.y) + ")");
         }
         walls();
+        changeFlight();
+        railgun();
+        lance();
+        torpedoes();
+        remarks();
         shipRam();
         capital();
         ramming();

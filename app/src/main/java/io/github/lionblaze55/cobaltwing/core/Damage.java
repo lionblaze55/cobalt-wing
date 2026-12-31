@@ -23,6 +23,9 @@ public final class Damage {
         return d;
     }
 
+    /** Instead of a ship's id: it flew into something. Turrets and explosions are -1. */
+    static final int CRASH = -2;
+
     void landed(int by) {
         if (world.state == World.RUNNING && by >= 0 && by < world.ships.size()) {
             world.ships.get(by).hits++;
@@ -64,22 +67,37 @@ public final class Damage {
         // The fight goes on behind the score sheet, but the score doesn't.
         boolean counts = world.state == World.RUNNING;
         s.alive = false;
+        s.charge = 0;
         if (counts) {
             s.deaths++;
         }
         s.hull = 0;
         s.shield = 0;
         world.emit(Event.BOOM, s.id, 40, s.pos.x, s.pos.y, s.pos.z, s.vel.x, s.vel.y, s.vel.z);
-        Event k = world.emit(Event.KILL, by, s.id, s.pos.x, s.pos.y, s.pos.z, world.collisions.ramming ? 1 : 0, 0, 0);
-        k.a = by;
+        Event k = world.emit(
+                Event.KILL, Math.max(-1, by), s.id, s.pos.x, s.pos.y, s.pos.z, world.collisions.ramming ? 1 : 0, 0, 0);
+        k.a = Math.max(-1, by);
         k.b = s.id;
         world.flags.drop(s);
         Ship killer = by >= 0 && by < world.ships.size() ? world.ships.get(by) : null;
         if (!counts) {
             killer = null;
         }
+        if (by == CRASH && counts) {
+            s.crashes++;
+        }
         if (killer != null && killer.team != s.team) {
             killer.kills++;
+            if (killer.id < s.downedBy.length) {
+                s.downedBy[killer.id]++;
+            }
+            if (world.collisions.ramming) {
+                killer.rams++;
+            }
+            world.lastKill = killer.id;
+            if (world.firstKill < 0) {
+                world.firstKill = killer.id;
+            }
             if (killer.human) {
                 world.points +=
                         (s.loadout.ship == ShipClass.HUNTER ? 200 : s.loadout.ship == ShipClass.RAIDER ? 150 : 100)

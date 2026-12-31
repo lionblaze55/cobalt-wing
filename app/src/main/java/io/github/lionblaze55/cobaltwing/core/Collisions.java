@@ -107,7 +107,7 @@ public final class Collisions {
                 s.vel.y = Math.abs(s.vel.y) + 40;
                 deflect(s, new V3(0, 1, 0), .5f);
                 if (world.authoritative) {
-                    world.damage.hurt(s, 30 * Math.max(.4f, s.speed / (140 * Flight.PACE)), -1, false);
+                    world.damage.hurt(s, 30 * Math.max(.4f, s.speed / (140 * Flight.PACE)), Damage.CRASH, false);
                 }
             }
         }
@@ -155,7 +155,7 @@ public final class Collisions {
                 -1,
                 0,
                 0);
-        world.damage.hurt(s, Math.min(25, into * .2f), -1, false);
+        world.damage.hurt(s, Math.min(25, into * .2f), Damage.CRASH, false);
     }
 
     /**
@@ -230,9 +230,7 @@ public final class Collisions {
         if (into <= 0) {
             return;
         }
-        float turn = Math.min(max, into + .05f),
-                side = n.dot(s.rot.right()),
-                up = s.loadout.fighter ? n.dot(s.rot.up()) : n.y;
+        float turn = Math.min(max, into + .05f), side = n.dot(s.rot.right()), up = s.fighter ? n.dot(s.rot.up()) : n.y;
         // Head on: pick a side.
         if (side * side + up * up < .1f) {
             side = side < 0 ? -1 : 1;
@@ -263,7 +261,7 @@ public final class Collisions {
         }
         if (!hard) {
             if (world.authoritative) {
-                world.damage.hurt(s, 1.5f, -1, false);
+                world.damage.hurt(s, 1.5f, Damage.CRASH, false);
             }
             return;
         }
@@ -285,7 +283,7 @@ public final class Collisions {
                 -1,
                 0,
                 0);
-        world.damage.hurt(s, 10 + into * into / 78, -1, false);
+        world.damage.hurt(s, 10 + into * into / 78, Damage.CRASH, false);
     }
 
     private void bounce(Ship s, V3 c, float d) {
@@ -298,7 +296,7 @@ public final class Collisions {
         s.speed *= .6f;
         deflect(s, n, .4f);
         if (world.authoritative && into > 10) {
-            world.damage.hurt(s, Math.min(40, into * .35f), -1, false);
+            world.damage.hurt(s, Math.min(40, into * .35f), Damage.CRASH, false);
         }
     }
 }

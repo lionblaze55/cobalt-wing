@@ -236,13 +236,4 @@ final class Machinery {
                     Capital.PLATE2);
         }
     }
-
-    private static boolean near(float z, float[] at, float d) {
-        for (float a : at) {
-            if (Math.abs(z - a) < d) {
-                return true;
-            }
-        }
-        return false;
-    }
 }

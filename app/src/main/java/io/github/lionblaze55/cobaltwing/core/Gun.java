@@ -2,7 +2,7 @@ package io.github.lionblaze55.cobaltwing.core;
 
 /** The guns a ship can carry. */
 public final class Gun {
-    public static final int PULSE = 0, BEAM = 1, SCATTER = 2;
+    public static final int PULSE = 0, BEAM = 1, SCATTER = 2, LANCE = 3;
 
     public static final Gun[] ALL = {
         new Gun("PULSE CANNON", "Fast all-rounder. Slow to overheat.")
@@ -21,6 +21,15 @@ public final class Gun {
                 .heat(2.4f, 1.7f, 2.4f)
                 .reset(.9f, .4f)
                 .assist(.5f),
+        // For one good shot at a time, from far away. The aim is up to the pilot.
+        new Gun(
+                        "LANCE LASER",
+                        "One heavy shot at a time, from far away. Almost no aim assist. Four shots, then it must cool.")
+                .shots(85, .5f, 2000, .8f)
+                .heat(6.4f, 3.5f, 3.6f)
+                .reset(1.4f, .3f)
+                .assist(.12f)
+                .margin(2),
     };
 
     /** Seconds after the last shot before a gun starts to cool. */
@@ -51,6 +60,9 @@ public final class Gun {
      */
     public float assist;
 
+    /** How far past a ship's edge a person's shot still counts, in meters. */
+    public float margin = 5;
+
     private Gun(String name, String info) {
         this.name = name;
         this.info = info;
@@ -74,6 +86,11 @@ public final class Gun {
     private Gun reset(float at, float window) {
         resetAt = at;
         resetFor = window;
+        return this;
+    }
+
+    private Gun margin(float meters) {
+        margin = meters;
         return this;
     }
 

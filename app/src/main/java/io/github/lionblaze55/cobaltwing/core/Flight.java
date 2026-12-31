@@ -21,6 +21,9 @@ public final class Flight {
     /** Runs flight physics. Clients also use it to predict their own ship. */
     public void fly(Ship s, float dt) {
         Input in = s.in;
+        if (in.wantsFighter(s.loadout) != s.fighter) {
+            change(s);
+        }
         float inPitch = in.pitch, inRoll = in.roll;
         if (s.boundaryT > 0) {
             s.boundaryT -= dt;
@@ -30,7 +33,7 @@ public final class Flight {
         }
         // What a knock still has left to turn the nose, spread over a quarter of a second.
         float turn = s.st.turn, kick = Math.min(1, dt * 8);
-        if (!s.loadout.fighter) {
+        if (!s.fighter) {
             float want = V3.clamp(inRoll, -1, 1) * 1.05f;
             s.bank += (want - s.bank) * Math.min(1, dt * 4.5f);
             if (!s.bot) {
@@ -65,6 +68,7 @@ public final class Flight {
         // Every ship can boost. It needs a little in the tank to start, then runs until empty.
         s.boosting = in.held(Input.BOOST) && (s.boosting ? s.fuel > 0 : s.fuel > .15f);
         if (s.boosting) {
+            s.boosted += dt;
             s.fuel = Math.max(0, s.fuel - dt / s.st.boostTime);
         } else {
             s.fuel = Math.min(1, s.fuel + dt / s.st.boostRegen);
@@ -85,6 +89,14 @@ public final class Flight {
             s.hitFlash -= dt * 3;
         }
         world.collisions.collide(s);
+    }
+
+    /** From interceptor to fighter or back. The nose stays where it is, and an interceptor rolls itself level. */
+    private static void change(Ship s) {
+        s.fighter = !s.fighter;
+        s.refit();
+        level(s, s.rot);
+        s.bank = s.overRate = 0;
     }
 
     /**

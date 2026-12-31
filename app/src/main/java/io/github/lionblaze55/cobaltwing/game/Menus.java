@@ -175,7 +175,8 @@ final class Menus extends Part {
                 + 6;
         y += heading("FIGHTERS", x, y);
         y += ui.wrapped(
-                        "Harder, with no level flight. Roll until the enemy is above you, then pull back toward them.",
+                        "Roll until the enemy is above you, then pull back. Harder, but turns tighter. Tap the button"
+                                + " at the top left to change in flight.",
                         x,
                         y,
                         w,

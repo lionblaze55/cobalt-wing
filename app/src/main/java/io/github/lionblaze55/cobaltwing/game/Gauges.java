@@ -76,14 +76,15 @@ final class Gauges extends Part {
         } else if (me.heat > .02f && app.controls.resetTry != 1) {
             ui.arc(W - 74, H - 70, 56, up, up + turn * me.heat, 3, Crosshair.heatColor(me.heat), .9f);
         }
-        boolean canFire = me.loadout.secondary == Secondary.TORPEDO ? me.ammo > 0 : me.lockT >= 1 && me.ammo > 0;
+        boolean rail = me.loadout.secondary == Secondary.RAIL, torpedo = me.loadout.secondary == Secondary.TORPEDO;
+        boolean canFire = me.ammo > 0 && (torpedo || (rail ? me.charge >= Secondary.CHARGE : me.lockT >= 1));
         // The missile button lights up white while a lock is held, like the original.
         round(
                 pm[0],
                 pm[1],
                 pm[2],
-                me.loadout.secondary == Secondary.TORPEDO ? "TORP" : "MSL",
-                canFire ? 0xFFFFFF : Ui.DIM,
+                rail ? "RAIL" : torpedo ? "TORP" : "MSL",
+                canFire ? 0xFFFFFF : rail && me.ammo > 0 ? Ui.INK : Ui.DIM,
                 canFire || (me.in.buttons & Input.MISSILE) != 0,
                 "" + me.ammo,
                 me.ammo < me.st.ammo ? me.reload / world.weapons.reloadTime(me) : -1);
@@ -114,16 +115,19 @@ final class Gauges extends Part {
             round(W - 228, H - 158, 25, "CELL", Ui.COBALT, false, "" + me.batteries, -1);
         }
         if (world.orders.wingman(me.team) != null) {
-            if (small("WING: " + Orders.NAMES[world.orders.given[me.team]], 8, 36, 112, 22, 2, 10, 8)) {
+            if (small("WING: " + Orders.NAMES[world.orders.given[me.team]], 8, 62, 112, 22, 2, 10, 8)) {
                 app.controls.orderTap = true;
             }
         }
         if (small("II", W - 112, 10, 24, 24, 10, 14, 9)) {
-            app.screen = App.Screen.PAUSE;
+            app.pause();
         }
         if (small(Settings.VIEW_SHORT[prefs.view], 8, 10, 54, 22, 10, 2, 2)) {
             prefs.view = (prefs.view + 1) % 3;
             save();
+        }
+        if (small(app.controls.fighter ? "FIGHTER" : "INTERCEPTOR", 8, 36, 112, 22, 2, 2, 8)) {
+            app.controls.changeFlight();
         }
         if (tiltMode) {
             if (small("CENTER", 66, 10, 54, 22, 10, 2, 2)) {
@@ -175,6 +179,17 @@ final class Gauges extends Part {
                         .95f);
             }
             ui.disc(x, y, r * .09f, ink, 1);
+            return;
+        }
+        if (label.equals("RAIL")) {
+            // Two rails with a slug between them, pointing up and to the right.
+            float d = .7071f, l = r * .46f, gap = r * .15f, cx = x + r * .1f, cy = y - r * .1f;
+            for (int e = -1; e <= 1; e += 2) {
+                float ox = d * gap * e, oy = d * gap * e;
+                ui.line(cx - d * l + ox, cy + d * l + oy, cx + d * l + ox, cy - d * l + oy, 2, ink, .95f);
+            }
+            ui.line(cx - d * l * .2f, cy + d * l * .2f, cx + d * l * 1.35f, cy - d * l * 1.35f, 3, ink, .95f);
+            ui.text(sub, x - r * .4f, y + r * .3f, r > 40 ? 11 : 8, c == Ui.DIM ? Ui.DIM : ink, 1, 1);
             return;
         }
         if (label.equals("MSL") || label.equals("TORP")) {

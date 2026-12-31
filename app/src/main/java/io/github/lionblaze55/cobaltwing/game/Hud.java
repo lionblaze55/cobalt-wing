@@ -46,8 +46,12 @@ final class Hud extends Part {
     }
 
     void status(String s) {
+        status(s, 3);
+    }
+
+    void status(String s, float seconds) {
         statusLine = s;
-        statusT = 3;
+        statusT = seconds;
     }
 
     void draw(float dt) {
@@ -219,7 +223,7 @@ final class Hud extends Part {
         if (!world.survival.perkOpen(me)) {
             for (int i = 0; i < feed.size(); i++) { // The upgrades need the room.
                 String[] f = feed.get(i);
-                ui.text(f[0] + " > " + f[1], 10, 68 + i * 10, 6.5f, f[0].equals(me.name) ? Ui.GREEN : Ui.DIM, 1, 0);
+                ui.text(f[0] + " > " + f[1], 10, 92 + i * 10, 6.5f, f[0].equals(me.name) ? Ui.GREEN : Ui.DIM, 1, 0);
             }
         }
     }

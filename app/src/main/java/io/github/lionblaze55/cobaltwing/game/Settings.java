@@ -118,10 +118,80 @@ final class Settings extends Part {
         }
     }
 
+    // ---- The save as a file ----
+    private boolean filesOpen;
+    /** How the last export or import went. */
+    private String fileNote = "";
+    /** A save that was picked and only waits for a yes. */
+    private String picked;
+
+    boolean popupOpen() {
+        return filesOpen || updatePopupOpen();
+    }
+
+    void popup(boolean back) {
+        if (filesOpen) {
+            filePopup(back);
+        } else {
+            updatePopup(back);
+        }
+    }
+
+    private void filePopup(boolean back) {
+        float W = ui.w, H = ui.h, w = Math.min(480, W - 40), h = 200, x = (W - w) / 2, y = (H - h) / 2, by = y + h - 56;
+        ui.rect(0, 0, W, H, 0x020814, .72f);
+        ui.plate(x, y, w, h, 12, 0x071226, .98f);
+        ui.plateLine(x, y, w, h, 12, 1, Ui.COBALT, .9f);
+        ui.text(picked != null ? "REPLACE EVERYTHING?" : "SAVE FILE", x + 20, y + 20, 15, Ui.INK, 1, 0);
+        ui.wrapped(
+                picked != null
+                        ? "The settings, loadouts and progress on this phone are replaced by the ones in the file."
+                        : "Settings, ships, saved loadouts, medals and records, all in one file. Use it as a backup or"
+                                + " to move to another phone.",
+                x + 20,
+                y + 52,
+                w - 40,
+                9,
+                Ui.INK,
+                1);
+        ui.text(fileNote, x + 20, by - 20, 8, Ui.AMBER, 1, 0);
+        float bw = (w - 56) / 3;
+        if (picked != null) {
+            if (button("CANCEL", x + 20, by, bw, 38, Ui.COBALT, false) || back) {
+                picked = null;
+            } else if (button("REPLACE", x + 36 + 2 * bw, by, bw, 38, Ui.AMBER, true)) {
+                prefs.read(picked);
+                picked = null;
+                fileNote = "IMPORTED.";
+                applyAudio();
+                plat.setMaxRefresh(prefs.maxRefresh);
+                save();
+            }
+        } else if (button("CLOSE", x + 20, by, bw, 38, Ui.COBALT, false) || back) {
+            filesOpen = false;
+        } else if (button("IMPORT", x + 28 + bw, by, bw, 38, Ui.COBALT, false)) {
+            fileNote = "";
+            plat.importFile(text -> {
+                if (text != null && Prefs.isSave(text)) {
+                    picked = text;
+                } else {
+                    fileNote = text == null ? "NOTHING IMPORTED." : "THAT IS NOT A COBALT WING SAVE.";
+                }
+            });
+        } else if (button("EXPORT", x + 36 + 2 * bw, by, bw, 38, Ui.COBALT, true)) {
+            fileNote = "";
+            plat.exportFile(
+                    "cobalt-wing-save.txt", prefs.write(), ok -> fileNote = ok ? "EXPORTED." : "NOTHING EXPORTED.");
+        }
+    }
+
     void applyAudio() {
         synth.masterVolume = prefs.volume;
         synth.musicVolume = prefs.musicVol;
     }
+
+    /** When the stick's size was last changed. */
+    private float sizeShown = -9;
 
     // The piece picked in Settings, or -1.
     int musicTest = -1;
@@ -148,13 +218,17 @@ final class Settings extends Part {
             askCallsign("Callsign", prefs.callsign);
         }
         y += STEP;
-        if (row("SENSITIVITY", percent(prefs.sensitivity), left, y, tilt ? a : w, ROW)) {
+        if (row("SENSITIVITY", percent(prefs.sensitivity), left, y, a, ROW)) {
             prefs.sensitivity = prefs.sensitivity >= 1.75f ? .5f : prefs.sensitivity + .25f;
             save();
         }
         // Only a phone held to steer is shaken to roll.
         if (tilt) {
             prefs.shakeRoll = toggle(w < 340 ? "SHAKE" : "SHAKE TO ROLL", prefs.shakeRoll, left + a + 5, y, b);
+        } else if (row(w < 340 ? "SIZE" : "STICK SIZE", percent(prefs.stickSize), left + a + 5, y, b, ROW)) {
+            prefs.stickSize = prefs.stickSize >= 2 ? .5f : prefs.stickSize + .25f;
+            sizeShown = app.time;
+            save();
         }
         if (row("SOUND", percent(prefs.volume), right, y, w, ROW)) {
             prefs.volume = prefs.volume >= .95f ? 0 : prefs.volume + .2f;
@@ -215,16 +289,22 @@ final class Settings extends Part {
             synth.intensity = 0;
         }
         y += 49;
-        w = (ui.w - 2 * left - 16) / 3;
-        prefs.autoUpdate = toggle("UPDATE CHECK", prefs.autoUpdate, "ON OPENING", "OFF", left, y, w);
+        // In the middle of a battle is no time to swap the save.
+        int cells = paused ? 3 : 4;
+        w = (ui.w - 2 * left - 8 * (cells - 1)) / cells;
+        prefs.autoUpdate = toggle("UPDATES", prefs.autoUpdate, "ON OPENING", "OFF", left, y, w);
         Update.State us = plat.update().state;
         String found =
                 us == Update.State.CHECKING ? "CHECKING" : us == Update.State.CURRENT ? "UP TO DATE" : "CHECK NOW";
-        if (row("VERSION " + plat.version(), found, left + w + 8, y, w, ROW) && us != Update.State.CHECKING) {
+        if (row(plat.version(), found, left + w + 8, y, w, ROW) && us != Update.State.CHECKING) {
             askedByHand = true;
             plat.checkForUpdate();
         }
-        if (row("SUPPORT", "KO-FI", left + 2 * (w + 8), y, w, ROW)) {
+        if (!paused && row("SAVE FILE", "BACK UP", left + 2 * (w + 8), y, w, ROW)) {
+            filesOpen = true;
+            fileNote = "";
+        }
+        if (row("SUPPORT", "KO-FI", left + (cells - 1) * (w + 8), y, w, ROW)) {
             plat.openUrl("https://ko-fi.com/lionblaze55");
         }
         ui.text(
@@ -237,6 +317,12 @@ final class Settings extends Part {
                 Ui.DIM,
                 1,
                 0);
+        // The new size, for a moment, since the stick itself only shows while flying.
+        if (app.time - sizeShown < 1.5f) {
+            float r = 52 * prefs.stickSize + 8, x = Math.min(ui.w * .75f, ui.w - r - 4);
+            ui.disc(x, ui.h / 2, r, 0x071226, .94f);
+            app.controls.stick.drawAt(x, ui.h / 2, 0, 0);
+        }
         saveIfDirty();
     }
 

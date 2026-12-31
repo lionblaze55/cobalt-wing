@@ -6,7 +6,8 @@ away, except difficulty and callsign, which count from your next mission. Multip
 | Setting | What it does |
 |---|---|
 | Controls | Gyro tilt or touch stick. |
-| Sensitivity | 50% to 175%. Higher means less movement for full steering: less tilt, or a shorter stick. |
+| Sensitivity | 50% to 175%. Higher means less movement for the same turn, with tilt and with the stick. |
+| Stick size | 50% to 200%. Shows with the touch stick. |
 | Tilt (or Stick) up/down, left/right | Inverts that direction for the control in use. Tilt and the stick are set separately. |
 | View | First person, cockpit or chase. You can also switch in flight. |
 | Callsign | Your name in multiplayer. The game asks for it the first time it opens. |
@@ -17,6 +18,12 @@ away, except difficulty and callsign, which count from your next mission. Multip
 | Vibration | On or off. |
 | Frame rate | The highest your screen can do, or 60 to save battery. |
 | Vertical field of view | 40 to 90 degrees. |
+
+## Save file
+
+**Save file** at the bottom of Settings puts everything the game remembers into one text file: settings, ships, saved
+loadouts, medals and records. Export it as a backup, or to move to another phone and import it there. Importing asks
+first, because it replaces what is on the phone. It isn't there in the settings you open from the pause menu.
 
 ## Music
 
@@ -47,6 +54,6 @@ When the game opens it asks GitHub for the latest version. If there's a new one,
 - **Later** closes the popup and doesn't ask again for six hours.
 - **Don't ask again** turns the check off.
 
-To turn it back on, tap **Update check** in Settings. Tap the version next to it to check right away.
+To turn it back on, tap **Updates** in Settings. Tap the version next to it to check right away.
 
 Every download is compared with the checksum published next to it before it's installed.

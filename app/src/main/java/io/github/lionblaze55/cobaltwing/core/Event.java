@@ -28,6 +28,9 @@ public final class Event {
     /** a: the team that won the round, ROUND_START or ROUND_DRAWN. */
     public static final int ROUND = 11;
 
+    /** The railgun. a: who. b: 1 for a perfect shot. x, y, z is the muzzle, and v the way from there to where it stopped. */
+    public static final int RAIL = 12;
+
     /** What was hit, and by what: a shot on something solid, a body or a ship, a missile on a ship, a crash, a ramming. */
     public static final int HIT_SOLID = 0, HIT_BODY = 1, HIT_SHIP = 2, HIT_MISSILE = 3, HIT_CRASH = 4, HIT_RAM = 5;
 

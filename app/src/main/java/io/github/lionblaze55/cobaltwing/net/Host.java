@@ -5,6 +5,7 @@ import io.github.lionblaze55.cobaltwing.core.Input;
 import io.github.lionblaze55.cobaltwing.core.Loadout;
 import io.github.lionblaze55.cobaltwing.core.MatchSetup;
 import io.github.lionblaze55.cobaltwing.core.MatchSetup.Seat;
+import io.github.lionblaze55.cobaltwing.core.Remark;
 import io.github.lionblaze55.cobaltwing.core.Ship;
 import io.github.lionblaze55.cobaltwing.core.ShipClass;
 import io.github.lionblaze55.cobaltwing.core.V3;
@@ -169,6 +170,7 @@ public final class Host {
                 .putShort((short) votes())
                 .put((byte) humans())
                 .put((byte) (rematchIn < 0 ? -1 : Math.ceil(rematchIn)));
+        Remark.giveAll(world);
         Snapshot.writeRecords(b, world);
         toAll(b);
     }
@@ -275,6 +277,9 @@ public final class Host {
             Ship s = world.ships.get(q.ship);
             s.bot = true;
             s.human = false;
+            s.behind = 0;
+            s.remote = false;
+            s.in.buttons = 0;
             s.name = s.name + " BOT";
         }
         Seat s = seatOf(a);
@@ -330,7 +335,6 @@ public final class Host {
             setup.sit(name, team, l, false, p.from());
         }
         q.name = name;
-        q.loadout = l;
         q.quiet = 0;
         Seat s = seatOf(p.from());
         if (s != null) {
@@ -338,6 +342,11 @@ public final class Host {
             s.loadout = l;
         }
         rebuildNames();
+    }
+
+    /** A broken number from a packet would spread through the whole match. */
+    private static float real(float f) {
+        return Float.isFinite(f) ? f : 0;
     }
 
     private void input(Link.Packet p) {
@@ -354,15 +363,25 @@ public final class Host {
         float pitch = p.data().getFloat(),
                 roll = p.data().getFloat(),
                 th = p.data().getFloat();
-        int btn = p.data().get(), pick = p.data().get(), pickWave = p.data().getShort();
+        int btn = p.data().get(),
+                flight = p.data().get(),
+                shown = p.data().getInt(),
+                pick = p.data().get(),
+                pickWave = p.data().getShort();
+        float released = p.data().getFloat();
         if (world != null && q.ship >= 0) {
-            Input in = world.ships.get(q.ship).in;
-            in.pitch = V3.clamp(pitch, -1, 1);
-            in.roll = V3.clamp(roll, -1, 1);
-            in.throttle = V3.clamp(th, 0, 1);
+            Ship s = world.ships.get(q.ship);
+            s.behind = shown <= 0 ? 0 : Math.max(0, Math.min(Ship.MOST_BEHIND, world.tick - shown));
+            Input in = s.in;
+            in.pitch = V3.clamp(real(pitch), -1, 1);
+            in.roll = V3.clamp(real(roll), -1, 1);
+            in.throttle = V3.clamp(real(th), 0, 1);
             in.buttons = btn;
+            in.flight = flight;
             in.pick = pick;
             in.pickWave = pickWave;
+            in.released = real(released);
+            s.remote = true;
         }
     }
 
@@ -432,7 +451,6 @@ public final class Host {
     private static final class Peer {
         final SocketAddress addr;
         String name;
-        Loadout loadout;
         float quiet;
         int ship = -1, lastSeq = -1, voteSeq = -1;
         boolean vote;

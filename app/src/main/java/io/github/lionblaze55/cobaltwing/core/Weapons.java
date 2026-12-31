@@ -29,7 +29,8 @@ public final class Weapons {
         world.targeting.updateLock(s, dt);
         Input in = s.in;
         heat(s, dt);
-        if (in.held(Input.FIRE) && s.gunCd <= 0 && s.ventT <= 0) {
+        charge(s, dt);
+        if (in.held(Input.FIRE) && s.gunCd <= 0 && s.ventT <= 0 && s.charge <= 0) {
             fireGun(s);
         }
         // A press a moment too early, just before the lock closes or a roll comes back, is remembered and carried out.
@@ -56,6 +57,7 @@ public final class Weapons {
             in.evadeAsk = 9;
             // A barrel roll toward the side being steered to. It shakes off missiles and anyone locking on.
             s.evades--;
+            s.rolls++;
             s.evadeCd = 1.1f;
             s.rollT = World.ROLL_TIME;
             s.rollDir = in.roll > .15f ? 1 : in.roll < -.15f ? -1 : -s.rollDir;
@@ -63,6 +65,7 @@ public final class Weapons {
             for (Missile m : world.missiles) {
                 if (m.target == s.id) {
                     m.target = -1;
+                    s.shaken++;
                 }
             }
             for (Ship o : world.ships) {
@@ -97,6 +100,83 @@ public final class Weapons {
         }
         if (world.cfg.mode == World.MODE_CTF) {
             world.flags.ship(s);
+        }
+    }
+
+    /**
+     * The railgun charges while the button is down, and the guns rest. Letting go fires, or gives up if it is too early,
+     * which costs nothing. A client runs this for its own ship too, so that the gauge follows the thumb.
+     */
+    public void charge(Ship s, float dt) {
+        if (s.loadout.secondary != Secondary.RAIL) {
+            return;
+        }
+        if (s.in.held(Input.MISSILE) && s.ammo > 0 && s.missileCd <= 0) {
+            s.charge += dt;
+        } else if (s.charge > 0) {
+            if (s.remote) {
+                // Within reason
+                s.charge = Math.abs(s.in.released - s.charge) < .5f ? s.in.released : 0;
+            }
+            if (s.charge >= Secondary.CHARGE) {
+                s.missileCd = 1;
+                if (world.authoritative) {
+                    s.ammo--;
+                    fireRail(s, isPerfect(s));
+                }
+            }
+            s.charge = 0;
+        }
+    }
+
+    /** Whether letting go right now would be a perfect shot. */
+    public static boolean isPerfect(Ship s) {
+        float late = s.charge - Secondary.CHARGE;
+        return late >= 0 && late <= Secondary.PERFECT_FOR + Gun.RESET_LATE;
+    }
+
+    /** It arrives the moment it is fired, and goes through every ship on the way to the first solid thing. */
+    private void fireRail(Ship s, boolean perfect) {
+        float dmg = Secondary.ALL[Secondary.RAIL].damage * (perfect ? Secondary.PERFECT : 1) * (s.st.twin ? 1.5f : 1);
+        V3 from = s.pos.plus(s.rot.rot(0, -.8f, -6)), way = s.rot.forward();
+        Bolt slug = new Bolt();
+        slug.pos.set(from);
+        slug.dmg = dmg;
+        slug.team = s.team;
+        slug.owner = s.id;
+        V3 was = new V3();
+        for (float d = 0; d < Secondary.RAIL_RANGE; d += 8) {
+            was.set(slug.pos);
+            slug.pos.addScaled(way, 8);
+            if (stopped(slug, was)) {
+                break;
+            }
+        }
+        V3 to = slug.pos.minus(from);
+        world.emit(Event.RAIL, s.id, perfect ? 1 : 0, from.x, from.y, from.z, to.x, to.y, to.z);
+        if (world.state == World.RUNNING) {
+            s.rails++;
+        }
+        boolean hit = false;
+        for (Ship o : world.ships) {
+            if (o.alive
+                    && o.active
+                    && o.team != s.team
+                    && V3.segDist2(from, slug.pos, o.seenBy(s)) < Secondary.RAIL_WIDTH * Secondary.RAIL_WIDTH) {
+                hit = true;
+                farthest(s, o);
+                world.emit(Event.HIT, Event.HIT_MISSILE, o.id, o.pos.x, o.pos.y, o.pos.z, s.id, 0, 0);
+                world.damage.hurt(o, world.damage.scale(dmg, s.id, o), s.id, false);
+            }
+        }
+        if (hit && world.state == World.RUNNING) {
+            s.railHits++;
+        }
+    }
+
+    private void farthest(Ship by, Ship hit) {
+        if (world.state == World.RUNNING) {
+            by.farthest = Math.max(by.farthest, by.pos.dist(hit.pos));
         }
     }
 
@@ -144,7 +224,8 @@ public final class Weapons {
         // Four mounts fire twice as fast as two.
         s.gunCd = 1f / (Gun.ALL[g].rate * Math.max(1, mounts / 2f) * s.st.gunRate);
         s.heat += s.gunCd / Gun.ALL[g].heat;
-        s.coolT = Gun.COOL_WAIT;
+        // Steady fire never cools, however slow the gun.
+        s.coolT = Math.max(Gun.COOL_WAIT, s.gunCd + .05f);
         if (s.heat > .999f) {
             s.heat = 1;
             s.ventT = Gun.ALL[g].vent;
@@ -190,10 +271,10 @@ public final class Weapons {
     }
 
     private boolean fireSecondary(Ship s) {
-        if (s.ammo <= 0 || s.missileCd > 0) {
+        int k = s.loadout.secondary;
+        if (s.ammo <= 0 || s.missileCd > 0 || k == Secondary.RAIL) {
             return false;
         }
-        int k = s.loadout.secondary;
         if (k != Secondary.TORPEDO && (s.lockT < 1 || s.target < 0)) {
             return false;
         }
@@ -232,12 +313,14 @@ public final class Weapons {
     void stepBolts() {
         for (int i = world.bolts.size() - 1; i >= 0; i--) {
             Bolt b = world.bolts.get(i);
-            boltFrom.set(b.pos);
-            b.pos.addScaled(b.vel, World.DT);
             b.life -= World.DT;
             boolean dead = b.life <= 0;
-            if (!dead) {
-                dead = boltHits(b, boltFrom);
+            // The fastest ones take more than one step, so that they can't skip over a rock.
+            int steps = Math.max(1, Math.round(b.vel.len() * World.DT / 14));
+            for (int k = 0; k < steps && !dead; k++) {
+                boltFrom.set(b.pos);
+                b.pos.addScaled(b.vel, World.DT / steps);
+                dead = stopped(b, boltFrom) || hitsShip(b, boltFrom);
             }
             if (dead) {
                 int last = world.bolts.size() - 1;
@@ -247,7 +330,8 @@ public final class Weapons {
         }
     }
 
-    private boolean boltHits(Bolt b, V3 from) {
+    /** Whether a shot has come to something solid on its last step. It does its damage there. */
+    private boolean stopped(Bolt b, V3 from) {
         for (int i = 0; i < world.rocks.size(); i++) {
             Rock r = world.rocks.get(i);
             if (r.kind == 1
@@ -307,25 +391,27 @@ public final class Weapons {
                 return true;
             }
         }
+        return false;
+    }
+
+    private boolean hitsShip(Bolt b, V3 from) {
         // Clients get ship hits from the host.
         if (!world.authoritative) {
             return false;
         }
+        Ship by = b.owner >= 0 && b.owner < world.ships.size() ? world.ships.get(b.owner) : null;
         // Generous hit sphere: touch aiming is coarse. More so for people than for the computer.
-        float
-                reach =
-                        World.SHIP_RADIUS
-                                + (b.owner >= 0 && b.owner < world.ships.size() && world.ships.get(b.owner).human
-                                        ? 5
-                                        : 3),
-                r2 = reach * reach;
+        float reach = World.SHIP_RADIUS + (by != null && by.human ? Gun.ALL[b.kind].margin : 3), r2 = reach * reach;
         for (int i = 0; i < world.ships.size(); i++) {
             Ship s = world.ships.get(i);
             if (!s.alive || s.team == b.team) {
                 continue;
             }
-            if (V3.segDist2(from, b.pos, s.pos) < r2) {
+            if (V3.segDist2(from, b.pos, s.seenBy(by)) < r2) {
                 world.damage.landed(b.owner);
+                if (b.owner >= 0 && b.owner < world.ships.size()) {
+                    farthest(world.ships.get(b.owner), s);
+                }
                 // vx carries who fired, for hit markers.
                 world.emit(Event.HIT, Event.HIT_SHIP, s.id, b.pos.x, b.pos.y, b.pos.z, b.owner, 0, 0);
                 world.damage.hurt(s, world.damage.scale(b.dmg, b.owner, s), b.owner, false);
@@ -340,7 +426,7 @@ public final class Weapons {
             Missile m = world.missiles.get(i);
             m.life -= World.DT;
             boolean torp = m.kind == Secondary.TORPEDO;
-            float maxSp = (torp ? 230 : 300) * Flight.PACE;
+            float maxSp = (torp ? 200 : 300) * Flight.PACE;
             if (!world.authoritative) {
                 m.netPos.addScaled(m.vel, World.DT);
                 m.pos.lerpTo(m.netPos, .25f);
@@ -409,7 +495,7 @@ public final class Weapons {
                                 ? world.collisions.strikes(o, from, m.pos)
                                 : V3.segDist2(from, m.pos, o.pos) < (o.radius + 2) * (o.radius + 2))
                         && (o.team != m.team || o.kind == Body.HULL)) {
-                    world.damage.hurtBody(o, m.dmg, m.owner);
+                    world.damage.hurtBody(o, m.dmg * Secondary.ALL[m.kind].siege, m.owner);
                     boom = true;
                 }
             }
@@ -418,6 +504,9 @@ public final class Weapons {
                 if (o.alive && o.team != m.team && V3.segDist2(from, m.pos, o.pos) < 100) {
                     world.emit(Event.HIT, Event.HIT_MISSILE, o.id, m.pos.x, m.pos.y, m.pos.z, m.owner, 0, 0);
                     world.damage.hurt(o, world.damage.scale(m.dmg, m.owner, o), m.owner, false);
+                    if (m.owner >= 0 && m.owner < world.ships.size() && world.state == World.RUNNING) {
+                        world.ships.get(m.owner).missileHits++;
+                    }
                     boom = true;
                 }
             }
@@ -434,8 +523,8 @@ public final class Weapons {
                         if (o.alive
                                 && o.kind != Body.CAPITAL
                                 && o.team != m.team
-                                && o.pos.dist(m.pos) < m.blast + o.radius) {
-                            world.damage.hurtBody(o, m.dmg * .5f, m.owner);
+                                && o.pos.dist(m.pos) < m.blast * 1.4f + o.radius) {
+                            world.damage.hurtBody(o, m.dmg * .5f * Secondary.ALL[m.kind].siege, m.owner);
                         }
                     }
                 }

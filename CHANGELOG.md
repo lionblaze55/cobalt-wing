@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.17.0
+
+- **Change between interceptor and fighter in flight.** Tap the button at the top left: interceptor to follow, escort and
+  strike, fighter for tight dogfights. You get a short sound and a message. The hangar still sets how a mission starts.
+- **Railgun**, for the missile slot. Hold to charge, let go to fire. The slug hits at once, goes through ships and does 120
+  damage, or 180 if you let go while the ring is green. No lock, no aim assist, two slugs per pylon.
+- **Lance laser**, a new main gun: one heavy shot at a time, nearly instant, from very far away.
+- **The fusion torpedo is now the siege torpedo:** slower, with double damage and a wider blast against turrets, stations
+  and dreadnoughts.
+- **A line about every pilot** in the table after a match: longest hit, best aim, who they kept shooting down and more.
+- **Saved loadouts:** keep up to five for each ship under a name, in the hangar.
+- **Save file:** export your settings, loadouts and progress to a file and import them again, in Settings.
+- **The touch stick is invisible until you touch the screen.** It appears under your thumb and goes away when you lift it.
+- **Stick size** is a new setting, from 50% to 200%. The edge of the ring is a full turn at any size. Sensitivity no longer
+  changes how big the ring is: above 100% you reach a full turn before the edge, and below 100% the middle is gentler.
+- **Fairer multiplayer:** guests saw other ships a little behind where they really were, so many good shots missed. Now
+  the host judges a guest's shots by what was on that guest's screen, and ships move without trailing behind.
+- The warning sound for getting close to the edge of the zone is back. It had gone missing in 0.16.0.
+- The second tutorial lends you homing missiles if your ship carries something that doesn't lock on.
+- Everyone in a multiplayer game needs this version.
+
 ## 0.16.0
 
 - **The touch stick stays put.** It still appears wherever your thumb lands, but it no longer slides along when you push past

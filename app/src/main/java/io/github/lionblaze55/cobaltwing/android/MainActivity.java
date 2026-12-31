@@ -32,10 +32,13 @@ import io.github.lionblaze55.cobaltwing.game.Platform;
 import io.github.lionblaze55.cobaltwing.game.Tilt;
 import io.github.lionblaze55.cobaltwing.game.Update;
 import io.github.lionblaze55.cobaltwing.sound.Synth;
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
 import java.net.InetAddress;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
@@ -465,7 +468,7 @@ public final class MainActivity extends Activity implements Platform, SensorEven
                     | android.view.inputmethod.EditorInfo.IME_FLAG_NO_EXTRACT_UI);
             box.setText(current);
             box.setSingleLine(true);
-            box.setFilters(new InputFilter[] {new InputFilter.LengthFilter(12)});
+            box.setFilters(new InputFilter[] {new InputFilter.LengthFilter(16)});
             box.setSelection(box.getText().length());
             dialog.setTitle(title)
                     .setView(box)
@@ -538,6 +541,82 @@ public final class MainActivity extends Activity implements Platform, SensorEven
                 /* Nothing to share with. */
             }
         });
+    }
+
+    // ---- Files the player picks: Android's own file screen does the rest, so no permission is needed ----
+    private static final int EXPORT = 7, IMPORT = 8, LARGEST_FILE = 200_000;
+    private String exporting;
+    private Consumer<Boolean> exported;
+    private Consumer<String> imported;
+
+    @Override
+    public void exportFile(final String name, final String text, final Consumer<Boolean> done) {
+        runOnUiThread(() -> {
+            exporting = text;
+            exported = done;
+            pickFile(
+                    new Intent(Intent.ACTION_CREATE_DOCUMENT)
+                            .setType("text/plain")
+                            .putExtra(Intent.EXTRA_TITLE, name),
+                    EXPORT);
+        });
+    }
+
+    @Override
+    public void importFile(final Consumer<String> done) {
+        runOnUiThread(() -> {
+            imported = done;
+            // Some file managers forget that it is text.
+            pickFile(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*"), IMPORT);
+        });
+    }
+
+    private void pickFile(Intent screen, int request) {
+        try {
+            startActivityForResult(screen.addCategory(Intent.CATEGORY_OPENABLE), request);
+        } catch (ActivityNotFoundException e) {
+            onActivityResult(request, RESULT_CANCELED, null);
+        }
+    }
+
+    @Override
+    protected void onActivityResult(int request, int result, Intent data) {
+        Uri file = result == RESULT_OK && data != null ? data.getData() : null;
+        if (request == EXPORT && exported != null) {
+            final Consumer<Boolean> done = exported;
+            final boolean ok = file != null && writeFile(file, exporting);
+            exported = null;
+            exporting = null;
+            view.queueEvent(() -> done.accept(ok));
+        } else if (request == IMPORT && imported != null) {
+            final Consumer<String> done = imported;
+            final String text = file == null ? null : readFile(file);
+            imported = null;
+            view.queueEvent(() -> done.accept(text));
+        }
+    }
+
+    private boolean writeFile(Uri file, String text) {
+        // "wt" also cuts off what is left of a longer file that is written over.
+        try (OutputStream out = getContentResolver().openOutputStream(file, "wt")) {
+            out.write(text.getBytes(StandardCharsets.UTF_8));
+            return true;
+        } catch (IOException | RuntimeException e) {
+            return false;
+        }
+    }
+
+    private String readFile(Uri file) {
+        try (InputStream in = getContentResolver().openInputStream(file)) {
+            ByteArrayOutputStream all = new ByteArrayOutputStream();
+            byte[] part = new byte[8192];
+            for (int n; (n = in.read(part)) > 0 && all.size() < LARGEST_FILE; ) {
+                all.write(part, 0, n);
+            }
+            return new String(all.toByteArray(), StandardCharsets.UTF_8);
+        } catch (IOException | RuntimeException e) {
+            return "";
+        }
     }
 
     @Override

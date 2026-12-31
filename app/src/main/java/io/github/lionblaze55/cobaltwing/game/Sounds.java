@@ -107,7 +107,6 @@ final class Sounds extends Part {
 
     float lockerT, lockerHeld, lockerSoundT;
     float missileWarn, lockSoundT, hurtFlash;
-    private float lastHull, lastShield;
     private boolean wasLocked;
 
     private boolean wasBoosting;
@@ -187,7 +186,11 @@ final class Sounds extends Part {
             if ((pressed & Input.ROLL) != 0 && me.rollT < World.ROLL_TIME - .2f) {
                 synth.play(Sound.DENY, .6f);
             }
-            if ((pressed & Input.MISSILE) != 0 && app.time - myLaunchAt > .3f && me.missileCd <= 0) {
+            boolean rail = me.loadout.secondary == Secondary.RAIL;
+            if ((pressed & Input.MISSILE) != 0
+                    && (!rail || me.ammo == 0)
+                    && app.time - myLaunchAt > .3f
+                    && me.missileCd <= 0) {
                 synth.play(Sound.DENY, .6f);
             }
             // Enemy shots passing close by.
@@ -215,6 +218,7 @@ final class Sounds extends Part {
         heardCloak = me.cloaked();
         heardButtons = me.in.buttons;
 
+        railCharge();
         lockSoundT -= dt;
         // The pips climb as it closes.
         if (me.alive && me.lockT > 0 && me.lockT < 1 && lockSoundT <= 0) {
@@ -255,6 +259,37 @@ final class Sounds extends Part {
         }
     }
 
+    /** When the railgun's coils tick on the way to a full charge, closer and closer together. */
+    private static final float[] COILS = {0, .24f, .43f, .58f, .7f, .79f, .86f, .92f};
+
+    private float heardCharge;
+
+    /** Your own railgun charging, and the hum of someone else's that is pointed at you. */
+    private void railCharge() {
+        for (int i = 0; i < COILS.length; i++) {
+            if (me.charge > COILS[i] * Secondary.CHARGE && heardCharge <= COILS[i] * Secondary.CHARGE) {
+                synth.play(Sound.COIL, .4f + .03f * i, 0, .8f + .1f * i);
+            }
+        }
+        if (me.charge >= Secondary.CHARGE && heardCharge < Secondary.CHARGE) {
+            synth.play(Sound.CHARGED, .6f);
+            buzz(20);
+        }
+        heardCharge = me.charge;
+        for (Ship s : world.ships) {
+            if (s.team != me.team && s.alive && me.alive && s.charge > .1f && app.time - lastAimedAt > .3f) {
+                V3 to = me.pos.minus(s.pos);
+                float d = to.len();
+                if (to.dot(s.rot.forward()) > d * .97f) {
+                    lastAimedAt = app.time;
+                    synth.play(Sound.COIL, .5f, V3.clamp(-to.dot(scene.camera.right) / d, -1, 1), .7f + .5f * s.charge);
+                }
+            }
+        }
+    }
+
+    private float lastAimedAt = -9;
+
     /** The sounds of things that happen in the world, placed left or right and quieter with distance. */
     void reactToEvents() {
         for (Event e : scene.freshEvents) {
@@ -271,6 +306,7 @@ final class Sounds extends Part {
                             pan);
                 case Event.HIT -> hit(e, d, g, pan);
                 case Event.LAUNCH -> launch(e, g, pan);
+                case Event.RAIL -> rail(e, g, pan);
                 case Event.FLARE ->
                     synth.play(Sound.ROLL, e.a == me.id ? .9f : g * .4f, e.a == me.id ? (e.b == 1 ? .5f : -.5f) : pan);
                 case Event.LIGHTNING -> synth.play(Sound.THUNDER, .8f);
@@ -302,6 +338,9 @@ final class Sounds extends Part {
         return id >= 0 && id < world.ships.size() ? world.ships.get(id) : null;
     }
 
+    /** In the order of Gun.ALL. */
+    private static final Sound[] GUNS = {Sound.PULSE, Sound.BEAM, Sound.SCATTER, Sound.LANCE};
+
     private void gunshot(Event e, Ship by, float d, float g, float pan) {
         int kind = e.b & 15, team = (e.b >> 4) & 15;
         if (e.a == me.id) {
@@ -310,19 +349,20 @@ final class Sounds extends Part {
                 return;
             }
             lastGunAt = app.time;
+            if (kind == Gun.LANCE) {
+                scene.camera.addShake(.22f);
+                buzz(20);
+            }
             // They strain as they heat up.
             synth.play(
-                    kind == Gun.BEAM ? Sound.BEAM : kind == Gun.SCATTER ? Sound.SCATTER : Sound.PULSE,
-                    kind == Gun.PULSE ? .6f : .72f,
+                    GUNS[kind],
+                    kind == Gun.PULSE ? .6f : kind == Gun.LANCE ? .9f : .72f,
                     0,
                     1 + .22f * Math.max(0, me.heat - .4f));
         } else if (d < 500 && app.time - lastOtherShotAt > .03f) {
             lastOtherShotAt = app.time;
             if (team == me.team) {
-                synth.play(
-                        kind == Gun.BEAM ? Sound.BEAM : kind == Gun.SCATTER ? Sound.SCATTER : Sound.PULSE,
-                        g * .28f,
-                        pan);
+                synth.play(GUNS[kind], g * .28f, pan);
             } else {
                 // Bigger enemies fire deeper: drones yap, hunters and aces bark, turrets thud.
                 float pitch = by == null
@@ -356,6 +396,18 @@ final class Sounds extends Part {
         } else if (d < 300) {
             synth.play(Sound.TICK_HULL, g * .35f, pan, .8f);
         }
+    }
+
+    private void rail(Event e, float g, float pan) {
+        boolean mine = e.a == me.id;
+        if (mine) {
+            scene.camera.addShake(e.b == 1 ? .9f : .6f);
+            buzz(e.b == 1 ? 90 : 55);
+            if (e.b == 1) {
+                app.hud.status("PERFECT SHOT", 1.2f);
+            }
+        }
+        synth.play(Sound.RAIL, mine ? 1 : g * .7f, mine ? 0 : pan, e.b == 1 ? .88f : 1);
     }
 
     private void launch(Event e, float g, float pan) {

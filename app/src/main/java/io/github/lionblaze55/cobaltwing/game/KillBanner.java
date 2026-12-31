@@ -1,5 +1,6 @@
 package io.github.lionblaze55.cobaltwing.game;
 
+import io.github.lionblaze55.cobaltwing.core.Secondary;
 import io.github.lionblaze55.cobaltwing.render.Ui;
 
 /** Says what you just shot down, and counts kills in a row. */
@@ -29,9 +30,11 @@ final class KillBanner extends Part {
         if (world.survival.perkOpen(me)) {
             return;
         }
-        float x = 10, y = 126, a = Math.min(1, left * 2.5f);
+        float x = 10, y = 132, a = Math.min(1, left * 2.5f);
         String run = streak == 2 ? "DOUBLE KILL" : streak == 3 ? "TRIPLE KILL" : streak > 3 ? streak + " IN A ROW" : "",
-                pay = me.st.shield > 0 ? "SHIELD RESTORED, MISSILE BACK" : "MISSILE BACK";
+                pay =
+                        (me.st.shield > 0 ? "SHIELD RESTORED, " : "")
+                                + (me.loadout.secondary == Secondary.RAIL ? "SLUG BACK" : "MISSILE BACK");
         float bw = Math.max(Ui.textW(text, 9), Ui.textW(pay, 6)) + 24, bh = run.isEmpty() ? 34 : 46;
         ui.plate(x, y - 7, bw, bh, 7, 0x071226, .78f * a);
         ui.rect(x, y - 7, 2, bh - 7, Ui.AMBER, a);

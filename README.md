@@ -15,7 +15,8 @@ lock, and break away before theirs do. Play the campaign, or fight friends nearb
 
 - **Tilt or touch:** fly with the phone's motion sensor or an on-screen stick.
 - **Two ways to fly:** interceptors bank and keep the horizon level; fighters roll and pull in any direction.
-- **Four ships** with three guns, three kinds of missile and eight modules to fit.
+  Change between them in flight.
+- **Four ships** with four guns, three kinds of missile, a railgun and eight modules to fit. Save the loadouts you like under a name.
 - **Campaign:** 16 missions, two tutorials and free flight, all open from the start.
 - **Local multiplayer** for up to eight: phones connect to each other directly, with no router, server or
   internet. Team deathmatch, capture the flag, king of the hill, duels and co-op survival.

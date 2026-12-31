@@ -30,6 +30,7 @@ Each part of a match keeps its own rules and its own state:
 | `Builder`, `Spawner` | Fill the arena before the match, and bring ships into it. |
 | `Flight`, `Collisions` | How ships fly, and what they fly into. |
 | `Targeting`, `Weapons`, `Damage` | Locks and aim, guns and missiles, and what a hit does. |
+| `Remark` | The line about each pilot in the table after a match. |
 | `Dreadnought`, `Orders` | The big ship, and what you tell your wingmen. |
 | `Campaign`, `Survival`, `Hill`, `Duel`, `Flags` | The rules of each mode. |
 
@@ -72,6 +73,10 @@ The host runs the real simulation. Clients send their controls 30 times a second
 second, over UDP. Each client predicts its own ship and smooths the others. Events such as shots and kills are sent
 several times and counted once, so a lost packet doesn't matter. If you change what's in a packet, raise
 `Protocol.VERSION`.
+
+What a client sees is always a little old. With its controls it sends the host's clock as of its own screen, and the
+host judges its shots by where the ships were at that moment (`Ship.seenBy`), up to a third of a second back. The
+railgun's timing is judged by the phone it was fired on.
 
 ## Adding things
 

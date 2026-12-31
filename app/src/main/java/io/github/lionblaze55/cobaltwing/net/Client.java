@@ -68,6 +68,9 @@ public final class Client {
             Protocol.putString(b, loadout.encode());
             link.send(b, host);
         }
+        // Right after the thumb came up, the ship still has its charge.
+        float charge = world != null && myShip >= 0 ? world.ships.get(myShip).charge : 0;
+        released = in.held(Input.MISSILE) ? 0 : charge > 0 ? charge : released;
         inputT -= dt;
         if (inputT <= 0) {
             inputT = 1 / 30f;
@@ -77,8 +80,11 @@ public final class Client {
                     .putFloat(in.roll)
                     .putFloat(in.throttle)
                     .put((byte) in.buttons)
+                    .put((byte) in.flight)
+                    .putInt(Math.round(shown))
                     .put((byte) in.pick)
-                    .putShort((short) in.pickWave);
+                    .putShort((short) in.pickWave)
+                    .putFloat(released);
             link.send(b, host);
         }
         // In between the host's own counts
@@ -130,6 +136,7 @@ public final class Client {
         connected = true;
         if (world != null) {
             snapshot.read(p.data(), world, myShip);
+            shown = snapshot.tick;
         }
     }
 
@@ -154,16 +161,29 @@ public final class Client {
         kicked = p.data().hasRemaining() && p.data().get() == 1;
     }
 
+    /** How long the railgun had charged when the thumb last came up. */
+    private float released;
+
+    /** The moment of the match that is on this screen, by the host's clock in ticks. */
+    private float shown;
+
     /** Advance visuals between snapshots. Call at the fixed simulation rate, before world.step(). */
     public void smooth(float dt) {
         if (world == null) {
             return;
         }
+        shown += dt / World.DT;
         for (Ship s : world.ships) {
+            if (s.id == myShip && s.alive) {
+                s.missileCd -= dt;
+                world.weapons.charge(s, dt);
+            }
             if (s.id == myShip || !s.alive) {
                 continue;
             }
             s.netPos.addScaled(s.netVel, dt);
+            // Along with it, and only then closer: chasing it alone would always trail behind.
+            s.pos.addScaled(s.netVel, dt);
             s.pos.lerpTo(s.netPos, 1 - (float) Math.exp(-dt * 14));
             s.vel.set(s.netVel);
             s.rot.nlerp(s.netRot, 1 - (float) Math.exp(-dt * 14));

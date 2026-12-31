@@ -8,6 +8,7 @@ import io.github.lionblaze55.cobaltwing.core.Loadout;
 import io.github.lionblaze55.cobaltwing.core.MatchSetup;
 import io.github.lionblaze55.cobaltwing.core.Mission;
 import io.github.lionblaze55.cobaltwing.core.Quat;
+import io.github.lionblaze55.cobaltwing.core.Secondary;
 import io.github.lionblaze55.cobaltwing.core.Ship;
 import io.github.lionblaze55.cobaltwing.core.ShipClass;
 import io.github.lionblaze55.cobaltwing.core.Slot;
@@ -191,7 +192,7 @@ public final class App extends Part {
             settings.askName();
             settings.autoCheck();
         }
-        boolean popup = (screen == Screen.TITLE || screen == Screen.SETTINGS) && settings.updatePopupOpen(),
+        boolean popup = (screen == Screen.TITLE || screen == Screen.SETTINGS) && settings.popupOpen(),
                 popupBack = popup && back;
         ArrayList<Touch> held = new ArrayList<>();
         // The screen behind the popup gets no input.
@@ -216,7 +217,7 @@ public final class App extends Part {
         }
         if (popup) {
             touches.addAll(held);
-            settings.updatePopup(popupBack);
+            settings.popup(popupBack);
         }
         ui.end();
     }
@@ -239,7 +240,11 @@ public final class App extends Part {
         c.mission = m;
         c.difficulty = prefs.difficulty;
         c.seed = 1000 + m;
-        c.roster.add(new Slot(prefs.callsign, 0, prefs.hangar[prefs.currentShip], false));
+        Loadout l = Loadout.decode(prefs.hangar[prefs.currentShip].encode());
+        if (m == Mission.DOGFIGHTING && Secondary.ALL[l.secondary].lock == 0) {
+            l.secondary = Secondary.MISSILE; // This one teaches how to lock on.
+        }
+        c.roster.add(new Slot(prefs.callsign, 0, l, false));
         World w = new World(c, true);
         Ship p = w.ships.get(0);
         p.lives = w.mission.objective == Mission.FREE ? -1 : prefs.difficulty == 0 ? 3 : prefs.difficulty == 1 ? 2 : 1;
@@ -267,6 +272,12 @@ public final class App extends Part {
         plat.recenterTilt();
     }
 
+    void pause() {
+        screen = Screen.PAUSE;
+        // Reaching for the pause button is not firing.
+        me.charge = 0;
+    }
+
     private void frameGame(float dt, boolean back) {
         boolean paused = screen == Screen.PAUSE;
         if (!paused) {
@@ -278,7 +289,7 @@ public final class App extends Part {
             if (paused) {
                 resume();
             } else {
-                screen = Screen.PAUSE;
+                pause();
             }
             paused = screen == Screen.PAUSE;
         }
@@ -536,7 +547,7 @@ public final class App extends Part {
         save();
         synth.engineLevel = 0;
         if (screen == Screen.PLAY && !shared()) {
-            screen = Screen.PAUSE;
+            pause();
         }
         touchEvent(3, 0, 0, 0);
     }

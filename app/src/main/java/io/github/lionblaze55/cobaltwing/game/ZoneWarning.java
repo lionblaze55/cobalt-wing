@@ -44,11 +44,11 @@ final class ZoneWarning extends Part {
                 }
             }
         }
-        boolean near = soonest < 3.2f;
-        if (near && !near) {
+        boolean soon = soonest < 3.2f;
+        if (soon && !near) {
             synth.play(Sound.EDGE, .7f);
         }
-        near = near;
+        near = soon;
         if (!near && !hit) {
             return;
         }

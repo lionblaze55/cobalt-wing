@@ -45,7 +45,12 @@ public enum Sound {
     PAINTED(.7f),
     COOKOFF,
     RESET,
-    VENTED;
+    VENTED,
+    FLIGHT(1, .1f, 0, .8f),
+    COIL(1, .08f, 0, .6f),
+    CHARGED(1, .15f, 0, .7f),
+    RAIL(3, .34f, .03f, 1),
+    LANCE(3, .26f, .03f, 1);
 
     /** How many takes there are to pick from, so that repeats don't sound like a machine. */
     public final int takes;

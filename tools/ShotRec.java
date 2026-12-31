@@ -36,7 +36,28 @@ public class ShotRec {
         }
 
         @Override
-        public void promptText(String a, String c, java.util.function.Consumer<String> d) {}
+        public void promptText(String a, String c, java.util.function.Consumer<String> d) {
+            if (answer != null) {
+                d.accept(answer);
+            }
+        }
+
+        /** The file that was written last, and is picked next. */
+        public String file;
+
+        @Override
+        public void exportFile(String name, String text, java.util.function.Consumer<Boolean> done) {
+            file = text;
+            done.accept(true);
+        }
+
+        @Override
+        public void importFile(java.util.function.Consumer<String> done) {
+            done.accept(file);
+        }
+
+        /** What is typed when the game asks for a name. */
+        public String answer;
 
         @Override
         public void vibrate(int ms) {}
@@ -214,6 +235,14 @@ public class ShotRec {
             app.touchEvent(2, 7, 0, 0);
             app.frame(1 / 60f);
             leave();
+            start(4, 1, 2, 58);
+            run(120);
+            tap(80, 47);
+            run(3);
+            shot("h7_fighter");
+            app.debugOpen("HOWTO");
+            run(2);
+            shot("h8_howto");
             setup.close();
             System.exit(0);
         }
@@ -381,6 +410,11 @@ public class ShotRec {
             setup.close();
             System.exit(0);
         }
+        if (a.length > 1 && a[1].equals("arsenal")) {
+            arsenal();
+            setup.close();
+            System.exit(0);
+        }
         if (a.length > 1 && a[1].equals("menus")) {
             menus();
             setup.close();
@@ -394,6 +428,17 @@ public class ShotRec {
         if (a.length > 1 && a[1].equals("update")) {
             app.debugSettings();
             shot("u1_settings");
+            app.prefs.control = Prefs.CTRL_TOUCH;
+            shot("u1_settings_touch");
+            for (int i = 0; i < 4; i++) { // Up to the biggest stick
+                app.touchEvent(0, 3, W * .42f, 110 * 2);
+                app.frame(1 / 60f);
+                app.touchEvent(2, 3, W * .42f, 110 * 2);
+                app.frame(1 / 60f);
+            }
+            shot("u1_stick_size");
+            app.prefs.stickSize = 1;
+            app.prefs.control = Prefs.CTRL_TILT;
             start(3, 1, 2, 55);
             app.back();
             app.frame(.016f);
@@ -502,6 +547,87 @@ public class ShotRec {
         tap(vw() - 80, vh() - 40);
         app.debugSkipIntro();
         app.frame(1 / 60f);
+    }
+
+    /** The railgun, the lance and torpedoes in flight, saved loadouts, the save file, and the table after a big match. */
+    static void arsenal() throws Exception {
+        plat.answer = "SNIPER";
+        app.debugShip(1);
+        Loadout l = app.prefs.hangar[1];
+        l.gun = Gun.LANCE;
+        l.secondary = Secondary.RAIL;
+        app.debugHangar(3.6f);
+        run(2);
+        shot("a_hangar");
+        float x = 34 + (vw() - 92) / 2 + 24, w = (vw() - 92) / 2;
+        tap(x + w - 75, 24);
+        run(2);
+        shot("a_list_empty");
+        tap(x + w / 2, 68);
+        run(2);
+        l = app.prefs.hangar[1];
+        l.gun = Gun.SCATTER;
+        l.secondary = Secondary.TORPEDO;
+        plat.answer = "TRENCH RUN";
+        run(2);
+        tap(x + w / 2, 110);
+        run(2);
+        shot("a_list");
+        tap(x + 40, 66);
+        run(2);
+        app.debugSettings();
+        run(2);
+        shot("a_settings");
+        tap(34 + 2 * ((vw() - 92) / 4 + 8) + 20, 322);
+        run(2);
+        shot("a_file");
+        app.back();
+        run(2);
+        for (int view = 0; view < 3; view += 2) {
+            start(4, 1, view, 58);
+            run(150);
+            World w2 = app.debugWorld();
+            Ship me = app.debugMe();
+            Ship e = null;
+            for (Ship s : w2.ships) {
+                if (s.team != me.team && s.alive) {
+                    e = s;
+                }
+            }
+            float bx = vw() - 170, by = vh() - 48;
+            for (int i = 0; i < 66; i++) {
+                e.pos.set(me.pos.plus(me.rot.forward().times(260)).plus(new V3(0, 3, 0)));
+                e.hull = 60;
+                if (i == 1) {
+                    app.touchEvent(0, 9, (plat.sensor ? 62 : bx) * W / vw(), (plat.sensor ? vh() - 62 : by) * W / vw());
+                }
+                app.frame(1 / 60f);
+                if (i == 40) {
+                    shot("b" + view + "_charging");
+                }
+            }
+            shot("b" + view + "_perfect");
+            app.touchEvent(2, 9, (plat.sensor ? 62 : bx) * W / vw(), (plat.sensor ? vh() - 62 : by) * W / vw());
+            run(4);
+            shot("b" + view + "_fired");
+            run(14);
+            shot("b" + view + "_after");
+            app.touchEvent(0, 9, (vw() - 74) * W / vw(), (vh() - 70) * W / vw());
+            run(4);
+            shot("b" + view + "_lance0");
+            run(3);
+            shot("b" + view + "_lance");
+            app.touchEvent(2, 9, (vw() - 74) * W / vw(), (vh() - 70) * W / vw());
+            leave();
+        }
+        for (int many = 0; many < 2; many++) {
+            app.debugSkirmish(World.MODE_TDM, many == 0 ? 3 : 5, many == 0 ? 3 : 7);
+            fly(60 * 100);
+            app.debugWorld().state = World.TEAM0_WON;
+            run(300);
+            shot("c_table" + many);
+            leave();
+        }
     }
 
     /** The end of a match in each kind of game. */
@@ -726,7 +852,14 @@ public class ShotRec {
         app.debugShip(3);
         start(8, 3, 2, 58);
         run(60 * 2);
+        shot("g_stick_free");
+        app.touchEvent(0, 7, 120 * 2, 230 * 2);
+        app.frame(1 / 60f);
+        app.touchEvent(1, 7, 150 * 2, 215 * 2);
+        run(20);
         shot("g_stick");
+        app.touchEvent(2, 7, 0, 0);
+        run(1);
         app.prefs.control = Prefs.CTRL_TILT;
         leave();
     }

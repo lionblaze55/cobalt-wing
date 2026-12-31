@@ -3,6 +3,7 @@ package io.github.lionblaze55.cobaltwing.game;
 import io.github.lionblaze55.cobaltwing.core.Daily;
 import io.github.lionblaze55.cobaltwing.core.Mission;
 import io.github.lionblaze55.cobaltwing.core.PaintJob;
+import io.github.lionblaze55.cobaltwing.core.Remark;
 import io.github.lionblaze55.cobaltwing.core.Ship;
 import io.github.lionblaze55.cobaltwing.core.ShipClass;
 import io.github.lionblaze55.cobaltwing.core.V3;
@@ -37,6 +38,9 @@ final class EndScreen extends Part {
     private String newPaint = "";
 
     void endMatch() {
+        if (app.net.client == null) {
+            Remark.giveAll(world);
+        }
         app.screen = App.Screen.RESULT;
         app.settings.pauseSettings = false;
         resultT = 0;
@@ -238,7 +242,7 @@ final class EndScreen extends Part {
                 lostX = dealtX - c,
                 killX = lostX - c;
         ui.text("PILOT", x + 26, y, hs, Ui.DIM, 1, 0);
-        if (killX - x > 240) {
+        if (killX - x > 240 && h / Math.max(1, list.size()) > 21) {
             ui.text("SHIP", x + 142, y, hs, Ui.DIM, 1, 0);
         }
         ui.text("KILLS", killX, y, hs, Ui.DIM, 1, 2);
@@ -254,18 +258,28 @@ final class EndScreen extends Part {
         }
         y += 13;
         h -= 13;
-        float rh = Math.min(25, h / Math.max(1, list.size())), size = Math.min(9.5f, rh * .64f);
+        float rh = Math.min(30, h / Math.max(1, list.size())), size = Math.min(9.5f, rh * .64f);
+        // Everyone's remark goes under their name, or beside it when the rows get too thin for that.
+        boolean under = rh >= 20;
         int votes = app.net.votes();
         for (int i = 0; i < list.size(); i++, y += rh) {
             Ship s = list.get(i);
-            float ty = y + (rh - size) / 2 - .5f;
+            float ty = y + (rh - size) / 2 - .5f, ny = under ? y + rh * .14f : ty;
+            String remark = Remark.of(world, s);
             int team = TEAM_COLOR[s.team], col = s == me ? Ui.AMBER : Ui.INK;
             ui.rect(x, y, w, rh - 1.5f, s == me ? 0x3A2A0C : 0x0A1830, .72f);
             ui.rect(x, y, 2.5f, rh - 1.5f, team, 1);
             ui.text("" + (i + 1), x + 18, ty, size, i == 0 ? Ui.AMBER : Ui.DIM, 1, 2);
-            ui.text(s.name, x + 26, ty, size, s == me ? Ui.AMBER : team, 1, 0);
+            ui.text(s.name, x + 26, ny, size, s == me ? Ui.AMBER : team, 1, 0);
+            if (under) {
+                ui.text(remark, x + 26, y + rh * .6f, Math.min(6.8f, rh * .27f), Ui.INK, .75f, 0);
+            }
             if (killX - x > 240) {
-                ui.text(ShipClass.ALL[s.loadout.ship].name, x + 142, ty, size * .85f, Ui.DIM, 1, 0);
+                if (under) {
+                    ui.text(ShipClass.ALL[s.loadout.ship].name, x + 142, ny, size * .85f, Ui.DIM, 1, 0);
+                } else {
+                    ui.text(remark, x + 116, ty, Math.min(6, size * .8f), Ui.INK, .75f, 0);
+                }
             }
             ui.text("" + s.kills, killX, ty, size, col, 1, 2);
             ui.text("" + s.deaths, lostX, ty, size, col, 1, 2);

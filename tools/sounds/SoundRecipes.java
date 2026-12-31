@@ -304,6 +304,62 @@ final class SoundRecipes {
                 tone(o, 0, 170 * v, 80, .03f, .05f, .7f, 1.5f, 0);
                 yield finish(o, 1.4f, .4f);
             }
+            case COIL -> {
+                // One coil of the railgun energizing: a relay tick and an electric chirp.
+                float[] o = new float[len(.16f)];
+                click(o, rng, 0, .6f);
+                tone(o, 0, 420, 700, .03f, .035f, .6f, 3, .8f);
+                tone(o, 0, 120, 100, .05f, .04f, .5f, 2, 0);
+                yield finish(o, 1.5f, .3f);
+            }
+            case CHARGED -> {
+                // All of them full: a bright, steady ring that says now.
+                float[] o = new float[len(.4f)];
+                click(o, rng, 0, .5f);
+                tone(o, 0, 1174.7f, 1174.7f, 1, .12f, .5f, 1.5f, 0);
+                tone(o, 0, 1762, 1762, 1, .09f, .3f, 1, 0);
+                crackle(o, rng, 0, .25f, 90, .25f, 4500);
+                yield finish(o, 1.4f, .4f);
+            }
+            case LANCE -> {
+                // The heavy laser: a hard crack, a long searing dive, and a slow electric hiss as the lens cools.
+                float[] o = new float[len(.9f)];
+                click(o, rng, 0, 1);
+                tone(o, 0, 2700 * v, 150, .07f, .16f, .6f, 4, .3f);
+                tone(o, 0, 2731 * v, 152, .07f, .16f, .4f, 4, 0);
+                tone(o, 0, 170 * v, 55, .06f, .2f, .8f, 2.5f, 0);
+                noise(o, rng, 0, 5000, 1200, .07f, .6f, .0005f, true);
+                crush(o, 0, .18f, 4, .35f);
+                noise(o, rng, .12f, 2600, 1500, .4f, .16f, .05f, true);
+                crackle(o, rng, .1f, .45f, 120, .25f, 4200);
+                yield finish(o, 2.6f, .6f);
+            }
+            case RAIL -> {
+                // A slug leaving at impossible speed: a whip crack, a slam underneath, plasma tearing, metal ringing
+                // out.
+                float[] o = new float[len(1.4f)];
+                click(o, rng, 0, 1);
+                noise(o, rng, 0, 9000, 1800, .03f, 1, .0003f, false);
+                tone(o, 0, 3400 * v, 180, .035f, .09f, .6f, 5, .5f);
+                tone(o, 0, 150 * v, 38, .07f, .3f, 1, 3, 0);
+                tone(o, .004f, 95, 32, .12f, .4f, .7f, 1.5f, 0);
+                crush(o, 0, .22f, 5, .4f);
+                noise(o, rng, .02f, 3200, 500, .25f, .45f, .01f, true);
+                tone(o, .03f, 880 * v, 860 * v, 1, .35f, .1f, 1, 0);
+                tone(o, .03f, 1318 * v, 1290 * v, 1, .25f, .07f, 1, 0);
+                crackle(o, rng, .06f, .7f, 170, .35f, 3800);
+                yield finish(o, 3, .6f);
+            }
+            case FLIGHT -> {
+                // Interceptor to fighter or back: a switch thrown, a short rising hum, and a relay closing.
+                float[] o = new float[len(.36f)];
+                click(o, rng, 0, .8f);
+                tone(o, 0, 260 * v, 120, .02f, .03f, .7f, 2.5f, 0);
+                tone(o, .03f, 330, 740, .05f, .07f, .4f, 1.5f, 0);
+                click(o, rng, .13f, .9f);
+                tone(o, .13f, 180 * v, 75, .025f, .06f, .9f, 2, 0);
+                yield finish(o, 1.6f, .4f);
+            }
             case BOOST_END -> {
                 // And going out: the roar falls away.
                 float[] o = new float[len(.4f)];

@@ -21,6 +21,10 @@ public interface Platform {
     default void flying(boolean on) {}
     /** Offers a line of text to other apps. */
     default void share(String text) {}
+    /** Lets the player keep some text as a file, wherever they like. done hears whether it worked. */
+    default void exportFile(String name, String text, java.util.function.Consumer<Boolean> done) {}
+    /** Lets the player pick a file. done gets what is in it, or null. */
+    default void importFile(java.util.function.Consumer<String> done) {}
     /** True once after the player shakes the phone. Shaking breaks missile locks, as in the original. */
     boolean consumeShake();
     /** True asks for the display's fastest refresh rate; false asks for the mode nearest 60 Hz. */

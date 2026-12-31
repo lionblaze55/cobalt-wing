@@ -3,6 +3,7 @@ package io.github.lionblaze55.cobaltwing.game;
 import io.github.lionblaze55.cobaltwing.core.Body;
 import io.github.lionblaze55.cobaltwing.core.Hill;
 import io.github.lionblaze55.cobaltwing.core.Mission;
+import io.github.lionblaze55.cobaltwing.core.Secondary;
 import io.github.lionblaze55.cobaltwing.core.Ship;
 import io.github.lionblaze55.cobaltwing.core.V3;
 import io.github.lionblaze55.cobaltwing.core.World;
@@ -169,13 +170,18 @@ final class Markers extends Part {
             ui.text("BLOCKED", x, y + r + 5, 6, Ui.DIM, .9f, 1);
         } else if (me.ammo == 0 && me.st.ammo > 0) {
             ui.text(
-                    "MISSILE IN " + (int) Math.ceil(Math.max(.1f, world.weapons.reloadTime(me) - me.reload)),
+                    (me.loadout.secondary == Secondary.RAIL ? "SLUG IN " : "MISSILE IN ")
+                            + (int) Math.ceil(Math.max(.1f, world.weapons.reloadTime(me) - me.reload)),
                     x,
                     y + r + 5,
                     6,
                     Ui.AMBER,
                     .9f,
                     1);
+        }
+        // The railgun needs no lead: aim straight at them.
+        if (me.charge > 0) {
+            return;
         }
         // Lead marker: where to point so a bolt fired now meets the target.
         V3 lead = world.targeting.intercept(me, me.target);

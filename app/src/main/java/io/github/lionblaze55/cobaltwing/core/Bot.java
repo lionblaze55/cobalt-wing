@@ -6,7 +6,7 @@ public final class Bot {
 
     /** Returns {pitch, roll} that turn the ship toward a world point, for either flight model. */
     public static float[] steer(Ship s, V3 p) {
-        if (!s.loadout.fighter) {
+        if (!s.fighter) {
             // Interceptors fly on heading and climb angle, so steer on those directly.
             V3 d = p.minus(s.pos).norm();
             float wantYaw = (float) Math.atan2(-d.x, -d.z);
@@ -509,7 +509,7 @@ public final class Bot {
         V3 local = s.rot.conj().rot(away);
         float len = (float) Math.sqrt(local.x * local.x + local.y * local.y);
         float lx = len > 1 ? local.x / len : 0, ly = len > 1 ? local.y / len : 1;
-        if (s.loadout.fighter) {
+        if (s.fighter) {
             return new float[] {1, V3.clamp((float) Math.atan2(lx, ly) * 2, -1, 1)};
         }
         return new float[] {V3.clamp(ly * 1.5f, -1, 1), V3.clamp(lx * 1.5f, -1, 1)};

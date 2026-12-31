@@ -17,7 +17,7 @@ import java.util.Locale;
  */
 public final class Protocol {
     public static final int GAME_PORT = 47011, BEACON_PORT = 47012, MAX_HUMANS = 8;
-    static final byte VERSION = 9;
+    static final byte VERSION = 10;
     static final byte HELLO = 1, LOBBY = 2, INPUT = 3, SNAPSHOT = 4, BEACON = 5, BYE = 6, RESULT = 7, VOTE = 8;
 
     /** The most a packet should hold. Bigger ones get split up on the way and are lost more often. */
