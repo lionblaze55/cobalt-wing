@@ -59,6 +59,7 @@ public final class World {
     public final Orders orders = new Orders(this);
     public final Targeting targeting = new Targeting(this);
     public final Weapons weapons = new Weapons(this);
+    private final Guidance guidance = new Guidance(this);
     public final Damage damage = new Damage(this);
     public final Survival survival = new Survival(this);
     public final Hill hill = new Hill(this);
@@ -223,7 +224,7 @@ public final class World {
             }
         }
         weapons.stepBolts();
-        weapons.stepMissiles();
+        guidance.step();
         if (authoritative) {
             rules();
         }

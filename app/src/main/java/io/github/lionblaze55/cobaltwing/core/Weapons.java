@@ -1,6 +1,6 @@
 package io.github.lionblaze55.cobaltwing.core;
 
-/** Guns and their heat, bolts, missiles and torpedoes. */
+/** Guns and their heat, bolts and what they hit, and launching what hangs on the pylons. */
 public final class Weapons {
     /** How long an early press of the missile or roll button is remembered, in seconds. */
     private static final float ASK = .25f;
@@ -337,9 +337,7 @@ public final class Weapons {
             if (r.kind == 1
                     ? world.collisions.yardTouch(r, b.pos, 1.5f) != null
                     : b.pos.dist2(r.pos) < r.radius * r.radius) {
-                if (world.authoritative) {
-                    world.emit(Event.HIT, Event.HIT_SOLID, 0, b.pos.x, b.pos.y, b.pos.z, b.owner, 0, 0);
-                }
+                spark(b, Event.HIT_SOLID);
                 return true;
             }
         }
@@ -347,9 +345,7 @@ public final class Weapons {
             return true;
         }
         if (world.collisions.outside(b.pos)) {
-            if (world.authoritative) {
-                world.emit(Event.HIT, Event.HIT_SOLID, 0, b.pos.x, b.pos.y, b.pos.z, b.owner, 0, 0);
-            }
+            spark(b, Event.HIT_SOLID);
             return true;
         }
         for (int i = 0; i < world.bodies.size(); i++) {
@@ -364,16 +360,7 @@ public final class Weapons {
                     if (!o.guarded) {
                         world.damage.landed(b.owner);
                     }
-                    world.emit(
-                            Event.HIT,
-                            o.guarded ? Event.HIT_SOLID : Event.HIT_BODY,
-                            0,
-                            b.pos.x,
-                            b.pos.y,
-                            b.pos.z,
-                            b.owner,
-                            0,
-                            0);
+                    spark(b, o.guarded ? Event.HIT_SOLID : Event.HIT_BODY);
                     world.damage.hurtBody(o, b.dmg, b.owner);
                 }
                 return true;
@@ -385,13 +372,17 @@ public final class Weapons {
                 continue;
             }
             if (world.collisions.strikes(h, from, b.pos)) {
-                if (world.authoritative) {
-                    world.emit(Event.HIT, Event.HIT_SOLID, 0, b.pos.x, b.pos.y, b.pos.z, b.owner, 0, 0);
-                }
+                spark(b, Event.HIT_SOLID);
                 return true;
             }
         }
         return false;
+    }
+
+    private void spark(Bolt b, int kind) {
+        if (world.authoritative) {
+            world.emit(Event.HIT, kind, 0, b.pos.x, b.pos.y, b.pos.z, b.owner, 0, 0);
+        }
     }
 
     private boolean hitsShip(Bolt b, V3 from) {
@@ -419,118 +410,5 @@ public final class Weapons {
             }
         }
         return false;
-    }
-
-    void stepMissiles() {
-        for (int i = world.missiles.size() - 1; i >= 0; i--) {
-            Missile m = world.missiles.get(i);
-            m.life -= World.DT;
-            boolean torp = m.kind == Secondary.TORPEDO;
-            float maxSp = (torp ? 200 : 300) * Flight.PACE;
-            if (!world.authoritative) {
-                m.netPos.addScaled(m.vel, World.DT);
-                m.pos.lerpTo(m.netPos, .25f);
-                continue;
-            }
-            V3 dir = m.vel.norm();
-            if (m.target >= 0
-                    && world.targeting.alive(m.target)
-                    && !(m.target < World.BODY_ID && world.ships.get(m.target).cloaked())) {
-                V3 tp = world.targeting.pos(m.target), tv = world.targeting.vel(m.target);
-                float tti = tp.dist(m.pos) / maxSp;
-                V3 want = tp.plus(tv.times(Math.min(tti, 2))).minus(m.pos).norm();
-                float turn = (m.kind == Secondary.ANTIMATTER ? 1.15f : 1.7f) * Flight.PACE * World.DT, most = 9;
-                if (m.target < World.BODY_ID
-                        && world.ships.get(m.target).human
-                        && m.owner >= 0
-                        && world.ships.get(m.owner).bot) {
-                    // It steers well but turns only so fast, and hardly at all once it is close. So flying straight is
-                    // no way out, whichever side it comes from, and out-turning it is.
-                    most = (tp.dist(m.pos) > Difficulty.CHASE_CLOSE
-                                    ? Difficulty.CHASE_FAR
-                                    : Difficulty.ALL[world.skill(world.ships.get(m.owner))].chase)
-                            * World.DT;
-                    turn = 1;
-                    want = Targeting.lead(m.pos, maxSp, tp, tv);
-                    // Flown past: a person who out-turns one is rid of it.
-                    if (dir.dot(tp.minus(m.pos).norm()) < 0) {
-                        m.target = -1;
-                        m.life = Math.min(m.life, 1.2f);
-                    }
-                }
-                float angle = (float) Math.acos(V3.clamp(want.dot(dir), -1, 1));
-                dir = dir.plus(want.minus(dir).times(Math.min(Math.min(1, turn * 3), angle < 1e-4f ? 1 : most / angle)))
-                        .norm();
-            } else if (m.target >= 0) {
-                m.target = -1;
-            }
-            float sp = Math.min(maxSp, m.vel.len() + 170 * Flight.PACE * World.DT);
-            m.vel.set(dir.times(sp));
-            V3 from = new V3(m.pos);
-            m.pos.addScaled(m.vel, World.DT);
-            m.netPos.set(m.pos);
-            boolean boom = m.life <= 0;
-            for (int r = 0; r < world.rocks.size() && !boom; r++) {
-                Rock k = world.rocks.get(r);
-                if (k.kind == 1
-                        ? world.collisions.yardTouch(k, m.pos, 2) != null
-                        : m.pos.dist2(k.pos) < k.radius * k.radius) {
-                    boom = true;
-                }
-            }
-            if (world.env.ground && m.pos.y < world.height(m.pos.x, m.pos.z) || world.collisions.outside(m.pos)) {
-                boom = true;
-            }
-            for (int b = 0; b < world.bodies.size() && !boom; b++) {
-                Body o = world.bodies.get(b);
-                if (o.kind == Body.CAPITAL) {
-                    if (o.alive && o.team != m.team && world.collisions.hullTouch(o, m.pos, 2) != null) {
-                        boom = true;
-                    }
-                    continue;
-                }
-                if (o.alive
-                        && (o.solids != null
-                                ? world.collisions.strikes(o, from, m.pos)
-                                : V3.segDist2(from, m.pos, o.pos) < (o.radius + 2) * (o.radius + 2))
-                        && (o.team != m.team || o.kind == Body.HULL)) {
-                    world.damage.hurtBody(o, m.dmg * Secondary.ALL[m.kind].siege, m.owner);
-                    boom = true;
-                }
-            }
-            for (int s = 0; s < world.ships.size() && !boom; s++) {
-                Ship o = world.ships.get(s);
-                if (o.alive && o.team != m.team && V3.segDist2(from, m.pos, o.pos) < 100) {
-                    world.emit(Event.HIT, Event.HIT_MISSILE, o.id, m.pos.x, m.pos.y, m.pos.z, m.owner, 0, 0);
-                    world.damage.hurt(o, world.damage.scale(m.dmg, m.owner, o), m.owner, false);
-                    if (m.owner >= 0 && m.owner < world.ships.size() && world.state == World.RUNNING) {
-                        world.ships.get(m.owner).missileHits++;
-                    }
-                    boom = true;
-                }
-            }
-            if (boom) {
-                world.emit(
-                        Event.BOOM, -1, m.blast > 0 ? (int) (m.blast * 1.4f) : 18, m.pos.x, m.pos.y, m.pos.z, 0, 0, 0);
-                if (m.blast > 0) {
-                    for (Ship o : world.ships) {
-                        if (o.alive && o.team != m.team && o.pos.dist(m.pos) < m.blast) {
-                            world.damage.hurt(o, world.damage.scale(m.dmg * .6f, m.owner, o), m.owner, true);
-                        }
-                    }
-                    for (Body o : world.bodies) {
-                        if (o.alive
-                                && o.kind != Body.CAPITAL
-                                && o.team != m.team
-                                && o.pos.dist(m.pos) < m.blast * 1.4f + o.radius) {
-                            world.damage.hurtBody(o, m.dmg * .5f * Secondary.ALL[m.kind].siege, m.owner);
-                        }
-                    }
-                }
-                int last = world.missiles.size() - 1;
-                world.missiles.set(i, world.missiles.get(last));
-                world.missiles.remove(last);
-            }
-        }
     }
 }
