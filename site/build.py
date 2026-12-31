@@ -46,6 +46,7 @@ WIKI = [
     ("Multiplayer", "Multiplayer"),
     ("Settings-and-updates", "Settings and updates"),
     ("Troubleshooting", "Troubleshooting"),
+    ("Finding-your-way", "Finding your way in the code"),
     ("Architecture", "Architecture"),
     ("Building-and-testing", "Building and testing"),
     ("Releasing", "Releasing"),

@@ -1,24 +1,12 @@
 import io.github.lionblaze55.cobaltwing.content.*;
 import io.github.lionblaze55.cobaltwing.core.*;
-import io.github.lionblaze55.cobaltwing.core.Body;
-import io.github.lionblaze55.cobaltwing.core.Bolt;
-import io.github.lionblaze55.cobaltwing.core.Config;
-import io.github.lionblaze55.cobaltwing.core.Dreadnought;
-import io.github.lionblaze55.cobaltwing.core.Event;
-import io.github.lionblaze55.cobaltwing.core.Hill;
-import io.github.lionblaze55.cobaltwing.core.Input;
-import io.github.lionblaze55.cobaltwing.core.Loadout;
-import io.github.lionblaze55.cobaltwing.core.Missile;
-import io.github.lionblaze55.cobaltwing.core.Orders;
-import io.github.lionblaze55.cobaltwing.core.Rock;
-import io.github.lionblaze55.cobaltwing.core.Ship;
-import io.github.lionblaze55.cobaltwing.core.Slot;
-import io.github.lionblaze55.cobaltwing.core.Weapons;
 import io.github.lionblaze55.cobaltwing.core.World.*;
 
 /** Headless checks: bots fly, fight and finish every mode and mission without help. */
 public class SimTest {
     static int fails = 0;
+
+    // ---- Helpers ----
 
     static void check(boolean ok, String msg) {
         System.out.println((ok ? "ok   " : "FAIL ") + msg);
@@ -70,6 +58,8 @@ public class SimTest {
         }
         return null;
     }
+
+    // ---- The dreadnought and the citadel ----
 
     /** The dreadnought: solid, with a trench you can fly, a reactor that opens when the engines go, and a breakup. */
     static void capital() {
@@ -387,6 +377,8 @@ public class SimTest {
         check(w.targeting.lockingOn(p) == null, "And the warning ends when it loses sight of you");
     }
 
+    // ---- Computer pilots and survival ----
+
     /**
      * A crowd of missile carriers takes turns at a person: one lock at a time, a break after each missile, a roll
      * always ready.
@@ -644,6 +636,8 @@ public class SimTest {
                 "A wingman answers: " + w.comm.get(w.comm.size() - 1));
     }
 
+    // ---- Every mode from start to end ----
+
     /** Who comes back after being shot down, and what a tie is. */
     static void endings() {
         for (int mode = 1; mode <= 5; mode++) {
@@ -767,6 +761,8 @@ public class SimTest {
         }
         check(won >= 2 && won < played, "Daily patrols can be won and lost (bot pilot " + won + "/" + played + ")");
     }
+
+    // ---- Weapons ----
 
     /**
      * Shots bend toward an enemy you nearly aim at, by part of the way, for people only. The ship itself never turns.
@@ -1088,6 +1084,8 @@ public class SimTest {
                         + (3000 - near.hp) + ")");
     }
 
+    // ---- The table after a match ----
+
     /** Everyone gets a line in the table, titles go to one pilot, and they are true. */
     static void remarks() {
         java.util.EnumMap<Remark, Integer> seen = new java.util.EnumMap<>(Remark.class);
@@ -1125,6 +1123,8 @@ public class SimTest {
         }
         check(all && once && fair, "Every pilot gets a true line after a match, and no title goes out twice " + seen);
     }
+
+    // ---- Running into things ----
 
     static void shipRam() {
         for (int boost = 0; boost < 2; boost++) {
@@ -1471,6 +1471,8 @@ public class SimTest {
                         + " minutes of flying, and no shot leaves the zone");
     }
 
+    // ---- Aim ----
+
     /** Anything solid that comes between breaks every lock, yours and theirs, and shots fly straight. */
     static void lineOfSight() {
         String[] what = {"A rock", "A shipyard frame", "A freighter's hull"};
@@ -1750,6 +1752,8 @@ public class SimTest {
                         + ") and not for those behind its hull (" + hid + ")");
     }
 
+    // ---- Flying over the top ----
+
     /** An interceptor turns as fast straight up as it does level, loops, and rolls itself upright when you let go. */
     static void overTheTop() {
         String[] what = {"Pulling up", "Pushing down", "Pulling up with some turn", "A full turn while climbing steeply"
@@ -1797,6 +1801,8 @@ public class SimTest {
             check(upright >= 0, "Let go, and it levels itself (" + upright / 60f + " s)");
         }
     }
+
+    // ---- Heat and reloading ----
 
     /**
      * Held down, a gun cooks off after its own time and comes back after a wait, or at once with a reset. Bursts never
@@ -1961,6 +1967,8 @@ public class SimTest {
                             : "A press long before the lock does nothing");
         }
     }
+
+    // ---- All of it ----
 
     public static void main(String[] a) {
         // Team deathmatch in every environment, all 8 ships, all gun and missile types.

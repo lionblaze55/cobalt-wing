@@ -84,7 +84,8 @@ lights it, and writes a PNG per ship. It takes a few seconds, so it is the quick
 sh tools/run.sh Showroom /tmp/models 0 3 5 2 8 9 10 cap
 ```
 
-The numbers are ship shapes (see `Ships.build`), `cap` is the dreadnought with its engines, reactor and guns, and `works` is everything in `Structures`.
+The numbers are ship shapes (see `Ships.build`), `cap` is the dreadnought with its engines, reactor and guns, and `works` is the freighter, the frigate,
+the forts, the generator and the shipyard.
 
 ## Music and sound without a phone
 

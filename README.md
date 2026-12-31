@@ -48,8 +48,8 @@ sh tools/verify.sh             # the game and network tests
 ./gradlew testDebugUnitTest    # the updater and sound tests
 ```
 
-It's plain Java 21 and OpenGL ES with no libraries, and needs JDK 21 or newer to build. See [Building and testing](docs/Building-and-testing.md) and
-[Architecture](docs/Architecture.md). The whole wiki is in [docs/](docs/Home.md).
+It's plain Java 21 and OpenGL ES with no libraries, and needs JDK 21 or newer to build. To change something, start at
+[Finding your way in the code](docs/Finding-your-way.md), then [Building and testing](docs/Building-and-testing.md). The whole wiki is in [docs/](docs/Home.md).
 
 ## Support
 

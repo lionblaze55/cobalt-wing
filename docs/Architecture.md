@@ -1,5 +1,7 @@
 # Architecture
 
+To find the file for something you want to change, see [Finding your way in the code](Finding-your-way.md).
+
 The game is plain Java 21 on the Android framework, with no libraries. All ships, sound and music are made by code, so
 there are no art files to manage.
 
@@ -9,12 +11,14 @@ Everything is under `app/src/main/java/io/github/lionblaze55/cobaltwing`.
 
 | Package | What's in it |
 |---|---|
-| `core` | The rules and content. `World` is a match, and hands the work to one class per topic (below). `Bot` flies. The tables are in `ShipClass`, `Gun`, `Secondary`, `ShipModule`, `Perk`, `PaintJob`, `Env`, `Mission` and `Difficulty`. `Daily` is the mission of the day, and `MatchSetup` says who flies on which side. |
+| `content` | The tables: `ShipClass`, `Gun`, `Secondary`, `ShipModule`, `Perk`, `PaintJob`, `Env`, `Mission` and `Difficulty`. Most tuning happens here. |
+| `core` | The rules. `World` is a match, and hands the work to one class per topic (below). `Bot` flies. `Daily` is the mission of the day, and `MatchSetup` says who flies on which side. |
 | `net` | Multiplayer: `Host`, `Client`, `Discovery`, and what they send each other (`Protocol`, `Lobby`, `Snapshot`, `Link`). |
 | `sound` | `Synth` mixes, `Sound` lists the effects, `Score` holds the music as text and `Music` plays it. |
-| `render` | OpenGL ES 3. `Scene` draws the world with the help of `Camera`, `LitShader`, `Glow`, `Particles`, `Fence` and `DreadnoughtView`. The models are in `Ships`, `HollowShips`, `Cockpit`, `Capital` and `Structures`, all built with the parts in `Kit`. `Planets` paints each planet once into a texture. `Ui` draws the menus and the line font. |
+| `render` | OpenGL ES 3. `Scene` draws the world with the help of `Camera`, `LitShader`, `Glow`, `Particles`, `Fence` and `DreadnoughtView`. `Planets` paints each planet once into a texture. `Ui` draws the menus and the line font. |
+| `render.models` | What things look like. Each fighter is a `ShipModel` in a file of its own, and so is each of the big ones (`Freighter`, `Frigate`, `Fortress`, `Generator`, `Yard`, `Capital`). All are built with the parts in `Kit`. |
 | `game` | The screens, the flight display and the controls. See below. |
-| `android` | `MainActivity` (window, touch, sensors, audio, saves), `WifiDirect`, and the updater: `Releases` talks to GitHub, `Installer` hands the APK to Android. |
+| `android` | `MainActivity` is the window and passes on what the game asks for. `MotionSensor`, `SoundOutput`, `RefreshRate`, `FilePicker` and `WifiDirect` each do one job for it. The updater is `Releases`, which talks to GitHub, and `Installer`, which hands the APK to Android. |
 
 The shaders are files in `app/src/main/resources/shaders`. The sound effects are rendered when the app is built, by the
 recipes in `tools/sounds`.
@@ -52,6 +56,7 @@ it the match, the settings, the drawing tools, and the buttons, rows and headers
 | `Prefs` | Settings and progress, and the save file. |
 | `Touches`, `Tilt`, `Smoother` | Fingers, the motion sensor, and moving ships evenly on fast screens. |
 | `Platform`, `Update` | What the game needs from Android, and the state of an update. |
+| `Debug` | Lets the tests and the screenshots look inside and jump to any screen. |
 
 `App.frameGame` is one frame of a match, step by step: read the controls and move the match along (`advance`), play what
 happened, then draw the kill cam (`KillCam.film`) or the flight (`drawFlight`). `Bot.think` is laid out the same way.
@@ -91,8 +96,8 @@ railgun's timing is judged by the phone it was fired on.
 - **A gun or missile:** add it to `Gun` or `Secondary`. Most of what they do is in the numbers there; the rest is in `Weapons`
   and `Guidance`.
 - **An arena:** add it to `Env.ALL`.
-- **A ship:** add it to `ShipClass.ALL`, with the ends of its gun barrels. Build its model in `Ships` from the parts in
-  `Kit`, and list its engines in `Ships.NOZZLES`. The kit has skins with sharp edges (`shell`), rounded ones (`body`),
+- **A ship:** add it to `ShipClass.ALL`, with the ends of its gun barrels. Build its model as a new `ShipModel` from the
+  parts in `Kit`, and list it and its engines in `Ships`. The kit has skins with sharp edges (`shell`), rounded ones (`body`),
   wings and claws (`blade`), plates, rings, guns and engine bells. `tools/render/Showroom.java` draws a model from six
   sides in a few seconds.
 - **A sound:** add it to `Sound`, give it a recipe in `tools/sounds/SoundRecipes.java` and play it from `Sounds` (`reactToEvents`

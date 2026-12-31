@@ -57,6 +57,9 @@ in two places that don't depend on each other. See [Releasing](Releasing.md#sign
 
 ## Keeping the code easy to change
 
+- [Finding your way in the code](Finding-your-way.md) lists which file does what. Add a line when there is a new one.
+- In a file, fields come first and then the methods, split by lines like `// ---- Buttons ----` once it gets long. Put new
+  things under the line they belong to.
 - One class for each topic, and one method for each step. When a method no longer fits on a screen or two, give its parts
   names of their own.
 - Tidy up in a commit of its own, and check it with `sh tools/compare.sh`. See

@@ -136,6 +136,8 @@ public class ShotRec {
     static int W = Integer.getInteger("w", 1560), H = Integer.getInteger("h", 720);
     static File dir;
 
+    // ---- Tapping and taking pictures ----
+
     static void tap(float vx, float vy) {
         float k = W / vw();
         app.touchEvent(0, 5, vx * k, vy * k);
@@ -176,6 +178,8 @@ public class ShotRec {
             app.frame(1 / 60f);
         }
     }
+
+    // ---- All of it, or one of the sets below ----
 
     public static void main(String[] a) throws Exception {
         dir = new File(a[0]);
@@ -538,6 +542,8 @@ public class ShotRec {
         System.out.println("done");
         System.exit(0);
     }
+
+    // ---- The sets ----
 
     /** Starts mission m with one of the four ships and skips the opening. */
     static void start(int m, int ship, int view, float fov) {

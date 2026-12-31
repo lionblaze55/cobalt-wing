@@ -15,6 +15,7 @@ connect phones directly and play with friends nearby.
 
 ## Working on the code
 
+- [Finding your way in the code](Finding-your-way.md): which file to open to change something.
 - [Architecture](Architecture.md): how the code is laid out.
 - [Building and testing](Building-and-testing.md)
 - [Releasing](Releasing.md)

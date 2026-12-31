@@ -27,6 +27,8 @@ import java.util.Arrays;
 public class NetTest {
     static int fails = 0;
 
+    // ---- Helpers ----
+
     static void check(boolean ok, String m) {
         System.out.println((ok ? "ok   " : "FAIL ") + m);
         if (!ok) {
@@ -38,6 +40,8 @@ public class NetTest {
         l.fighter = true;
         return l;
     }
+
+    // ---- A slow connection ----
 
     /**
      * A guest behind a slow connection flies at the host, who weaves. The guest aims at what is on its own screen and
@@ -185,6 +189,8 @@ public class NetTest {
             hostSide.close();
         }
     }
+
+    // ---- A whole match ----
 
     static void run(float loss, int port) throws Exception {
         Link.testDropRate = loss;
@@ -422,6 +428,8 @@ public class NetTest {
         a.close();
         disc.close();
     }
+
+    // ---- The lobby and the rematch vote ----
 
     /** The host's lobby: bots in and out, sides, skill and kicking, all of it seen by the guests. */
     static void seats() throws Exception {
@@ -670,6 +678,8 @@ public class NetTest {
         h.close();
     }
 
+    // ---- Rules on both phones ----
+
     /** Upgrades, orders and the dreadnought have to look the same on a guest's phone as on the host's. */
     static void rules() throws Exception {
         Link.testDropRate = .1f;
@@ -778,6 +788,8 @@ public class NetTest {
         h.close();
         Link.testDropRate = 0;
     }
+
+    // ---- All of it ----
 
     public static void main(String[] x) throws Exception {
         run(0, 47111);
