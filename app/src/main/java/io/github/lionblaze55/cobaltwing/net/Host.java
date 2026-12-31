@@ -27,19 +27,28 @@ import java.util.Random;
 
 /** The phone that runs the match, and everyone who joined it. */
 public final class Host {
+    /** Seconds until a rematch starts once most people want one, and once all do. */
     public static final float REMATCH_WAIT = 10, REMATCH_NOW = 1.5f;
 
+    /** For the guests, and for calling out to phones that are looking. */
     private final Link link;
+
     private final Link beacon;
+    /** The guests, by address. */
     private final Map<SocketAddress, Peer> peers = new HashMap<>();
+
     public final Lobby lobby = new Lobby();
 
     /** The match as the host has set it up. Only the host changes it, and only in the lobby. */
     public final MatchSetup setup;
 
+    /** They can't come back while this lobby is open. */
     private final HashSet<SocketAddress> kicked = new HashSet<>();
+
     public final String hostName;
+    /** The match, or null while everyone is in the lobby. */
     public World world;
+    /** Seconds until each of these is sent again. */
     private float lobbyT, beaconT, snapT, resultT;
 
     /** The rematch vote after a match: the host's own vote, and the seconds until it starts, or -1. */

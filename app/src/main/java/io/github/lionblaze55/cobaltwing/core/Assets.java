@@ -10,6 +10,7 @@ import java.util.Arrays;
 public final class Assets {
     private Assets() {}
 
+    /** A file from app/src/main/resources: a shader or a sound. */
     public static byte[] bytes(String name) {
         try (InputStream in = Assets.class.getResourceAsStream("/" + name)) {
             if (in == null) {

@@ -187,6 +187,7 @@ public final class Yard {
         }
     }
 
+    /** Windows all around, some of them dark, and struts between them. */
     private void habitatWindows() {
         for (int i = 0; i < 20; i++) {
             double a = i * Math.PI / 10 + .157;

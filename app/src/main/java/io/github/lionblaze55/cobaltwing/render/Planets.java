@@ -13,20 +13,29 @@ import java.util.Arrays;
 public final class Planets {
     public static final int NONE = 0, EARTH = 1, SATURN = 2, MOON = 3, MARS = 4, VIOLET = 5, HOLLOW = 6, TITAN = 7;
 
+    /** The shader that paints a planet into a texture, and the one that shows the picture. */
     private int bakeP;
+
     private final int picP, uVP, uFade;
     private final Gfx.Batch quad = new Gfx.Batch(6, new int[] {3, 2});
     private Gfx.Mesh square;
+    /** The pictures for the map by planet, and the one in the sky. 0 is none. */
     private final int[] icon = new int[8];
+
     private int sky;
+    /** How big the one in the sky is, where it hangs, and which way its picture is turned. */
     private float skyHalf;
+
     private final V3 skyDir = new V3(), skyRight = new V3(), skyUp = new V3();
+    /** The size of the screen, to go back to after painting. */
     int pxW = 16, pxH = 16;
 
     /** The two triangles of a square. */
     private static final float[][] CORNERS = {{-1, -1}, {1, -1}, {1, 1}, {-1, -1}, {1, 1}, {-1, 1}};
 
+    /** The matrix for the map. */
     private final float[] flat = new float[16];
+    /** The planet painted in this frame, or -1. More than one would make the map stutter when it opens. */
     private int lastBaked = -1;
 
     Planets() {

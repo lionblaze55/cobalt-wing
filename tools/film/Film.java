@@ -282,7 +282,7 @@ public final class Film {
         ui.end();
     }
 
-    // ---- For the shots with buttons: a finger on the screen ----------------------------------
+    // ---- For the shots with buttons: a finger on the screen ----
 
     /** Where the finger was last, and until when it shows. */
     private static float[] finger;
@@ -304,7 +304,7 @@ public final class Film {
         tapped.clear();
     }
 
-    // ---- Sound -------------------------------------------------------------------------------
+    // ---- Sound ----
 
     private static final int RATE_STEP = Synth.RATE / FPS;
     private static final short[] buf = new short[RATE_STEP * 2];
@@ -365,7 +365,7 @@ public final class Film {
         }
     }
 
-    // ---- Setting a scene -----------------------------------------------------------------------
+    // ---- Setting a scene ----
 
     /** An empty arena with the player in it. */
     static void arena(int env, int ship) {

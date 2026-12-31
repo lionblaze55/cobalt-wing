@@ -2,6 +2,7 @@ package io.github.lionblaze55.cobaltwing.core;
 
 /** Anything in the arena that isn't a ship, a rock or a shot: stations, generators, freighters and dreadnoughts. */
 public final class Body {
+    /** What it is. HULL is the citadel or a fort around it. CAPITAL is a dreadnought, ENGINE and REACTOR parts of one. */
     public static final int GENERATOR = 0,
             TURRET = 1,
             CORE = 2,
@@ -11,6 +12,7 @@ public final class Body {
             CAPITAL = 6,
             ENGINE = 7,
             REACTOR = 8;
+
     public int id, kind, team;
     public String name;
     public final V3 pos = new V3(), vel = new V3();

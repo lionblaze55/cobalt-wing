@@ -7,9 +7,13 @@ import io.github.lionblaze55.cobaltwing.core.V3;
  * fill() runs on the audio thread; the setters and play() are called from the game thread.
  */
 public final class Synth {
+    /** Samples a second. */
     public static final int RATE = 44100;
+    /** How many sounds can play at once. */
     private final Voice[] voices = new Voice[24];
+    /** Sounds asked for by the game's thread, going around. The sound thread takes them out in fill(). */
     private final Sound[] queueSound = new Sound[64];
+
     private final float[] queueGain = new float[64], queuePan = new float[64], queuePitch = new float[64];
     private volatile int qHead;
     private int qTail;
@@ -17,7 +21,7 @@ public final class Synth {
 
     /** The samples by sound and take, or null until they are loaded. */
     private volatile short[][][] samples;
-
+    /** Loads them, so that the game doesn't have to wait. */
     private final Thread loader;
 
     /** The pieces of music. Set track to pick one; a change fades the old piece out and starts the new one. */
@@ -32,6 +36,7 @@ public final class Synth {
             M_DEFEAT = Score.DEFEAT,
             M_COUNT = Score.COUNT;
 
+    /** What the game sets, from 0 to 1. The engine's pitch follows the speed. */
     public volatile float masterVolume = .8f, musicVolume = .5f, engineLevel = 0, enginePitch = .5f, engineBoost = 0;
     /** Battle music: intensity brings its layers in, tension adds an edge, muffle dulls any piece (the pause menu). */
     public volatile float intensity = 0, tension = 0, muffle = 0;
@@ -42,8 +47,11 @@ public final class Synth {
     private final Music music = new Music();
     private final Engine engine = new Engine();
     private final Reverb reverb = new Reverb();
+    /** The two volumes on their way to what is set, and how far a big bang pushes the music down. */
     private float vol, mus;
+
     private float duck;
+    /** One turn of a sine wave, to look up. */
     private static final float[] SINE = new float[2050];
 
     public Synth() {

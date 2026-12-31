@@ -21,7 +21,7 @@ final class SoundRecipes {
     private static float[] render(Sound sound, Random rng) {
         float v = 1 + (rng.nextFloat() - .5f) * .1f; // Each take is tuned a little differently.
         return switch (sound) {
-            // ---- Guns ----------------------------------------------------------------------
+            // ---- Guns ----
             case PULSE -> {
                 // Your cannon, eight times a second: a snap, a squared-off "pew", a punch underneath.
                 float[] o = new float[len(.2f)];
@@ -74,7 +74,7 @@ final class SoundRecipes {
                 tone(o, 0, 1800 * v, 500, .04f, .05f, .2f, 2, 0);
                 yield finish(o, 1.3f, .4f);
             }
-            // ---- Hits ----------------------------------------------------------------------
+            // ---- Hits ----
             case HIT -> {
                 // Your hull taking a shot: a crunch with a clang in it.
                 float[] o = new float[len(.4f)];
@@ -126,7 +126,7 @@ final class SoundRecipes {
                 crush(o, 0, .25f, 7, .4f);
                 yield finish(o, 3f, .8f);
             }
-            // ---- Explosions ----------------------------------------------------------------
+            // ---- Explosions ----
             case POP -> {
                 // A missile going off: a crack and a short, hard thump.
                 float[] o = new float[len(.6f)];
@@ -189,7 +189,7 @@ final class SoundRecipes {
                 crush(o, 0, 1.4f, 9, .45f);
                 yield finish(o, 1.8f, .6f);
             }
-            // ---- Missiles ------------------------------------------------------------------
+            // ---- Missiles ----
             case LAUNCH -> {
                 // The clamp lets go, the motor lights with a sputter, and it rushes away.
                 float[] o = new float[len(1.1f)];
@@ -255,7 +255,7 @@ final class SoundRecipes {
                 crush(o, 0, .22f, 5, .3f);
                 yield finish(o, 1.7f, .4f);
             }
-            // ---- Moves ---------------------------------------------------------------------
+            // ---- Moves ----
             case ROLL -> {
                 // A barrel roll: a thruster puff, then air tearing past as the ship comes around.
                 float[] o = new float[len(.7f)];
@@ -417,7 +417,7 @@ final class SoundRecipes {
                 tone(o, .45f, 1320, 1320, 1, .1f, .25f, 0, 0);
                 yield finish(o, 1.5f, .4f);
             }
-            // ---- Signals -------------------------------------------------------------------
+            // ---- Signals ----
             case KILL -> {
                 // A kill: the crunch of it, then two rising notes.
                 float[] o = new float[len(.7f)];
@@ -503,7 +503,7 @@ final class SoundRecipes {
         return o;
     }
 
-    // ---- The parts every recipe is made from ---------------------------------------------------
+    // ---- The parts every recipe is made from ----
     /**
      * A tone that slides from one pitch to another, starting at a time in seconds. grit 0 is a pure sine; more
      * squares it off, which is where the bite comes from. fm bends it with a second tone an octave down.

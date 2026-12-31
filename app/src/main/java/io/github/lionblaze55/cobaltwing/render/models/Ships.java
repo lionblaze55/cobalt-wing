@@ -11,7 +11,10 @@ import io.github.lionblaze55.cobaltwing.render.Gfx;
  * Forward is -Z, up is +Y, and a ship is about 11 units long.
  */
 public final class Ships {
-    /** Where each ship's engines end, by shape: x, y, z and radius. The exhaust rings start there too. */
+    /**
+     * Where each ship's engines end, by shape: x, y, z and radius. The exhaust rings start there too. The shapes are 0
+     * Dart, 2 Bulwark, 3 Talon, 5 Broadside, 8 Drone, 9 Raider and 10 Hunter. The others were older models.
+     */
     public static final float[][][] NOZZLES = {
         {{0, .1f, 5.7f, .74f}},
         {},

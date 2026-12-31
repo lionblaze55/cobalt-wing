@@ -187,6 +187,7 @@ public final class Bot {
         return fire || torpedo ? Input.MISSILE : 0;
     }
 
+    /** Rolls away from a missile or a lock, cloaks, and uses a spare battery. */
     private static int defences(World w, Ship s, boolean rollNow) {
         int b = 0;
         // Bots only see some missiles coming.

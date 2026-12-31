@@ -9,18 +9,26 @@ public final class Camera {
     public static final float DEFAULT_FOV = 58;
 
     private final Scene scene;
+    /** The matrices the shaders use. The sky has one without the camera's place in it, since it is infinitely far. */
     public final float[] view = new float[16], proj = new float[16], vp = new float[16], skyVP = new float[16];
+
     private final float[] skyView = new float[16];
+    /** Where it is and which way it looks. */
     public final V3 pos = new V3(), right = new V3(1, 0, 0), up = new V3(0, 1, 0), forward = new V3(0, 0, -1);
+
     final Quat rot = new Quat();
+    /** How hard it shakes after an explosion or a hit. It dies away. */
     private float shake;
 
     /** The ship the player sits in or follows, and whether the view is from inside it. */
     int shipId = -1;
 
     boolean inside;
+    /** Width by height of the screen, and the field of view from top to bottom in degrees. */
     private float aspect = 2, fovDeg = DEFAULT_FOV;
+    /** For the cockpit, which is much closer than anything else, and the pilot's eye. */
     final float[] cockpitProj = new float[16];
+
     final V3 eye = new V3();
 
     Camera(Scene scene) {

@@ -4,7 +4,9 @@ import java.util.Random;
 
 /** King of the hill: a sphere that moves around the arena. */
 public final class Hill {
+    /** How big it is in meters, and how long it stays in one place in seconds. */
     public static final float RADIUS = 150, TIME = 45;
+
     public static final int LIMIT = 100;
 
     private final World world;

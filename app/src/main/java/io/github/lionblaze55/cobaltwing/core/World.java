@@ -12,6 +12,7 @@ import java.util.Random;
  * same class with authoritative=false: no damage or AI, only motion, visuals and data from snapshots.
  */
 public final class World {
+    /** What is played. Config.mode is one of these. */
     public static final int MODE_CAMPAIGN = 0,
             MODE_SURVIVAL = 1,
             MODE_TDM = 2,
@@ -22,29 +23,49 @@ public final class World {
     public static final String[] MODE_NAMES = {
         "CAMPAIGN", "CO-OP SURVIVAL", "TEAM DEATHMATCH", "CAPTURE THE FLAG", "KING OF THE HILL", "DUEL"
     };
+    /** One step in seconds, and how big a ship is when something hits it, in meters. */
     public static final float DT = 1f / 60f, SHIP_RADIUS = 6f;
+    /** What state can be. */
     public static final int RUNNING = 0, TEAM0_WON = 1, TEAM1_WON = 2, DRAW = 3;
+    /** Targets are ids of ships. From this number up they are bodies: BODY_ID plus the id of the body. */
     public static final int BODY_ID = 1000;
 
     /** How long a barrel roll takes, in seconds. */
     public static final float ROLL_TIME = .55f;
 
+    // What it was made from. mission is null outside the campaign and the daily patrol.
     public final Config cfg;
     public final Env env;
     public final Mission mission;
+    /** True on the phone that decides: in a solo game, or on the host. */
     public final boolean authoritative;
+
+    // Everything in the arena.
     public final ArrayList<Ship> ships = new ArrayList<>();
     public final ArrayList<Bolt> bolts = new ArrayList<>();
     public final ArrayList<Missile> missiles = new ArrayList<>();
     public final ArrayList<Body> bodies = new ArrayList<>();
     public final ArrayList<Rock> rocks = new ArrayList<>();
-    public final ArrayList<Event> events = new ArrayList<>(); // Newest at end; consumers track seq.
-    public int eventSeq, tick, state = RUNNING, wave;
-    public final int[] score = new int[2];
-    public float time, timeLeft, waveDelay = 2, escapeT = -1, lightningT = 6;
-    public String objectiveText = "";
+
+    /** What happened lately, newest last, and the number of the newest. Whoever reads them remembers how far it got. */
+    public final ArrayList<Event> events = new ArrayList<>();
+
+    public int eventSeq;
+    /** The radio works the same way. */
     public final ArrayList<String> comm = new ArrayList<>();
+
     public int commSeq;
+
+    /** Steps so far, one of the states above, and which wave of enemies this is. */
+    public int tick, state = RUNNING, wave;
+    /** By team. What it counts depends on the mode. */
+    public final int[] score = new int[2];
+    /** Seconds since the start, and left if the mode has a clock. */
+    public float time, timeLeft;
+    /** Seconds until the next wave, left to get away from the citadel (or -1), and until the next lightning. */
+    public float waveDelay = 2, escapeT = -1, lightningT = 6;
+    /** The goal, at the top of the screen. */
+    public String objectiveText = "";
 
     /** Points for the daily patrol: what the player shot down. */
     public int points;
@@ -52,7 +73,10 @@ public final class World {
     /** Who shot someone down first and last, or -1. */
     int firstKill = -1, lastKill = -1;
 
+    /** All the luck in a match comes from here, so the same seed gives the same match. */
     final Random rng;
+
+    // Each of these does one part of the work. docs/Architecture.md says which.
     final Builder builder = new Builder(this);
     public final Spawner spawner = new Spawner(this);
     public final Dreadnought dreadnought = new Dreadnought(this);

@@ -16,10 +16,14 @@ public final class Client {
     private final SocketAddress host;
     private final String name;
     private volatile Loadout loadout;
+    /** What the host says about who is in and what will be played. */
     public final Lobby lobby = new Lobby();
+    /** The match, or null while everyone is in the lobby, and which ship in it is ours. */
     public World world;
+
     public int myShip = -1;
     public boolean connected, hostLeft, kicked;
+    /** Seconds since the host was last heard. */
     public float quiet;
 
     /**
@@ -29,8 +33,11 @@ public final class Client {
 
     public int votes, people;
     public float rematchIn = -1;
+    /** Seconds until each of these is sent again. */
     private float helloT, inputT, voteT;
+    /** The number of the last packet sent, and of the match that world was made for. */
     private int seq, builtMatch = -1;
+
     private final Snapshot snapshot = new Snapshot();
 
     /** How long the railgun had charged when the thumb last came up. */

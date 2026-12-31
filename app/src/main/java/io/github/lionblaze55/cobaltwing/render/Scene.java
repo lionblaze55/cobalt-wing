@@ -35,25 +35,36 @@ import java.util.Random;
 public final class Scene {
     private final int flatProgram, uFlatVP;
     final LitShader lit = new LitShader();
+    /** Seconds since the last frame. */
     float frameDt;
+
+    // The models. Each is made when it is first needed. Ships and cockpits have one for each team and paint job.
     private final Gfx.Mesh[][] shipMesh = new Gfx.Mesh[11][2 * PaintJob.ALL.length];
     private final Gfx.Mesh[] rockMesh = new Gfx.Mesh[4], yardMesh = new Gfx.Mesh[3];
     private final Gfx.Mesh[] bodyMesh = new Gfx.Mesh[9];
     private final Gfx.Mesh[] fortMesh = new Gfx.Mesh[2];
-    private Gfx.Mesh skyMesh, starMesh, terrainMesh;
-    public final Planets planets;
-    private World loaded;
-    private int loadedEnv = -1;
-    private final float[] cockpitVP = new float[16];
     private final Gfx.Mesh[] cockpitMesh = new Gfx.Mesh[2 * PaintJob.ALL.length];
+    private Gfx.Mesh skyMesh, starMesh, terrainMesh;
+
+    /** The match and the place that loadEnv last got ready for. */
+    private World loaded;
+
+    private int loadedEnv = -1;
+
+    private final float[] cockpitVP = new float[16];
+    /** How bright the last flash of lightning still is. */
     public float lightning;
+    /** How far it has read World.events. */
     private int lastEvent;
+    /** For looks only. The match has dice of its own. */
     final Random rng = new Random(77);
 
     /** Filled each frame with events the audio and HUD should react to. */
     public final ArrayList<Event> freshEvents = new ArrayList<>();
 
+    // Each of these draws one kind of thing.
     public final Camera camera = new Camera(this);
+    public final Planets planets;
     public final Glow glow = new Glow(this);
     final Rolls rolls = new Rolls();
     public final Particles particles = new Particles(this);
@@ -61,7 +72,10 @@ public final class Scene {
     final Turrets turrets = new Turrets(this);
     final Fence fence = new Fence(this);
     final Dust dust = new Dust(this);
+
+    /** Runs with the frames, for things that flow and flicker. */
     float fxClock;
+    /** How long a railgun's trail hangs in the air, in seconds. */
     private static final float RAIL_FADE = .9f;
 
     private final ArrayList<RailTrail> railTrails = new ArrayList<>();

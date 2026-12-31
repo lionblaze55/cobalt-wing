@@ -72,10 +72,15 @@ final class Menus extends Part {
                         }
                     };
 
+    /** How the ship in the hangar is turned right now. */
     final Quat previewRot = new Quat();
+    /** The place behind the menus. */
     final int titleEnv = Env.ORBIT;
+
     private static final float PAD = 12;
+    /** The patrol of the day, whether it is being flown, the score of the last run, and whether that is a record. */
     Daily patrol;
+
     boolean inDaily;
     int dailyScore;
     boolean dailyRecord;

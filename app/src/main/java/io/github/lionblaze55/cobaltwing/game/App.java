@@ -21,7 +21,9 @@ import java.util.Random;
 
 /** The game: which screen is up, the frame loop, and starting and ending matches. Runs entirely on the GL thread. */
 public final class App extends Part {
+    /** Everything below that is a Part puts itself in here. */
     final ArrayList<Part> parts = new ArrayList<>();
+
     final Touches fingers = new Touches(touches);
     final Smoother smoother = new Smoother();
     final Menus menus = new Menus(this);
@@ -43,10 +45,15 @@ public final class App extends Part {
     public final Debug debug = new Debug(this);
 
     private volatile boolean backPressed;
+    /** The screen that is up. Set this to go to another. */
     Screen screen = Screen.TITLE;
+
     private int pxW = 1, pxH = 1;
+    /** Seconds since the game opened, and time that has passed but isn't a whole step of the match yet. */
     float time, acc;
+    /** The mission picked on the map, a place in Mission.ALL. */
     int missionIdx;
+
     private boolean wasFlying;
     private Screen touchScreen = Screen.TITLE;
 

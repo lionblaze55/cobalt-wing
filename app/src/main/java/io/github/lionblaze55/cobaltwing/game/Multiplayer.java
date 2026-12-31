@@ -15,12 +15,18 @@ import java.util.List;
 
 /** Finding and hosting games, and the lobby. */
 final class Multiplayer extends Part {
+    /** One of these is set at most: hosting, playing on another phone's match, or looking for one. */
     Host host;
+
     Client client;
     Discovery discovery;
+    /** Why it didn't work, for the first screen. */
     String joinError = "";
+    /** The phone whose Wi-Fi Direct group we asked to join. */
     private String pendingP2p;
+    /** How long we have been waiting for the host to answer. */
     private float connectT;
+    /** Hands off the controls, for when no match is on. */
     final Input idleInput = new Input();
 
     Multiplayer(App a) {

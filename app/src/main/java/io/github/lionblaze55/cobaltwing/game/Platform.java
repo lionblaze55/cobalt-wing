@@ -36,7 +36,7 @@ public interface Platform {
 
     void openUrl(String url);
 
-    // ---- Updates ---------------------------------------------------------------------------
+    // ---- Updates ----
     /** What the updater is doing. Always the same object. */
     Update update();
     /** Asks GitHub for a newer release in the background. */
@@ -44,7 +44,7 @@ public interface Platform {
     /** Downloads the release checkForUpdate() found and opens Android's installer. */
     void installUpdate();
 
-    // ---- Wi-Fi Direct ----------------------------------------------------------------------
+    // ---- Wi-Fi Direct ----
     final class Peer {
         public String name, address;
         public boolean isHost;

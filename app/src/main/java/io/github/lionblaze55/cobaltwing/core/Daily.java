@@ -36,7 +36,9 @@ public final class Daily {
         "Twice the drones."
     };
 
+    /** Days since 1970. It decides everything else. */
     public final long day;
+
     public final int twist, env;
     public final long seed;
     public final Mission mission;

@@ -22,7 +22,9 @@ public final class Ship {
     /** Survival upgrades taken, by kind, and the last wave one was taken after. */
     public final int[] perks = new int[Perk.ALL.length];
 
-    public int perkWave, twist;
+    public int perkWave;
+    /** The twist of the daily patrol, or 0. See Daily. */
+    public int twist;
 
     /** true rolls and pulls, false banks to turn. */
     public boolean fighter;
@@ -39,7 +41,9 @@ public final class Ship {
     /** The most the host makes up for: a third of a second. */
     public static final int MOST_BEHIND = 20;
 
+    /** Where it was in the last few ticks, going around, and which of these is the newest. */
     private final V3[] track = new V3[MOST_BEHIND + 1];
+
     private int newest;
 
     {
@@ -76,9 +80,11 @@ public final class Ship {
     public float yaw, pitch, bank;
     /** An interceptor's roll away from level, on top of its bank. Only from flying straight up or down. */
     public float over;
-
+    /** How fast that is going away. */
     float overRate;
+    /** Meters a second, and where the throttle is, from 0 to 1. */
     public float speed, throttle = .7f;
+
     public boolean boosting;
     /** What is left of the last knock. */
     public float kickYaw, kickPitch;
@@ -96,7 +102,7 @@ public final class Ship {
 
     /** active: part of this match. alive: flying right now. */
     public boolean active, alive;
-
+    /** What is left of them. st says how much there can be. */
     public float hull, shield;
     /** Seconds until the shield recharges, of cloak left and until the next one, and until it is back after a loss. */
     public float regenDelay, cloakT, cloakCd, respawnT;
@@ -109,6 +115,7 @@ public final class Ship {
 
     // ---- Weapons ----
 
+    /** What its pilot does with the controls. */
     public final Input in = new Input();
     /** How hot the guns are, 0 to 1, seconds until cooked off guns work again, and until they start to cool. */
     public float heat, ventT, coolT;
@@ -116,10 +123,9 @@ public final class Ship {
     public float gunCd, missileCd, evadeCd, reload, evadeRegen, rollT;
     /** Which way it rolls: 1 right, -1 left. */
     public float rollDir = 1;
-
     /** Seconds its railgun has been charging. */
     public float charge;
-
+    /** Missiles, torpedoes or slugs, barrel rolls, and shield batteries left. */
     public int ammo, evades, batteries;
     /** Which gun fires next. */
     public int side;
@@ -133,22 +139,26 @@ public final class Ship {
     public int hunter = -1;
 
     public float calmT;
+    /** How long that one has been at it, and how close to a lock it came. */
     float huntT, huntPeak;
 
     // ---- For the table after the match ----
 
+    /** killsThisLife is since it last came back. */
     public int kills, deaths, shots, hits, bestStreak, killsThisLife;
     /** Damage done, and flags captured or seconds on the hill. */
     public float dealt, goals;
-    /** Shot down by whom last and how often, times it flew into something, and rams. Missiles that hit and were shaken. */
+    /** How often each of the others shot it down. */
     public final int[] downedBy = new int[MatchSetup.MAX_SHIPS];
-
+    /** Times it flew into something, rammed someone, hit with a missile, shook one off, and rolled. */
     public int crashes, rams, missileHits, shaken, rolls;
-    /** Railgun shots, those that hit, and the farthest hit with any gun. */
+    /** Railgun shots, those that hit, and the farthest of these in meters. */
     public int rails, railHits;
 
-    public float farthest, boosted;
-    /** What the table says about it (see Remark). */
+    public float farthest;
+    /** Seconds of boost. */
+    public float boosted;
+    /** What the table says about it (see Remark), and the number and the other pilot in that line. */
     public Remark remark = Remark.NONE;
 
     public int remarkN, remarkWho;
@@ -168,8 +178,9 @@ public final class Ship {
     public float dodgeT, extendT, jinkT;
     /** Seconds left of breaking away, and how long someone has been on its tail. */
     public float breakT, chasedT;
-
+    /** Where the stick goes while it dodges or weaves, and which way it flies away or breaks. */
     public float dodgeX, dodgeY, jinkX, jinkY;
+
     public final V3 extendDir = new V3(), breakDir = new V3();
     /** Whose course it is following with its eyes, and that course as far as it has noticed. */
     public int watched = -1;

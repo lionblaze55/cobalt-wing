@@ -14,23 +14,26 @@ public final class Kit {
     /** Everything bigger than a fighter is drawn this many times as big as it is built here. */
     public static final float UNIT = 2.5f;
 
-    /** Right halves of hull outlines, top to bottom: {x, y} from -1 to 1. A hull's skin is stretched over these. */
-    // A sharp-edged fuselage with a dark band at the widest point
+    // Outlines for shell(): the right half of a hull seen from the front, top to bottom, as {x, y} from -1 to 1.
+    /** A sharp-edged fuselage with a dark band at the widest point. */
     static final float[][] CHINE = {{.3f, 1}, {1, .12f}, {1, -.22f}, {.42f, -1}};
-
-    // Armor: a box with its corners cut
+    /** Armor: a box with its corners cut. */
     static final float[][] SLAB = {{.62f, 1}, {1, .5f}, {1, -.4f}, {.66f, -1}};
-
-    // Machinery housings
+    /** Machinery housings. */
     static final float[][] BRICK = {{.74f, 1}, {1, .74f}, {1, -.74f}, {.74f, -1}};
-
-    // The Hollow's knife-edged hulls
+    /** The Hollow's knife-edged hulls. */
     static final float[][] SPEAR = {{.22f, 1}, {1, 0}, {.3f, -1}};
+
+    /** Half the width of a painted seam. */
     static final float SEAM = .04f;
 
+    /** The corners so far, seven numbers each (place, color and glow), how many numbers, and the crease of each corner. */
     private float[] d = new float[7 * 3 * 512], cr = new float[3 * 512];
+
     private int n;
+    /** The point that triangles face away from, or toward if inward is set. */
     private float rx, ry, rz;
+
     private boolean inward;
 
     /** Colors for the next skin's end caps. Null uses its paint. Cleared after each skin. */
@@ -45,15 +48,19 @@ public final class Kit {
     /** Faces that meet at a sharper angle than this stay an edge. It is the cosine: .64 smooths up to 50 degrees. */
     float crease = .64f;
 
+    /** What frame() set, or null, and whether it turns things inside out. */
     private float[] t;
+
     private boolean mirrored;
 
     // ---- Colors ----
 
+    /** A plain color: red, green and blue from 0 to 1. The fourth number is how much it glows. */
     static float[] c(float r, float g, float b) {
         return new float[] {r, g, b, 0};
     }
 
+    /** A color that glows, also in the dark. It may go over 1. */
     static float[] lit(float r, float g, float b) {
         return new float[] {r, g, b, 1};
     }

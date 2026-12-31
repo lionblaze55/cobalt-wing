@@ -12,6 +12,7 @@ final class Campaign {
         this.world = world;
     }
 
+    /** Whether the mission is won or lost, and what comes next in it. */
     void rules() {
         Mission m = world.mission;
         if (squadronLost()) {
@@ -66,6 +67,7 @@ final class Campaign {
         return true;
     }
 
+    /** Brings in the next wave, if there is one left. */
     private void nextWave(Mission m) {
         int[] w = m.waves[world.wave];
         world.wave++;

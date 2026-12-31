@@ -34,11 +34,13 @@ final class Sounds extends Part {
     /** Who is closing a lock on you, how far along they are, and how long they have held it. */
     Ship locker;
 
-    float lockerT, lockerHeld, lockerSoundT;
-    float missileWarn, lockSoundT, hurtFlash;
-    private boolean wasLocked;
+    float lockerT, lockerHeld;
+    /** Seconds until the next blip of their lock, and of your own. */
+    float lockerSoundT, lockSoundT;
+    /** 1 while a missile is coming, and how red the edges of the screen are after a hit. The HUD shows both. */
+    float missileWarn, hurtFlash;
 
-    private boolean wasBoosting;
+    private boolean wasLocked, wasBoosting;
     // What the ship was doing last frame, so a change can be given its sound.
     float heardShield, heardSpeed, lastGunAt = -9, lastOtherShotAt = -9, lastWhizAt = -9, myLaunchAt = -9;
     boolean heardAlive = true, heardCloak, heardLowHull, heardVent;
@@ -48,6 +50,7 @@ final class Sounds extends Part {
     private static final float[] COILS = {0, .24f, .43f, .58f, .7f, .79f, .86f, .92f};
 
     private float heardCharge;
+    /** When you were last warned of a railgun pointing at you. */
     private float lastAimedAt = -9;
 
     /** In the order of Gun.ALL. */

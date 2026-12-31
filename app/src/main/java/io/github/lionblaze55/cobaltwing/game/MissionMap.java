@@ -19,9 +19,13 @@ final class MissionMap extends Part {
         {2400, 160, 46, Planets.HOLLOW},
         {2730, 385, 44, Planets.TITAN}
     };
+    /** How long the map is. */
     private static final float MAP_W = 2860;
+    /** How far it is dragged, how far this finger has moved it, and where the finger was last. */
     private float mapX, mapMoved, mapLastX, mapLastY;
+
     private int mapTouch = -1;
+    /** False makes it open at the next mission again. */
     boolean mapPlaced;
 
     MissionMap(App a) {

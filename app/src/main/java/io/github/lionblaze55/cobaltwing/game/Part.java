@@ -17,7 +17,9 @@ import java.util.ArrayList;
  * are made of.
  */
 abstract class Part {
+    /** The whole game, what it needs from Android, the sound, the save, and the fingers on the screen. */
     final App app;
+
     final Platform plat;
     public final Synth synth;
     public final Prefs prefs;
@@ -39,6 +41,7 @@ abstract class Part {
     /** The height of a row in a list and the gap under it, and of the buttons along the bottom and where they start. */
     static final float ROW = 36, STEP = ROW + 5, BAR = 44;
 
+    /** The finger that drags a slider, or -1. */
     int sliderTouch = -1;
 
     /** A row was tapped, and the setting it stands for has to be saved once it is changed. */
@@ -47,7 +50,9 @@ abstract class Part {
     private static final String[] MEDALS = {"BRONZE", "SILVER", "GOLD"},
             MEDAL_FOR = {"Complete the mission.", "Lose no ships.", "Also keep half your hull, on Pilot or Ace."};
 
+    /** By team. */
     static final int[] TEAM_COLOR = {0xA0C8FF, 0xFF9A90};
+
     static final String[] TEAM_NAME = {"BLUE", "RED"};
 
     Part(App a) {

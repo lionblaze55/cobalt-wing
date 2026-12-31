@@ -11,15 +11,25 @@ import java.util.Arrays;
  * the new one from its first bar. step() makes one stereo sample and runs on the audio thread.
  */
 final class Music {
+    /** The sample that step() just made, and what the reverb gets of it. */
     float left, right, send;
 
     private static final int RATE = Synth.RATE;
+    /** The piece that plays, its number, and the one that should. */
     private Track t;
+
     private int want = TITLE, cur = -1;
+    /** What set() asked for, where they are on the way there, and how far the piece is faded in. */
     private float heatTo, tensionTo, muffleTo, heat, tension, muffle, fade;
+    /** Samples into this sixteenth and how many it has, and a slow wave that moves the pad. */
     private float clock, stepLen, lfo;
+    /** Which sixteenth and which bar of the piece this is, and samples so far. */
     private int step, bar, count, seed = 4242;
+    /** How loud each layer is and where that is going. */
     private final float[] gain = new float[LAYERS], gainTo = new float[LAYERS];
+
+    // The instruments. Hz is the note, Env how loud it still is, P where in its wave it is, and Atk how far it has
+    // risen.
     private final float[] padHz = new float[4], freq = new float[4], pl = new float[4], pr = {.3f, .6f, .1f, .8f};
     private float padL, padR, bellsL, bellsR; // What they sound like in this sample
     private final Synth.Filter padFL = new Synth.Filter(),
@@ -39,8 +49,11 @@ final class Music {
     private int bellNext;
     private float leadA, leadB, leadC, leadHz = 440, leadTo = 440, leadEnv, leadGate, leadAge, leadFEnv, vibP;
     private float kickP, kickEnv, kickHz, duck, snareP, snareEnv, hatEnv, hatDecay = .9988f, hatLp;
+    /** The echo, going around, and how long it is. */
     private final float[] echoL = new float[32768], echoR = new float[32768];
+
     private int ep, echoLen = 1;
+    /** The mix after the filter that muffles it, and how far that is open. */
     private float ml, mr, mk = 1;
 
     // ---- The piece that plays ----

@@ -15,11 +15,16 @@ import java.util.ArrayList;
 
 /** The score sheet after a match. */
 final class EndScreen extends Part {
+    /** How it ended. The medal is 0 for none up to 3 for gold. */
     int resultMedal;
+
     boolean resultWon;
     private boolean newBest, drawn;
+    /** Seconds the screen has been up. */
     private float resultT;
+    /** The paint job that was just earned, or nothing. */
     private String newPaint = "";
+    /** How long the match took. */
     float endTime;
 
     EndScreen(App a) {

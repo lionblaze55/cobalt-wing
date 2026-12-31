@@ -5,8 +5,11 @@ package io.github.lionblaze55.cobaltwing.game;
  * any computer. Times are in nanoseconds.
  */
 public final class Tilt {
+    /** How the phone is held now, smoothed, and how it was held when level flight was set. In radians. */
     private volatile float rawPitch, rawRoll, neutralPitch, neutralRoll;
+    /** Whether the next reading becomes level flight, and whether there has been one at all. */
     private volatile boolean needCenter = true, have;
+
     private long last;
     private final float[] out = new float[2];
 
@@ -62,9 +65,12 @@ public final class Tilt {
 
     // ---- Shaking ----
 
+    /** The last jolt, when it was, and when the last shake was. Times are in nanoseconds. */
     private float jx, jy, jz;
+
     private long joltAt = Long.MIN_VALUE / 2, shakenAt = Long.MIN_VALUE / 2;
     private volatile boolean shaken;
+    /** Jolts before this moment don't count. */
     private volatile long quietUntil = Long.MIN_VALUE / 2;
 
     /** The game is about to vibrate the phone until then. What the sensor feels meanwhile is not a shake. */

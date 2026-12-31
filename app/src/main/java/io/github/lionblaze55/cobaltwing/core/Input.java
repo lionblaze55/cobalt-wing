@@ -1,8 +1,8 @@
 package io.github.lionblaze55.cobaltwing.core;
 
-// ---- Entities -------------------------------------------------------------------------
 /** What a pilot is doing with the controls, whether that is a thumb, a tilted phone, another phone or a Bot. */
 public final class Input {
+    /** Buttons. Several can be down at once, so each is a bit of its own. */
     public static final int FIRE = 1,
             MISSILE = 2,
             ROLL = 4,
@@ -11,7 +11,9 @@ public final class Input {
             BATTERY = 32,
             ORDER = 64,
             RESET = 128;
+    /** The stick, from -1 to 1, and the throttle, from 0 to 1. */
     public float pitch, roll, throttle = 0.7f;
+    /** The buttons that are down now, and that were a step ago. */
     public int buttons, prev;
 
     /** Whether to fly as an interceptor or a fighter. A pilot can change it in flight. */
@@ -35,6 +37,7 @@ public final class Input {
         return flight == AS_SET_UP ? l.fighter : flight == FIGHTER;
     }
 
+    /** Whether it went down in this step. */
     public boolean pressed(int b) {
         return (buttons & b) != 0 && (prev & b) == 0;
     }

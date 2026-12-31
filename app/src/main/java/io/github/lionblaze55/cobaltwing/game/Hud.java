@@ -20,10 +20,16 @@ final class Hud extends Part {
     final Gauges gauges = new Gauges(app);
     final UpgradeCards cards = new UpgradeCards(app);
     final ZoneWarning zone = new ZoneWarning(app);
+
+    /** The short message in the middle, and the seconds left of it. */
     private String statusLine = "";
+
     float statusT;
+    /** Who shot down whom, as pairs of names, and the seconds left of each line. */
     final ArrayList<String[]> feed = new ArrayList<>();
+
     final ArrayList<Float> feedT = new ArrayList<>();
+    /** Where the next notice goes. Each one moves it down. */
     float noticeY;
 
     Hud(App a) {

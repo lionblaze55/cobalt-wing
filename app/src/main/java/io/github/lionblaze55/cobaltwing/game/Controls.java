@@ -9,8 +9,11 @@ import io.github.lionblaze55.cobaltwing.sound.Sound;
 
 /** Turns fingers and tilt into what the ship should do. */
 final class Controls extends Part {
+    /** The throttle at the right edge: its top and its height. */
     static final float GAUGE_Y = 86, GAUGE_H = 148;
+    /** The round buttons, and what each of them presses. */
     static final int B_GUN = 0, B_MSL = 1, B_ROLL = 2, B_BOOST = 3, B_CLOAK = 4, B_CELL = 5, B_COUNT = 6;
+
     private static final int[] BUTTON_BIT = {
         Input.FIRE, Input.MISSILE, Input.ROLL, Input.BOOST, Input.CLOAK, Input.BATTERY
     };
@@ -19,23 +22,28 @@ final class Controls extends Part {
             Input.MISSILE | Input.ROLL | Input.CLOAK | Input.BATTERY | Input.ORDER | Input.RESET;
 
     final Stick stick = new Stick(app);
+    /** Where the thumb left the throttle, from 0 to 1. */
     float throttleSet = .7f;
     /** Set when WING is tapped. */
     boolean orderTap;
 
     /** Boost runs on its own after a tap. */
     boolean boostLatch;
-
+    /** Whether BOOST was down last frame, and whether this press only ends what the last tap started. */
     private boolean boostDown, boostIgnore;
+    /** How long it has been down. A short press is a tap. */
     private float boostT;
 
     /** The one try at resetting guns that cooked off: 0 not used yet, 1 hit, 2 missed. */
     int resetTry;
-
+    /** Counts down while RESET shows. */
     float resetFlash;
+
     private boolean fireDown;
 
+    /** Taps are held a moment longer than they last, so that no step of the match and no packet misses them. */
     private int latch;
+
     private float latchT;
 
     Controls(App a) {

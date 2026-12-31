@@ -120,6 +120,7 @@ public enum Remark {
         }
     }
 
+    /** What to say about a pilot who wasn't the best at anything. */
     private static void plain(World w, Ship s) {
         int by = 0;
         for (int i = 1; i < s.downedBy.length; i++) {

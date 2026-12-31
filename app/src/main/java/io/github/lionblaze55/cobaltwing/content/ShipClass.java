@@ -49,7 +49,9 @@ public final class ShipClass {
 
     public final String name, blurb;
     public float hull, shield;
+    /** Meters and radians a second. */
     public float speed, turn, roll;
+    /** How many of each it has room for. */
     public int guns, pylons, modules;
     /** The flight model it comes with: true rolls and pulls, false banks to turn. The first four can fly either way. */
     public boolean fighter;
