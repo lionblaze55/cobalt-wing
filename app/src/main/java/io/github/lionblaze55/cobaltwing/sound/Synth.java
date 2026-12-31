@@ -11,9 +11,8 @@ public final class Synth {
     public static final int RATE = 44100;
     /** How many sounds can play at once. */
     private final Voice[] voices = new Voice[24];
-    /** Sounds asked for by the game's thread, going around. The sound thread takes them out in fill(). */
+    // Sounds asked for by the game's thread, going around. The sound thread takes them out in fill().
     private final Sound[] queueSound = new Sound[64];
-
     private final float[] queueGain = new float[64], queuePan = new float[64], queuePitch = new float[64];
     private volatile int qHead;
     private int qTail;
@@ -47,9 +46,8 @@ public final class Synth {
     private final Music music = new Music();
     private final Engine engine = new Engine();
     private final Reverb reverb = new Reverb();
-    /** The two volumes on their way to what is set, and how far a big bang pushes the music down. */
+    // The two volumes on their way to what is set, and how far a big bang pushes the music down.
     private float vol, mus;
-
     private float duck;
     /** One turn of a sine wave, to look up. */
     private static final float[] SINE = new float[2050];

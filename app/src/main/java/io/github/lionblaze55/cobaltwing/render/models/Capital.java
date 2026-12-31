@@ -26,9 +26,8 @@ public final class Capital {
     private final Kit k = new Kit();
     private final Random r;
 
-    /** Which half this is, and the stretch of the ship it covers. */
+    // Which half this is, and the stretch of the ship it covers.
     private final boolean bow;
-
     private final float z0, z1;
 
     private Capital(boolean bow) {

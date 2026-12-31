@@ -11,13 +11,11 @@ public final class Config {
 
     public long seed = 7;
     public ArrayList<Slot> roster = new ArrayList<>();
-    /** Kills to win a team deathmatch, and seconds for the modes with a clock. */
+    // Kills to win a team deathmatch, and seconds for the modes with a clock.
     public int scoreLimit = 15;
-
     public float timeLimit = 480;
 
-    /** The daily patrol: a mission that is not in the campaign, and the day's twist. */
+    // The daily patrol: a mission that is not in the campaign, and the day's twist.
     public Mission custom;
-
     public int twist;
 }

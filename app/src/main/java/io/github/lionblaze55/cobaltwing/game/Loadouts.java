@@ -14,15 +14,13 @@ final class Loadouts extends Part {
     private static final int MOST_LETTERS = 16;
 
     boolean open;
-    /** What just happened, and the row it happened to, which lights up for a moment. */
+    // What just happened, and the row it happened to, which lights up for a moment.
     private String news = "";
-
     private Saved lit;
     private float since = -9;
 
-    /** Changes that weren't saved when another loadout took their place, and where they came from. */
+    // Changes that weren't saved when another loadout took their place, and where they came from.
     private Loadout lost;
-
     private String lostFrom;
 
     Loadouts(App a) {

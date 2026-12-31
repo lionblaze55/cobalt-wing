@@ -15,9 +15,8 @@ import java.util.List;
 
 /** Finding and hosting games, and the lobby. */
 final class Multiplayer extends Part {
-    /** One of these is set at most: hosting, playing on another phone's match, or looking for one. */
+    // One of these is set at most: hosting, playing on another phone's match, or looking for one.
     Host host;
-
     Client client;
     Discovery discovery;
     /** Why it didn't work, for the first screen. */

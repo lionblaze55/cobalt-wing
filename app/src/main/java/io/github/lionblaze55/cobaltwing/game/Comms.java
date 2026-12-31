@@ -6,13 +6,11 @@ import java.util.ArrayList;
 
 /** The radio: one line at a time, with the rest waiting their turn. */
 final class Comms extends Part {
-    /** How far it has listened, as in World.commSeq, and what still has to be shown. */
+    // How far it has listened, as in World.commSeq, and what still has to be shown.
     int heard;
-
     final ArrayList<String> queue = new ArrayList<>();
-    /** The line on screen, the seconds left of it, and how long it is shown in all. */
+    // The line on screen, the seconds left of it, and how long it is shown in all.
     String now = "";
-
     float left;
     private float length;
 

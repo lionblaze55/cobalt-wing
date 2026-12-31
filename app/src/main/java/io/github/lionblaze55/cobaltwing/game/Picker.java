@@ -11,15 +11,13 @@ import java.util.List;
 
 /** The list of everything that fits in one place on a ship. */
 final class Picker extends Part {
-    /** The place whose list is open, or null, and which of the bays it is. */
+    // The place whose list is open, or null, and which of the bays it is.
     Place place;
-
     private int bay;
     /** What was fitted when the list opened, to compare with. */
     Loadout before;
-    /** The rows, and the ship they were made for. */
+    // The rows, and the ship they were made for.
     private List<Option> all;
-
     private Loadout madeFor;
 
     enum Place {

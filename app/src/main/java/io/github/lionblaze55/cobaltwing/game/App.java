@@ -162,27 +162,7 @@ public final class App extends Part {
             }
         }
         menus.menuBackdrop(dt);
-        Quat spin = Quat.axis(0, 1, 0, time * .35f)
-                .mul(Quat.axis(1, 0, 0, -.12f))
-                .mul(Quat.axis(0, 0, 1, (float) Math.sin(time * .5f) * .2f));
-        menus.previewRot.set(spin);
-        // In the hangar, shift the model to the left panel by moving the camera.
-        if (screen == Screen.HANGAR) {
-            V3 target = new V3(8.8f, -1.9f, 0);
-            scene.camera.lookAt(new V3(8.8f, 6.2f, 23), target);
-            scene.drawShipPreview(
-                    debug.shape >= 0 ? debug.shape : ShipClass.ALL[prefs.currentShip].shape,
-                    debug.team,
-                    hangarScreen.paint,
-                    menus.previewRot);
-        } else if (screen == Screen.TITLE) {
-            scene.camera.lookAt(new V3(-6.2f, 7.5f, 24), new V3(-3.6f, 1.9f, 0));
-            scene.drawShipPreview(
-                    ShipClass.ALL[prefs.currentShip].shape,
-                    0,
-                    prefs.hangar[prefs.currentShip].paint,
-                    Quat.axis(0, 1, 0, .9f).mul(Quat.axis(0, 0, 1, (float) Math.sin(time * .6f) * .18f - .25f)));
-        }
+        showShip();
         ui.begin();
         // The planet behind the menus is bright. Dim it under anything that has to be read.
         if (screen == Screen.HANGAR) {
@@ -199,6 +179,20 @@ public final class App extends Part {
                 popupBack = popup && back;
         ArrayList<Touch> held = popup ? holdTouches() : null; // The screen behind the popup gets no input.
         back &= !popup;
+        drawScreen(dt, back);
+        if (popup) {
+            touches.addAll(held);
+            if (asking) {
+                question.draw(popupBack);
+            } else {
+                settings.popup(popupBack);
+            }
+        }
+        ui.end();
+    }
+
+    /** Every screen but the match and what follows it. */
+    private void drawScreen(float dt, boolean back) {
         switch (screen) {
             case TITLE -> menus.title();
             case CAMPAIGN -> map.campaign(back);
@@ -213,15 +207,30 @@ public final class App extends Part {
             case LOBBY -> net.lobby(dt, back);
             default -> {}
         }
-        if (popup) {
-            touches.addAll(held);
-            if (asking) {
-                question.draw(popupBack);
-            } else {
-                settings.popup(popupBack);
-            }
+    }
+
+    /** Your ship, turning slowly in the hangar and standing on the title screen. */
+    private void showShip() {
+        Quat spin = Quat.axis(0, 1, 0, time * .35f)
+                .mul(Quat.axis(1, 0, 0, -.12f))
+                .mul(Quat.axis(0, 0, 1, (float) Math.sin(time * .5f) * .2f));
+        menus.previewRot.set(spin);
+        // In the hangar, shift the model to the left panel by moving the camera.
+        if (screen == Screen.HANGAR) {
+            scene.camera.lookAt(new V3(8.8f, 6.2f, 23), new V3(8.8f, -1.9f, 0));
+            scene.drawShipPreview(
+                    debug.shape >= 0 ? debug.shape : ShipClass.ALL[prefs.currentShip].shape,
+                    debug.team,
+                    hangarScreen.paint,
+                    menus.previewRot);
+        } else if (screen == Screen.TITLE) {
+            scene.camera.lookAt(new V3(-6.2f, 7.5f, 24), new V3(-3.6f, 1.9f, 0));
+            scene.drawShipPreview(
+                    ShipClass.ALL[prefs.currentShip].shape,
+                    0,
+                    prefs.hangar[prefs.currentShip].paint,
+                    Quat.axis(0, 1, 0, .9f).mul(Quat.axis(0, 0, 1, (float) Math.sin(time * .6f) * .18f - .25f)));
         }
-        ui.end();
     }
 
     /** Takes the fingers off the screen, so what is drawn next gets no input. The caller puts them back. */

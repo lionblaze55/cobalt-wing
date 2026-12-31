@@ -30,9 +30,8 @@ public final class Host {
     /** Seconds until a rematch starts once most people want one, and once all do. */
     public static final float REMATCH_WAIT = 10, REMATCH_NOW = 1.5f;
 
-    /** For the guests, and for calling out to phones that are looking. */
+    // For the guests, and for calling out to phones that are looking.
     private final Link link;
-
     private final Link beacon;
     /** The guests, by address. */
     private final Map<SocketAddress, Peer> peers = new HashMap<>();
@@ -51,9 +50,8 @@ public final class Host {
     /** Seconds until each of these is sent again. */
     private float lobbyT, beaconT, snapT, resultT;
 
-    /** The rematch vote after a match: the host's own vote, and the seconds until it starts, or -1. */
+    // The rematch vote after a match: the host's own vote, and the seconds until it starts, or -1.
     public boolean vote;
-
     public float rematchIn = -1;
 
     /** Extra beacon targets; tests use loopback. */

@@ -20,15 +20,13 @@ public final class Camera {
     /** How hard it shakes after an explosion or a hit. It dies away. */
     private float shake;
 
-    /** The ship the player sits in or follows, and whether the view is from inside it. */
+    // The ship the player sits in or follows, and whether the view is from inside it.
     int shipId = -1;
-
     boolean inside;
     /** Width by height of the screen, and the field of view from top to bottom in degrees. */
     private float aspect = 2, fovDeg = DEFAULT_FOV;
-    /** For the cockpit, which is much closer than anything else, and the pilot's eye. */
+    // For the cockpit, which is much closer than anything else, and the pilot's eye.
     final float[] cockpitProj = new float[16];
-
     final V3 eye = new V3();
 
     Camera(Scene scene) {

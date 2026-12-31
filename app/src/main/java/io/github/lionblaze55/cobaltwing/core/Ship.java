@@ -19,9 +19,8 @@ public final class Ship {
     public Loadout loadout;
     /** What the loadout, the upgrades taken and the twist of the day add up to. */
     public Stats st;
-    /** Survival upgrades taken, by kind, and the last wave one was taken after. */
+    // Survival upgrades taken, by kind, and the last wave one was taken after.
     public final int[] perks = new int[Perk.ALL.length];
-
     public int perkWave;
     /** The twist of the daily patrol, or 0. See Daily. */
     public int twist;
@@ -41,9 +40,8 @@ public final class Ship {
     /** The most the host makes up for: a third of a second. */
     public static final int MOST_BEHIND = 20;
 
-    /** Where it was in the last few ticks, going around, and which of these is the newest. */
+    // Where it was in the last few ticks, going around, and which of these is the newest.
     private final V3[] track = new V3[MOST_BEHIND + 1];
-
     private int newest;
 
     {
@@ -91,9 +89,8 @@ public final class Ship {
     /** Seconds until another crash counts, of drifting after being thrown back, and of the edge of the zone flashing. */
     public float crashT, knockT, boundaryT;
 
-    /** In multiplayer, what the host last said, for everyone else's phone to move toward. */
+    // In multiplayer, what the host last said, for everyone else's phone to move toward.
     public final V3 netPos = new V3(), netVel = new V3();
-
     public final Quat netRot = new Quat();
     /** How its course is bending, smoothed, for leading a turning target. */
     final V3 bend = new V3(), lastVel = new V3();
@@ -129,15 +126,12 @@ public final class Ship {
     public int ammo, evades, batteries;
     /** Which gun fires next. */
     public int side;
-    /** Who it is locking on to, or -1: a ship, or a body from World.BODY_ID up. How far along, and complete for how long. */
+    // Who it is locking on to, or -1: a ship, or a body from World.BODY_ID up. How far along, and complete for how
+    // long.
     public int target = -1;
-
     public float lockT, lockHeld;
-    /**
-     * For a person: the one computer pilot allowed to lock on to them now, or -1, and how long until another may try.
-     */
+    // For a person: the one computer pilot allowed to lock on to them now, or -1, and how long until another may try.
     public int hunter = -1;
-
     public float calmT;
     /** How long that one has been at it, and how close to a lock it came. */
     float huntT, huntPeak;
@@ -152,20 +146,17 @@ public final class Ship {
     public final int[] downedBy = new int[MatchSetup.MAX_SHIPS];
     /** Times it flew into something, rammed someone, hit with a missile, shook one off, and rolled. */
     public int crashes, rams, missileHits, shaken, rolls;
-    /** Railgun shots, those that hit, and the farthest of these in meters. */
+    // Railgun shots, those that hit, and the farthest of these in meters.
     public int rails, railHits;
-
     public float farthest;
     /** Seconds of boost. */
     public float boosted;
-    /** What the table says about it (see Remark), and the number and the other pilot in that line. */
+    // What the table says about it (see Remark), and the number and the other pilot in that line.
     public Remark remark = Remark.NONE;
-
     public int remarkN, remarkWho;
 
-    /** Kills in a row, and the seconds left to add to them. */
+    // Kills in a row, and the seconds left to add to them.
     public int streak;
-
     public float streakT;
 
     // ---- What a computer pilot is up to (see Bot) ----
@@ -178,13 +169,11 @@ public final class Ship {
     public float dodgeT, extendT, jinkT;
     /** Seconds left of breaking away, and how long someone has been on its tail. */
     public float breakT, chasedT;
-    /** Where the stick goes while it dodges or weaves, and which way it flies away or breaks. */
+    // Where the stick goes while it dodges or weaves, and which way it flies away or breaks.
     public float dodgeX, dodgeY, jinkX, jinkY;
-
     public final V3 extendDir = new V3(), breakDir = new V3();
-    /** Whose course it is following with its eyes, and that course as far as it has noticed. */
+    // Whose course it is following with its eyes, and that course as far as it has noticed.
     public int watched = -1;
-
     public final V3 seenVel = new V3();
 
     public void refit() {

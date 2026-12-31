@@ -11,9 +11,8 @@ public final class Hill {
 
     private final World world;
 
-    /** Where the hill is, and who holds it: -1 nobody, a team, or 2 while both are inside. */
+    // Where the hill is, and who holds it: -1 nobody, a team, or 2 while both are inside.
     public final V3 pos = new V3();
-
     public int owner = -1;
     private int index = -1;
     private final float[] acc = new float[2];

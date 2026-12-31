@@ -46,9 +46,8 @@ public final class Scene {
     private final Gfx.Mesh[] cockpitMesh = new Gfx.Mesh[2 * PaintJob.ALL.length];
     private Gfx.Mesh skyMesh, starMesh, terrainMesh;
 
-    /** The match and the place that loadEnv last got ready for. */
+    // The match and the place that loadEnv last got ready for.
     private World loaded;
-
     private int loadedEnv = -1;
 
     private final float[] cockpitVP = new float[16];

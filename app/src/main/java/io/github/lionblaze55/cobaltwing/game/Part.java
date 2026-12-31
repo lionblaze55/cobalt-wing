@@ -17,20 +17,17 @@ import java.util.ArrayList;
  * are made of.
  */
 abstract class Part {
-    /** The whole game, what it needs from Android, the sound, the save, and the fingers on the screen. */
+    // The whole game, what it needs from Android, the sound, the save, and the fingers on the screen.
     final App app;
-
     final Platform plat;
     public final Synth synth;
     public final Prefs prefs;
     final ArrayList<Touch> touches;
-    /** Drawing tools, made anew whenever Android gives the game a new surface. */
+    // Drawing tools, made anew whenever Android gives the game a new surface.
     Ui ui;
-
     Scene scene;
-    /** The match being played and the player's ship in it, or null. Only App.match changes them. */
+    // The match being played and the player's ship in it, or null. Only App.match changes them.
     World world;
-
     Ship me;
 
     /**
@@ -50,9 +47,8 @@ abstract class Part {
     private static final String[] MEDALS = {"BRONZE", "SILVER", "GOLD"},
             MEDAL_FOR = {"Complete the mission.", "Lose no ships.", "Also keep half your hull, on Pilot or Ace."};
 
-    /** By team. */
+    // By team.
     static final int[] TEAM_COLOR = {0xA0C8FF, 0xFF9A90};
-
     static final String[] TEAM_NAME = {"BLUE", "RED"};
 
     Part(App a) {

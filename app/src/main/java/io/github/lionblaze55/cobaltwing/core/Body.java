@@ -29,9 +29,8 @@ public final class Body {
     /** How far its solid parts reach from its middle. */
     float reach;
 
-    /** Parts of a dreadnought hang off it: the id of the hull they belong to, and where on it they sit. */
+    // Parts of a dreadnought hang off it: the id of the hull they belong to, and where on it they sit.
     public int parent = -1;
-
     public final V3 local = new V3();
     /** Dreadnought hulls: heading, speed, time left once the reactor goes, and time since it broke up. */
     public float yaw, speed, dyingT = -1, deadT = 99;

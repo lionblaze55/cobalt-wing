@@ -31,9 +31,8 @@ final class Sounds extends Part {
         Synth.M_SIEGE
     };
 
-    /** Who is closing a lock on you, how far along they are, and how long they have held it. */
+    // Who is closing a lock on you, how far along they are, and how long they have held it.
     Ship locker;
-
     float lockerT, lockerHeld;
     /** Seconds until the next blip of their lock, and of your own. */
     float lockerSoundT, lockSoundT;

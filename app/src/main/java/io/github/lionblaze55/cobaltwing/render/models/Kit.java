@@ -27,13 +27,11 @@ public final class Kit {
     /** Half the width of a painted seam. */
     static final float SEAM = .04f;
 
-    /** The corners so far, seven numbers each (place, color and glow), how many numbers, and the crease of each corner. */
+    // The corners so far, seven numbers each (place, color and glow), how many numbers, and the crease of each corner.
     private float[] d = new float[7 * 3 * 512], cr = new float[3 * 512];
-
     private int n;
-    /** The point that triangles face away from, or toward if inward is set. */
+    // The point that triangles face away from, or toward if inward is set.
     private float rx, ry, rz;
-
     private boolean inward;
 
     /** Colors for the next skin's end caps. Null uses its paint. Cleared after each skin. */
@@ -48,9 +46,8 @@ public final class Kit {
     /** Faces that meet at a sharper angle than this stay an edge. It is the cosine: .64 smooths up to 50 degrees. */
     float crease = .64f;
 
-    /** What frame() set, or null, and whether it turns things inside out. */
+    // What frame() set, or null, and whether it turns things inside out.
     private float[] t;
-
     private boolean mirrored;
 
     // ---- Colors ----

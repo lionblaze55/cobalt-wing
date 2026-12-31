@@ -18,19 +18,15 @@ public final class Client {
     private volatile Loadout loadout;
     /** What the host says about who is in and what will be played. */
     public final Lobby lobby = new Lobby();
-    /** The match, or null while everyone is in the lobby, and which ship in it is ours. */
+    // The match, or null while everyone is in the lobby, and which ship in it is ours.
     public World world;
-
     public int myShip = -1;
     public boolean connected, hostLeft, kicked;
     /** Seconds since the host was last heard. */
     public float quiet;
 
-    /**
-     * After a match: this player's vote for a rematch, and what the host last said. people is 0 until it has.
-     */
+    // After a match: this player's vote for a rematch, and what the host last said. people is 0 until it has.
     public boolean vote;
-
     public int votes, people;
     public float rematchIn = -1;
     /** Seconds until each of these is sent again. */

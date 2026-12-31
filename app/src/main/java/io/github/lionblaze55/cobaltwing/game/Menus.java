@@ -78,9 +78,8 @@ final class Menus extends Part {
     final int titleEnv = Env.ORBIT;
 
     private static final float PAD = 12;
-    /** The patrol of the day, whether it is being flown, the score of the last run, and whether that is a record. */
+    // The patrol of the day, whether it is being flown, the score of the last run, and whether that is a record.
     Daily patrol;
-
     boolean inDaily;
     int dailyScore;
     boolean dailyRecord;

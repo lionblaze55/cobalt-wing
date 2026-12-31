@@ -47,13 +47,11 @@ public final class World {
     public final ArrayList<Body> bodies = new ArrayList<>();
     public final ArrayList<Rock> rocks = new ArrayList<>();
 
-    /** What happened lately, newest last, and the number of the newest. Whoever reads them remembers how far it got. */
+    // What happened lately, newest last, and the number of the newest. Whoever reads them remembers how far it got.
     public final ArrayList<Event> events = new ArrayList<>();
-
     public int eventSeq;
-    /** The radio works the same way. */
+    // The radio works the same way.
     public final ArrayList<String> comm = new ArrayList<>();
-
     public int commSeq;
 
     /** Steps so far, one of the states above, and which wave of enemies this is. */

@@ -17,9 +17,8 @@ import java.util.function.Consumer;
  */
 final class FilePicker {
     private static final int EXPORT = 7, IMPORT = 8, LARGEST_FILE = 200_000;
-    /** What will be written, and who wants to know how it went. Null when nobody is waiting. */
+    // What will be written, and who wants to know how it went. Null when nobody is waiting.
     private String exporting;
-
     private Consumer<Boolean> exported;
     private Consumer<String> imported;
 

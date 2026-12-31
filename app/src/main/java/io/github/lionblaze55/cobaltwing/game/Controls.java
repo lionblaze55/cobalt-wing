@@ -11,9 +11,8 @@ import io.github.lionblaze55.cobaltwing.sound.Sound;
 final class Controls extends Part {
     /** The throttle at the right edge: its top and its height. */
     static final float GAUGE_Y = 86, GAUGE_H = 148;
-    /** The round buttons, and what each of them presses. */
+    // The round buttons, and what each of them presses.
     static final int B_GUN = 0, B_MSL = 1, B_ROLL = 2, B_BOOST = 3, B_CLOAK = 4, B_CELL = 5, B_COUNT = 6;
-
     private static final int[] BUTTON_BIT = {
         Input.FIRE, Input.MISSILE, Input.ROLL, Input.BOOST, Input.CLOAK, Input.BATTERY
     };
@@ -41,9 +40,8 @@ final class Controls extends Part {
 
     private boolean fireDown;
 
-    /** Taps are held a moment longer than they last, so that no step of the match and no packet misses them. */
+    // Taps are held a moment longer than they last, so that no step of the match and no packet misses them.
     private int latch;
-
     private float latchT;
 
     Controls(App a) {

@@ -59,9 +59,8 @@ public final class Env {
     /** How far the combat zone reaches from the middle, in meters. */
     public final float arena;
 
-    /** How many asteroids and pieces of the shipyard float around, and the color of the rock. */
+    // How many asteroids and pieces of the shipyard float around, and the color of the rock.
     public int rocks, girders;
-
     public float[] rockColor = color(.50f, .45f, .40f);
     /** How thick the fog is, or 0. */
     public float fog;
