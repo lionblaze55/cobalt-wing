@@ -13,7 +13,7 @@ if [ -z "$(find "$out/done" 2>/dev/null)" ] || [ -n "$(find "$root/app/src/main"
   mkdir -p "$out"
   # Everything but the android package, which only makes sense on a phone. GLES30 stands in for the phone's graphics.
   javac -nowarn --release 21 -d "$out" "$root/tools/gl/GLES30.java" \
-    $(find "$game/core" "$game/net" "$game/sound" "$game/render" "$game/game" "$root/tools" -name '*.java' ! -path '*/gl/*')
+    $(find "$game/content" "$game/core" "$game/net" "$game/sound" "$game/render" "$game/game" "$root/tools" -name '*.java' ! -path '*/gl/*')
   cp -r "$root/app/src/main/resources/." "$out"
   java -cp "$out" io.github.lionblaze55.cobaltwing.sound.MakeSounds "$out"
   touch "$out/done"

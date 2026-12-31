@@ -6,7 +6,7 @@ import static io.github.lionblaze55.cobaltwing.render.Kit.on;
 import static io.github.lionblaze55.cobaltwing.render.Kit.s;
 import static io.github.lionblaze55.cobaltwing.render.Kit.seams;
 
-import io.github.lionblaze55.cobaltwing.core.PaintJob;
+import io.github.lionblaze55.cobaltwing.content.PaintJob;
 
 /**
  * The seven ship models. Each one is assembled from a few kinds of solid part: bodies, wings, tubes and

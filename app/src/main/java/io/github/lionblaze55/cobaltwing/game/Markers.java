@@ -1,9 +1,9 @@
 package io.github.lionblaze55.cobaltwing.game;
 
+import io.github.lionblaze55.cobaltwing.content.Mission;
+import io.github.lionblaze55.cobaltwing.content.Secondary;
 import io.github.lionblaze55.cobaltwing.core.Body;
 import io.github.lionblaze55.cobaltwing.core.Hill;
-import io.github.lionblaze55.cobaltwing.core.Mission;
-import io.github.lionblaze55.cobaltwing.core.Secondary;
 import io.github.lionblaze55.cobaltwing.core.Ship;
 import io.github.lionblaze55.cobaltwing.core.V3;
 import io.github.lionblaze55.cobaltwing.core.World;

@@ -1,4 +1,4 @@
-package io.github.lionblaze55.cobaltwing.core;
+package io.github.lionblaze55.cobaltwing.content;
 
 /**
  * A paint job, earned with medal points. Lamps, engine glow and edge light always keep the team's color. A trim or hull

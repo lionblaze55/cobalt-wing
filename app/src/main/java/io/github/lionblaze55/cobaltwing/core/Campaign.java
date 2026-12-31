@@ -1,5 +1,8 @@
 package io.github.lionblaze55.cobaltwing.core;
 
+import io.github.lionblaze55.cobaltwing.content.Mission;
+import io.github.lionblaze55.cobaltwing.content.ShipClass;
+
 /** Missions: their waves, their goals and what is said over the radio. */
 final class Campaign {
     private final World world;

@@ -1,7 +1,7 @@
 package io.github.lionblaze55.cobaltwing.net;
 
+import io.github.lionblaze55.cobaltwing.content.Env;
 import io.github.lionblaze55.cobaltwing.core.Config;
-import io.github.lionblaze55.cobaltwing.core.Env;
 import io.github.lionblaze55.cobaltwing.core.Loadout;
 import io.github.lionblaze55.cobaltwing.core.Slot;
 import io.github.lionblaze55.cobaltwing.core.World;

@@ -1,6 +1,7 @@
 package io.github.lionblaze55.cobaltwing.game;
 
 import android.opengl.GLES30;
+import io.github.lionblaze55.cobaltwing.content.*;
 import io.github.lionblaze55.cobaltwing.core.*;
 import io.github.lionblaze55.cobaltwing.core.Config;
 import io.github.lionblaze55.cobaltwing.core.Loadout;

@@ -1,4 +1,4 @@
-package io.github.lionblaze55.cobaltwing.core;
+package io.github.lionblaze55.cobaltwing.content;
 
 /** What hangs under the wings: missiles, torpedoes and the railgun. */
 public final class Secondary {

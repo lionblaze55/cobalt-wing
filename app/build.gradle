@@ -50,7 +50,8 @@ android {
 // They are made by code (tools/sounds) when the app is built, so that the phone only has to load them.
 def recipes = tasks.register("compileSounds", JavaCompile) {
     source = files("../tools/sounds", "src/main/java/io/github/lionblaze55/cobaltwing/sound",
-            "src/main/java/io/github/lionblaze55/cobaltwing/core").asFileTree.matching { include "**/*.java" }
+            "src/main/java/io/github/lionblaze55/cobaltwing/core",
+            "src/main/java/io/github/lionblaze55/cobaltwing/content").asFileTree.matching { include "**/*.java" }
     classpath = files()
     destinationDirectory = layout.buildDirectory.dir("sounds/classes")
     options.release = 21

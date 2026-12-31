@@ -1,5 +1,7 @@
 package io.github.lionblaze55.cobaltwing.core;
 
+import io.github.lionblaze55.cobaltwing.content.Perk;
+
 /** A ship in a match: a person's, a bot's or the enemy's. The classes that World hands its work to change these. */
 public final class Ship {
     // ---- Who it is ----

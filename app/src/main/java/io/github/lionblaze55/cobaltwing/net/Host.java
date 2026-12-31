@@ -1,5 +1,6 @@
 package io.github.lionblaze55.cobaltwing.net;
 
+import io.github.lionblaze55.cobaltwing.content.ShipClass;
 import io.github.lionblaze55.cobaltwing.core.Config;
 import io.github.lionblaze55.cobaltwing.core.Input;
 import io.github.lionblaze55.cobaltwing.core.Loadout;
@@ -8,7 +9,6 @@ import io.github.lionblaze55.cobaltwing.core.MatchSetup.Seat;
 import io.github.lionblaze55.cobaltwing.core.Names;
 import io.github.lionblaze55.cobaltwing.core.Remark;
 import io.github.lionblaze55.cobaltwing.core.Ship;
-import io.github.lionblaze55.cobaltwing.core.ShipClass;
 import io.github.lionblaze55.cobaltwing.core.V3;
 import io.github.lionblaze55.cobaltwing.core.World;
 import java.io.IOException;

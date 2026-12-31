@@ -1,6 +1,6 @@
 package io.github.lionblaze55.cobaltwing.game;
 
-import io.github.lionblaze55.cobaltwing.core.Env;
+import io.github.lionblaze55.cobaltwing.content.Env;
 import io.github.lionblaze55.cobaltwing.core.Input;
 import io.github.lionblaze55.cobaltwing.core.World;
 import io.github.lionblaze55.cobaltwing.net.Client;

@@ -1,17 +1,17 @@
 package io.github.lionblaze55.cobaltwing.game;
 
+import io.github.lionblaze55.cobaltwing.content.Env;
+import io.github.lionblaze55.cobaltwing.content.Gun;
+import io.github.lionblaze55.cobaltwing.content.Secondary;
+import io.github.lionblaze55.cobaltwing.content.ShipClass;
 import io.github.lionblaze55.cobaltwing.core.Body;
 import io.github.lionblaze55.cobaltwing.core.Bolt;
-import io.github.lionblaze55.cobaltwing.core.Env;
 import io.github.lionblaze55.cobaltwing.core.Event;
 import io.github.lionblaze55.cobaltwing.core.Flight;
-import io.github.lionblaze55.cobaltwing.core.Gun;
 import io.github.lionblaze55.cobaltwing.core.Input;
 import io.github.lionblaze55.cobaltwing.core.Missile;
 import io.github.lionblaze55.cobaltwing.core.Orders;
-import io.github.lionblaze55.cobaltwing.core.Secondary;
 import io.github.lionblaze55.cobaltwing.core.Ship;
-import io.github.lionblaze55.cobaltwing.core.ShipClass;
 import io.github.lionblaze55.cobaltwing.core.V3;
 import io.github.lionblaze55.cobaltwing.core.World;
 import io.github.lionblaze55.cobaltwing.sound.Sound;

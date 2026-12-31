@@ -2,14 +2,14 @@ package io.github.lionblaze55.cobaltwing.game;
 
 import static io.github.lionblaze55.cobaltwing.game.Film.*;
 
+import io.github.lionblaze55.cobaltwing.content.Env;
+import io.github.lionblaze55.cobaltwing.content.Secondary;
+import io.github.lionblaze55.cobaltwing.content.ShipClass;
 import io.github.lionblaze55.cobaltwing.core.Body;
 import io.github.lionblaze55.cobaltwing.core.Dreadnought;
-import io.github.lionblaze55.cobaltwing.core.Env;
 import io.github.lionblaze55.cobaltwing.core.Input;
 import io.github.lionblaze55.cobaltwing.core.Missile;
-import io.github.lionblaze55.cobaltwing.core.Secondary;
 import io.github.lionblaze55.cobaltwing.core.Ship;
-import io.github.lionblaze55.cobaltwing.core.ShipClass;
 import io.github.lionblaze55.cobaltwing.core.V3;
 import io.github.lionblaze55.cobaltwing.game.Film.Shot;
 import io.github.lionblaze55.cobaltwing.net.Client;

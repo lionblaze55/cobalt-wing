@@ -1,5 +1,7 @@
 package io.github.lionblaze55.cobaltwing.core;
 
+import io.github.lionblaze55.cobaltwing.content.Difficulty;
+import io.github.lionblaze55.cobaltwing.content.Mission;
 import java.util.ArrayList;
 
 /** Everything there is to say about a match before it starts. The same config and seed always give the same arena. */

@@ -1,5 +1,7 @@
 package io.github.lionblaze55.cobaltwing.core;
 
+import io.github.lionblaze55.cobaltwing.content.Difficulty;
+import io.github.lionblaze55.cobaltwing.content.Secondary;
 import java.util.ArrayList;
 
 /** Missiles and torpedoes on their way: steering, what they run into, and the blast. */

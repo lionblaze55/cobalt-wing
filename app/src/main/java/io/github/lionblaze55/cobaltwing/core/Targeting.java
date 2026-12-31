@@ -1,5 +1,10 @@
 package io.github.lionblaze55.cobaltwing.core;
 
+import io.github.lionblaze55.cobaltwing.content.Difficulty;
+import io.github.lionblaze55.cobaltwing.content.Gun;
+import io.github.lionblaze55.cobaltwing.content.Secondary;
+import io.github.lionblaze55.cobaltwing.content.ShipModule;
+
 /**
  * Who is in whose sights: missile locks, the aim box, the help for people's guns, and how hard computer pilots may
  * press a person.

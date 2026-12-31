@@ -1,7 +1,7 @@
 package io.github.lionblaze55.cobaltwing.render;
 
+import io.github.lionblaze55.cobaltwing.content.Secondary;
 import io.github.lionblaze55.cobaltwing.core.Missile;
-import io.github.lionblaze55.cobaltwing.core.Secondary;
 import io.github.lionblaze55.cobaltwing.core.Ship;
 import io.github.lionblaze55.cobaltwing.core.World;
 import java.util.ArrayList;

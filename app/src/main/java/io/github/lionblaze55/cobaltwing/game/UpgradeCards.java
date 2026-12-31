@@ -1,6 +1,6 @@
 package io.github.lionblaze55.cobaltwing.game;
 
-import io.github.lionblaze55.cobaltwing.core.Perk;
+import io.github.lionblaze55.cobaltwing.content.Perk;
 import io.github.lionblaze55.cobaltwing.render.Ui;
 
 /** Survival, between waves: three upgrades to choose from. */

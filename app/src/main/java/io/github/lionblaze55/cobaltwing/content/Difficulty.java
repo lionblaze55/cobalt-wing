@@ -1,4 +1,4 @@
-package io.github.lionblaze55.cobaltwing.core;
+package io.github.lionblaze55.cobaltwing.content;
 
 /** How good the computer pilots are, and how hard they press a person. */
 public final class Difficulty {

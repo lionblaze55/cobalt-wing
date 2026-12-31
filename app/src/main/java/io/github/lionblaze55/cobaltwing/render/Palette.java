@@ -3,7 +3,7 @@ package io.github.lionblaze55.cobaltwing.render;
 import static io.github.lionblaze55.cobaltwing.render.Kit.c;
 import static io.github.lionblaze55.cobaltwing.render.Kit.lit;
 
-import io.github.lionblaze55.cobaltwing.core.PaintJob;
+import io.github.lionblaze55.cobaltwing.content.PaintJob;
 
 // ---- The ships -------------------------------------------------------------------------
 /** The colors a ship is built from. */

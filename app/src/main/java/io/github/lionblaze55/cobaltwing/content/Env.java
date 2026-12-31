@@ -1,4 +1,4 @@
-package io.github.lionblaze55.cobaltwing.core;
+package io.github.lionblaze55.cobaltwing.content;
 
 /** The places to fight in. */
 public final class Env {

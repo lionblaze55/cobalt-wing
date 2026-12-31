@@ -1,16 +1,16 @@
 package io.github.lionblaze55.cobaltwing.net;
 
+import io.github.lionblaze55.cobaltwing.content.Gun;
+import io.github.lionblaze55.cobaltwing.content.Secondary;
 import io.github.lionblaze55.cobaltwing.core.Body;
 import io.github.lionblaze55.cobaltwing.core.Dreadnought;
 import io.github.lionblaze55.cobaltwing.core.Event;
 import io.github.lionblaze55.cobaltwing.core.Flight;
-import io.github.lionblaze55.cobaltwing.core.Gun;
 import io.github.lionblaze55.cobaltwing.core.Loadout;
 import io.github.lionblaze55.cobaltwing.core.MatchSetup;
 import io.github.lionblaze55.cobaltwing.core.Missile;
 import io.github.lionblaze55.cobaltwing.core.Quat;
 import io.github.lionblaze55.cobaltwing.core.Remark;
-import io.github.lionblaze55.cobaltwing.core.Secondary;
 import io.github.lionblaze55.cobaltwing.core.Ship;
 import io.github.lionblaze55.cobaltwing.core.V3;
 import io.github.lionblaze55.cobaltwing.core.World;

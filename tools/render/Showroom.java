@@ -1,7 +1,7 @@
 package io.github.lionblaze55.cobaltwing.render;
 
+import io.github.lionblaze55.cobaltwing.content.PaintJob;
 import io.github.lionblaze55.cobaltwing.core.Dreadnought;
-import io.github.lionblaze55.cobaltwing.core.PaintJob;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.util.ArrayList;

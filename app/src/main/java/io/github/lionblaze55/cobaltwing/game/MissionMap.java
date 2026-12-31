@@ -1,7 +1,7 @@
 package io.github.lionblaze55.cobaltwing.game;
 
-import io.github.lionblaze55.cobaltwing.core.Mission;
-import io.github.lionblaze55.cobaltwing.core.PaintJob;
+import io.github.lionblaze55.cobaltwing.content.Mission;
+import io.github.lionblaze55.cobaltwing.content.PaintJob;
 import io.github.lionblaze55.cobaltwing.core.V3;
 import io.github.lionblaze55.cobaltwing.game.Touches.Touch;
 import io.github.lionblaze55.cobaltwing.render.Planets;

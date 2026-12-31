@@ -1,5 +1,9 @@
 package io.github.lionblaze55.cobaltwing.core;
 
+import io.github.lionblaze55.cobaltwing.content.Difficulty;
+import io.github.lionblaze55.cobaltwing.content.Mission;
+import io.github.lionblaze55.cobaltwing.content.ShipClass;
+
 /** What a hit does, and who gets the credit. */
 public final class Damage {
     private final World world;

@@ -1,4 +1,4 @@
-package io.github.lionblaze55.cobaltwing.core;
+package io.github.lionblaze55.cobaltwing.content;
 
 /** The ships and what they can do. The first four are for people, the rest are the Hollow, flown only by the enemy. */
 public final class ShipClass {

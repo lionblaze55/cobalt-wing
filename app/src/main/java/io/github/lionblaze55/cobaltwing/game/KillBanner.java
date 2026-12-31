@@ -1,6 +1,6 @@
 package io.github.lionblaze55.cobaltwing.game;
 
-import io.github.lionblaze55.cobaltwing.core.Secondary;
+import io.github.lionblaze55.cobaltwing.content.Secondary;
 import io.github.lionblaze55.cobaltwing.render.Ui;
 
 /** Says what you just shot down, and counts kills in a row. */

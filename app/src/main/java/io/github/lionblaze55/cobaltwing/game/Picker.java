@@ -1,10 +1,10 @@
 package io.github.lionblaze55.cobaltwing.game;
 
-import io.github.lionblaze55.cobaltwing.core.Gun;
+import io.github.lionblaze55.cobaltwing.content.Gun;
+import io.github.lionblaze55.cobaltwing.content.PaintJob;
+import io.github.lionblaze55.cobaltwing.content.Secondary;
+import io.github.lionblaze55.cobaltwing.content.ShipModule;
 import io.github.lionblaze55.cobaltwing.core.Loadout;
-import io.github.lionblaze55.cobaltwing.core.PaintJob;
-import io.github.lionblaze55.cobaltwing.core.Secondary;
-import io.github.lionblaze55.cobaltwing.core.ShipModule;
 import io.github.lionblaze55.cobaltwing.render.Ui;
 import java.util.ArrayList;
 import java.util.List;

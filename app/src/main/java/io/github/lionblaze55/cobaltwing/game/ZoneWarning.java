@@ -1,6 +1,6 @@
 package io.github.lionblaze55.cobaltwing.game;
 
-import io.github.lionblaze55.cobaltwing.core.Mission;
+import io.github.lionblaze55.cobaltwing.content.Mission;
 import io.github.lionblaze55.cobaltwing.core.V3;
 import io.github.lionblaze55.cobaltwing.render.Ui;
 import io.github.lionblaze55.cobaltwing.sound.Sound;

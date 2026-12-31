@@ -1,5 +1,11 @@
 package io.github.lionblaze55.cobaltwing.core;
 
+import io.github.lionblaze55.cobaltwing.content.Gun;
+import io.github.lionblaze55.cobaltwing.content.Mission;
+import io.github.lionblaze55.cobaltwing.content.Secondary;
+import io.github.lionblaze55.cobaltwing.content.ShipClass;
+import io.github.lionblaze55.cobaltwing.content.ShipModule;
+
 /** Fills the arena before a match: rocks, stations, and what the mode or the mission calls for. */
 final class Builder {
     private final World world;

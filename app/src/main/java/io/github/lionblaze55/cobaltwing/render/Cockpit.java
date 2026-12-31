@@ -3,7 +3,7 @@ package io.github.lionblaze55.cobaltwing.render;
 import static io.github.lionblaze55.cobaltwing.render.Kit.c;
 import static io.github.lionblaze55.cobaltwing.render.Kit.s;
 
-import io.github.lionblaze55.cobaltwing.core.PaintJob;
+import io.github.lionblaze55.cobaltwing.content.PaintJob;
 
 /** The inside of the ship. */
 public final class Cockpit {

@@ -1,5 +1,10 @@
 package io.github.lionblaze55.cobaltwing.core;
 
+import io.github.lionblaze55.cobaltwing.content.Difficulty;
+import io.github.lionblaze55.cobaltwing.content.Gun;
+import io.github.lionblaze55.cobaltwing.content.Mission;
+import io.github.lionblaze55.cobaltwing.content.Secondary;
+
 /** AI pilot. It only touches a ship's Input, so bots obey the same flight model as players. */
 public final class Bot {
     private Bot() {}

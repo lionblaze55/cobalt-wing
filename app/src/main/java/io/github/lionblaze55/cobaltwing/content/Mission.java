@@ -1,4 +1,4 @@
-package io.github.lionblaze55.cobaltwing.core;
+package io.github.lionblaze55.cobaltwing.content;
 
 import java.util.Arrays;
 
@@ -227,64 +227,64 @@ public final class Mission {
     /** Radio hints spoken a few seconds apart. Used by the tutorials. */
     public String[] tips;
 
-    Mission(String name, String brief, String goal) {
+    public Mission(String name, String brief, String goal) {
         this.name = name;
         this.brief = brief;
         this.goal = goal;
     }
 
-    Mission in(int env) {
+    public Mission in(int env) {
         this.env = env;
         return this;
     }
 
-    Mission objective(int objective) {
+    public Mission objective(int objective) {
         this.objective = objective;
         return this;
     }
 
-    Mission wingmen(int n) {
+    public Mission wingmen(int n) {
         wingmen = n;
         return this;
     }
 
-    Mission wave(int drones, int raiders, int hunters) {
+    public Mission wave(int drones, int raiders, int hunters) {
         waves = Arrays.copyOf(waves, waves.length + 1);
         waves[waves.length - 1] = new int[] {drones, raiders, hunters};
         return this;
     }
 
-    Mission waves(int[]... waves) {
+    public Mission waves(int[]... waves) {
         this.waves = waves;
         return this;
     }
 
-    Mission transports(int n) {
+    public Mission transports(int n) {
         transports = n;
         return this;
     }
 
-    Mission generators(int n) {
+    public Mission generators(int n) {
         generators = n;
         return this;
     }
 
-    Mission turrets(int n) {
+    public Mission turrets(int n) {
         turrets = n;
         return this;
     }
 
-    Mission frigates(int n) {
+    public Mission frigates(int n) {
         frigates = n;
         return this;
     }
 
-    Mission capitals(int n) {
+    public Mission capitals(int n) {
         capitals = n;
         return this;
     }
 
-    Mission tips(String... tips) {
+    public Mission tips(String... tips) {
         this.tips = tips;
         return this;
     }

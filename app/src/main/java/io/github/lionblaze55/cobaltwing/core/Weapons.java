@@ -1,5 +1,9 @@
 package io.github.lionblaze55.cobaltwing.core;
 
+import io.github.lionblaze55.cobaltwing.content.Gun;
+import io.github.lionblaze55.cobaltwing.content.Secondary;
+import io.github.lionblaze55.cobaltwing.content.ShipClass;
+
 /** Guns and their heat, bolts and what they hit, and launching what hangs on the pylons. */
 public final class Weapons {
     /** How long an early press of the missile or roll button is remembered, in seconds. */

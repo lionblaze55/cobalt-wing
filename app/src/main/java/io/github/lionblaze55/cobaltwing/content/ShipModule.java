@@ -1,4 +1,4 @@
-package io.github.lionblaze55.cobaltwing.core;
+package io.github.lionblaze55.cobaltwing.content;
 
 /** What can be fitted into a ship's module slots. Stats works out what each of them does. */
 public record ShipModule(String name, String info) {

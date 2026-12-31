@@ -1,5 +1,10 @@
 package io.github.lionblaze55.cobaltwing.core;
 
+import io.github.lionblaze55.cobaltwing.content.Gun;
+import io.github.lionblaze55.cobaltwing.content.PaintJob;
+import io.github.lionblaze55.cobaltwing.content.Secondary;
+import io.github.lionblaze55.cobaltwing.content.ShipClass;
+import io.github.lionblaze55.cobaltwing.content.ShipModule;
 import java.util.Arrays;
 
 /** One saved ship: hull choice plus fitted equipment. */

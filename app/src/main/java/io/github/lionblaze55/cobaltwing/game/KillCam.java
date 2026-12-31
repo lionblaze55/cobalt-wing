@@ -1,8 +1,8 @@
 package io.github.lionblaze55.cobaltwing.game;
 
+import io.github.lionblaze55.cobaltwing.content.Env;
 import io.github.lionblaze55.cobaltwing.core.Body;
 import io.github.lionblaze55.cobaltwing.core.Daily;
-import io.github.lionblaze55.cobaltwing.core.Env;
 import io.github.lionblaze55.cobaltwing.core.Event;
 import io.github.lionblaze55.cobaltwing.core.Ship;
 import io.github.lionblaze55.cobaltwing.core.V3;

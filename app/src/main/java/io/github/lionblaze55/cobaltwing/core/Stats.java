@@ -1,5 +1,10 @@
 package io.github.lionblaze55.cobaltwing.core;
 
+import io.github.lionblaze55.cobaltwing.content.Perk;
+import io.github.lionblaze55.cobaltwing.content.Secondary;
+import io.github.lionblaze55.cobaltwing.content.ShipClass;
+import io.github.lionblaze55.cobaltwing.content.ShipModule;
+
 /** Flight stats computed from a loadout, the survival upgrades taken so far and the twist of the day. */
 public final class Stats {
     public float hull, shield, regen, speed, turn, roll, lockScale, blastScale, boostTime, boostRegen, evadeRegen;

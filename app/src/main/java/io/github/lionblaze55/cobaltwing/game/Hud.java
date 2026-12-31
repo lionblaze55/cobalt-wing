@@ -1,9 +1,9 @@
 package io.github.lionblaze55.cobaltwing.game;
 
+import io.github.lionblaze55.cobaltwing.content.Mission;
 import io.github.lionblaze55.cobaltwing.core.Body;
 import io.github.lionblaze55.cobaltwing.core.Duel;
 import io.github.lionblaze55.cobaltwing.core.Hill;
-import io.github.lionblaze55.cobaltwing.core.Mission;
 import io.github.lionblaze55.cobaltwing.core.World;
 import io.github.lionblaze55.cobaltwing.render.Ui;
 import java.util.ArrayList;

@@ -1,4 +1,4 @@
-package io.github.lionblaze55.cobaltwing.core;
+package io.github.lionblaze55.cobaltwing.content;
 
 /** Survival upgrades. Each can be taken max times. Stats works out what each of them does. */
 public record Perk(String name, String info, int max) {

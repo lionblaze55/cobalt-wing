@@ -3,7 +3,7 @@ package io.github.lionblaze55.cobaltwing.render;
 import static android.opengl.GLES30.GL_POINTS;
 import static android.opengl.GLES30.GL_TRIANGLES;
 
-import io.github.lionblaze55.cobaltwing.core.Env;
+import io.github.lionblaze55.cobaltwing.content.Env;
 import io.github.lionblaze55.cobaltwing.core.V3;
 import io.github.lionblaze55.cobaltwing.core.World;
 import java.util.ArrayList;

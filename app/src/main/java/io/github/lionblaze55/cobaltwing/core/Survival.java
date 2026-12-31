@@ -1,5 +1,7 @@
 package io.github.lionblaze55.cobaltwing.core;
 
+import io.github.lionblaze55.cobaltwing.content.Perk;
+import io.github.lionblaze55.cobaltwing.content.ShipClass;
 import java.util.Random;
 
 /** Co-op survival: waves without end, and an upgrade after each. */

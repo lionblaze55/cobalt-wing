@@ -1,5 +1,10 @@
 package io.github.lionblaze55.cobaltwing.core;
 
+import io.github.lionblaze55.cobaltwing.content.Difficulty;
+import io.github.lionblaze55.cobaltwing.content.Gun;
+import io.github.lionblaze55.cobaltwing.content.Secondary;
+import io.github.lionblaze55.cobaltwing.content.ShipClass;
+
 /** Puts ships into the arena, at the start, after a loss and wave by wave. */
 public final class Spawner {
     public static final String[] ACES = {"BANE", "HAVOC", "CINDER", "ARGUS", "JINX", "DUSK", "FLINT", "KNAVE"};

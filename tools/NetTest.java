@@ -1,3 +1,4 @@
+import io.github.lionblaze55.cobaltwing.content.*;
 import io.github.lionblaze55.cobaltwing.core.*;
 import io.github.lionblaze55.cobaltwing.core.Event;
 import io.github.lionblaze55.cobaltwing.core.Input;
