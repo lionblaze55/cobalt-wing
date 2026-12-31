@@ -143,6 +143,7 @@ public final class Damage {
         }
     }
 
+    /** Damage to anything that isn't a fighter. by is the ship it came from, or -1. */
     void hurtBody(Body o, float d, int by) {
         if (!o.destructible() || o.guarded) {
             return;
@@ -156,52 +157,64 @@ public final class Damage {
         credit(by, o.team, Math.min(d, o.hp));
         o.hp -= d;
         if (o.hp <= 0) {
-            o.alive = false;
-            o.hp = 0;
-            world.emit(Event.BOOM, -1, (int) Math.min(255, o.radius * 3), o.pos.x, o.pos.y, o.pos.z, 0, 0, 0);
-            world.emit(Event.KILL, by, World.BODY_ID + o.id, o.pos.x, o.pos.y, o.pos.z, 0, 0, 0);
-            Ship by0 = by >= 0 && by < world.ships.size() ? world.ships.get(by) : null;
-            if (by0 != null && by0.human && o.team != by0.team) {
-                world.points += o.kind == Body.TURRET ? 50 : 200;
+            wreck(o, by);
+        }
+    }
+
+    private void wreck(Body o, int by) {
+        o.alive = false;
+        o.hp = 0;
+        world.emit(Event.BOOM, -1, (int) Math.min(255, o.radius * 3), o.pos.x, o.pos.y, o.pos.z, 0, 0, 0);
+        world.emit(Event.KILL, by, World.BODY_ID + o.id, o.pos.x, o.pos.y, o.pos.z, 0, 0, 0);
+        Ship killer = by >= 0 && by < world.ships.size() ? world.ships.get(by) : null;
+        if (killer != null && killer.human && o.team != killer.team) {
+            world.points += o.kind == Body.TURRET ? 50 : 200;
+        }
+        if (o.kind == Body.REACTOR) {
+            Body ship = world.bodies.get(o.parent);
+            ship.dyingT = 6;
+            ship.dyingBy = by;
+        }
+        announce(o);
+        if (o.kind == Body.CORE) {
+            world.escapeT = 40;
+            world.comm("VARGA: Core is going critical. Get clear, 40 seconds!");
+        }
+        for (Missile m : world.missiles) {
+            if (m.target == World.BODY_ID + o.id) {
+                m.target = -1;
             }
-            if (o.kind == Body.ENGINE) {
-                int left = 0;
-                for (Body b : world.bodies) {
-                    if (b.parent == o.parent && b.kind == Body.ENGINE && b.alive) {
-                        left++;
-                    }
-                }
-                world.comm(
-                        left > 0
-                                ? "VARGA: Engine down. " + left + " to go."
-                                : "VARGA: She's dead in space and the shield is down. Hit the reactor, at the end of"
-                                        + " the trench!");
-            } else if (o.kind == Body.REACTOR) {
-                Body h = world.bodies.get(o.parent);
-                h.dyingT = 6;
-                h.dyingBy = by;
-                world.comm("VARGA: Reactor breach! She's going up. Get clear!");
-            } else if (o.kind == Body.TURRET && world.mission != null && world.mission.objective == Mission.CORE_RUN) {
-                int left = world.coreTurrets();
-                world.comm(
-                        left > 0
-                                ? "VARGA: Turret down. " + left + " to go."
-                                : "VARGA: The shield is down! Hit the core, on the roof of the citadel.");
-            } else if (world.authoritative && o.team == 1 && o.kind != Body.TURRET) {
-                world.comm("VARGA: " + o.name + " destroyed.");
-            }
-            if (world.authoritative && o.team == 0) {
-                world.comm("VARGA: We lost " + o.name + "!");
-            }
-            if (o.kind == Body.CORE) {
-                world.escapeT = 40;
-                world.comm("VARGA: Core is going critical. Get clear, 40 seconds!");
-            }
-            for (Missile m : world.missiles) {
-                if (m.target == World.BODY_ID + o.id) {
-                    m.target = -1;
+        }
+    }
+
+    /** What command has to say about something that was just destroyed. */
+    private void announce(Body o) {
+        boolean coreRun = world.mission != null && world.mission.objective == Mission.CORE_RUN;
+        if (o.kind == Body.ENGINE) {
+            int left = 0;
+            for (Body b : world.bodies) {
+                if (b.parent == o.parent && b.kind == Body.ENGINE && b.alive) {
+                    left++;
                 }
             }
+            world.comm(
+                    left > 0
+                            ? "VARGA: Engine down. " + left + " to go."
+                            : "VARGA: She's dead in space and the shield is down. Hit the reactor, at the end of"
+                                    + " the trench!");
+        } else if (o.kind == Body.REACTOR) {
+            world.comm("VARGA: Reactor breach! She's going up. Get clear!");
+        } else if (o.kind == Body.TURRET && coreRun) {
+            int left = world.coreTurrets();
+            world.comm(
+                    left > 0
+                            ? "VARGA: Turret down. " + left + " to go."
+                            : "VARGA: The shield is down! Hit the core, on the roof of the citadel.");
+        } else if (world.authoritative && o.team == 1 && o.kind != Body.TURRET) {
+            world.comm("VARGA: " + o.name + " destroyed.");
+        }
+        if (world.authoritative && o.team == 0) {
+            world.comm("VARGA: We lost " + o.name + "!");
         }
     }
 }

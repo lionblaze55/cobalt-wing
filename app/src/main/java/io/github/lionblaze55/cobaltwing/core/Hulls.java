@@ -192,102 +192,79 @@ public final class Hulls {
     public static float[] touch(float[][] solids, float x, float y, float z, float r) {
         float[] best = null;
         for (float[] b : solids) {
-            float nx, ny, nz, depth;
-            if (b.length == 7) {
-                float ax = b[3] - b[0], ay = b[4] - b[1], az = b[5] - b[2], px = x - b[0], py = y - b[1], pz = z - b[2];
-                float t = V3.clamp((px * ax + py * ay + pz * az) / (ax * ax + ay * ay + az * az), 0, 1);
-                nx = px - ax * t;
-                ny = py - ay * t;
-                nz = pz - az * t;
-                float d2 = nx * nx + ny * ny + nz * nz, sum = b[6] + r;
-                if (d2 >= sum * sum) {
-                    continue;
-                }
-                float d = (float) Math.sqrt(d2);
-                if (d > 1e-4f) {
-                    nx /= d;
-                    ny /= d;
-                    nz /= d;
-                } else {
-                    nx = 0;
-                    ny = 1;
-                    nz = 0;
-                }
-                depth = sum - d;
-            } else if (b.length == 3) {
-                float mid = (b[0] + b[1]) / 2, dy = y - mid, over = Math.abs(dy) - (b[1] - b[0]) / 2;
-                if (over >= r) {
-                    continue;
-                }
-                float side = -1e9f, sx = 1, sz = 0; // The wall it is closest to
-                for (int i = 0; i < 8; i++) {
-                    float d = x * WALL[i][0] + z * WALL[i][1];
-                    if (d > side) {
-                        side = d;
-                        sx = WALL[i][0];
-                        sz = WALL[i][1];
-                    }
-                }
-                side -= b[2];
-                if (side >= r) {
-                    continue;
-                }
-                float up = dy < 0 ? -1 : 1;
-                if (side > 0 && over > 0) {
-                    float d = (float) Math.sqrt(side * side + over * over);
-                    if (d >= r) {
-                        continue;
-                    }
-                    nx = sx * side / d;
-                    ny = up * over / d;
-                    nz = sz * side / d;
-                    depth = r - d;
-                } else if (side > over) {
-                    nx = sx;
-                    ny = 0;
-                    nz = sz;
-                    depth = r - side;
-                } else {
-                    nx = 0;
-                    ny = up;
-                    nz = 0;
-                    depth = r - over;
-                }
-            } else {
-                float dx = x - b[0], dy = y - b[1], dz = z - b[2];
-                float ex = dx - V3.clamp(dx, -b[3], b[3]),
-                        ey = dy - V3.clamp(dy, -b[4], b[4]),
-                        ez = dz - V3.clamp(dz, -b[5], b[5]),
-                        d2 = ex * ex + ey * ey + ez * ez;
-                if (d2 >= r * r) {
-                    continue;
-                }
-                if (d2 > 1e-6f) {
-                    float d = (float) Math.sqrt(d2);
-                    nx = ex / d;
-                    ny = ey / d;
-                    nz = ez / d;
-                    depth = r - d;
-                } else { // The middle is inside: leave by the nearest face.
-                    float px = b[3] - Math.abs(dx), py = b[4] - Math.abs(dy), pz = b[5] - Math.abs(dz);
-                    nx = ny = nz = 0;
-                    if (px <= py && px <= pz) {
-                        nx = dx < 0 ? -1 : 1;
-                        depth = px + r;
-                    } else if (py <= pz) {
-                        ny = dy < 0 ? -1 : 1;
-                        depth = py + r;
-                    } else {
-                        nz = dz < 0 ? -1 : 1;
-                        depth = pz + r;
-                    }
-                }
-            }
-            if (best == null || depth > best[3]) {
-                best = new float[] {nx, ny, nz, depth};
+            float[] t = switch (b.length) {
+                case 7 -> touchRod(b, x, y, z, r);
+                case 3 -> touchTier(b, x, y, z, r);
+                default -> touchBox(b, x, y, z, r);
+            };
+            if (t != null && (best == null || t[3] > best[3])) {
+                best = t;
             }
         }
         return best;
+    }
+
+    private static float[] touchRod(float[] b, float x, float y, float z, float r) {
+        float ax = b[3] - b[0], ay = b[4] - b[1], az = b[5] - b[2], px = x - b[0], py = y - b[1], pz = z - b[2];
+        float t = V3.clamp((px * ax + py * ay + pz * az) / (ax * ax + ay * ay + az * az), 0, 1);
+        float nx = px - ax * t, ny = py - ay * t, nz = pz - az * t;
+        float d2 = nx * nx + ny * ny + nz * nz, sum = b[6] + r;
+        if (d2 >= sum * sum) {
+            return null;
+        }
+        float d = (float) Math.sqrt(d2);
+        return d > 1e-4f ? new float[] {nx / d, ny / d, nz / d, sum - d} : new float[] {0, 1, 0, sum - d};
+    }
+
+    private static float[] touchTier(float[] b, float x, float y, float z, float r) {
+        // How far outside the floor or the roof, and outside the nearest wall. Below 0 is inside.
+        float mid = (b[0] + b[1]) / 2, dy = y - mid, over = Math.abs(dy) - (b[1] - b[0]) / 2;
+        if (over >= r) {
+            return null;
+        }
+        float side = -1e9f, sx = 1, sz = 0;
+        for (int i = 0; i < 8; i++) {
+            float d = x * WALL[i][0] + z * WALL[i][1];
+            if (d > side) {
+                side = d;
+                sx = WALL[i][0];
+                sz = WALL[i][1];
+            }
+        }
+        side -= b[2];
+        if (side >= r) {
+            return null;
+        }
+        float up = dy < 0 ? -1 : 1;
+        if (side > 0 && over > 0) { // Past the edge between wall and roof
+            float d = (float) Math.sqrt(side * side + over * over);
+            return d >= r ? null : new float[] {sx * side / d, up * over / d, sz * side / d, r - d};
+        }
+        return side > over ? new float[] {sx, 0, sz, r - side} : new float[] {0, up, 0, r - over};
+    }
+
+    private static float[] touchBox(float[] b, float x, float y, float z, float r) {
+        float dx = x - b[0], dy = y - b[1], dz = z - b[2];
+        float ex = dx - V3.clamp(dx, -b[3], b[3]),
+                ey = dy - V3.clamp(dy, -b[4], b[4]),
+                ez = dz - V3.clamp(dz, -b[5], b[5]),
+                d2 = ex * ex + ey * ey + ez * ez;
+        if (d2 >= r * r) {
+            return null;
+        }
+        if (d2 > 1e-6f) {
+            float d = (float) Math.sqrt(d2);
+            return new float[] {ex / d, ey / d, ez / d, r - d};
+        }
+        // The middle is inside: leave by the nearest face.
+        float px = b[3] - Math.abs(dx), py = b[4] - Math.abs(dy), pz = b[5] - Math.abs(dz);
+        if (px <= py && px <= pz) {
+            return new float[] {dx < 0 ? -1 : 1, 0, 0, px + r};
+        }
+        if (py <= pz) {
+            return new float[] {0, dy < 0 ? -1 : 1, 0, py + r};
+        }
+        return new float[] {0, 0, dz < 0 ? -1 : 1, pz + r};
     }
 
     private static final float[][] WALL = new float[8][2];

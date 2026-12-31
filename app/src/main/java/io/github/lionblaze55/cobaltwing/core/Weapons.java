@@ -17,6 +17,7 @@ public final class Weapons {
         this.world = world;
     }
 
+    /** Everything a living ship does besides flying, once every step. Only the host runs this. */
     void step(Ship s, float dt) {
         s.gunCd -= dt;
         s.missileCd -= dt;
@@ -40,70 +41,91 @@ public final class Weapons {
         // A press a moment too early, just before the lock closes or a roll comes back, is remembered and carried out.
         in.missileAsk = in.pressed(Input.MISSILE) ? 0 : in.missileAsk + dt;
         in.evadeAsk = in.pressed(Input.ROLL) ? 0 : in.evadeAsk + dt;
-        if (in.missileAsk < ASK || (s.bot && in.held(Input.MISSILE))) {
-            if (fireSecondary(s)) {
-                in.missileAsk = 9;
-            }
+        if ((in.missileAsk < ASK || s.bot && in.held(Input.MISSILE)) && fireSecondary(s)) {
+            in.missileAsk = 9;
         }
         if (in.pressed(Input.ORDER)) {
             world.orders.give(s);
         }
-        if (s.ammo < s.st.ammo) {
-            s.reload += dt;
-            if (s.reload >= reloadTime(s)) {
-                s.ammo++;
-                s.reload = 0;
-            }
-        } else {
-            s.reload = 0;
-        }
+        reload(s, dt);
         if (in.evadeAsk < ASK && s.evades > 0 && s.evadeCd <= 0) {
             in.evadeAsk = 9;
-            // A barrel roll toward the side being steered to. It shakes off missiles and anyone locking on.
-            s.evades--;
-            s.rolls++;
-            s.evadeCd = 1.1f;
-            s.rollT = World.ROLL_TIME;
-            s.rollDir = in.roll > .15f ? 1 : in.roll < -.15f ? -1 : -s.rollDir;
-            world.emit(Event.FLARE, s.id, s.rollDir > 0 ? 1 : 0, s.pos.x, s.pos.y, s.pos.z, 0, 0, 0);
-            for (Missile m : world.missiles) {
-                if (m.target == s.id) {
-                    m.target = -1;
-                    s.shaken++;
-                }
-            }
-            for (Ship o : world.ships) {
-                if (o.target == s.id) {
-                    o.lockT = 0;
-                }
-            }
-            world.targeting.calm(s, 1);
+            barrelRoll(s);
         }
-        if (s.evades < s.st.evades) {
-            s.evadeRegen += dt;
-            if (s.evadeRegen >= s.st.evadeRegen) {
-                s.evades++;
-                s.evadeRegen = 0;
-            }
-        } else {
-            s.evadeRegen = 0;
-        }
+        regainRolls(s, dt);
         if (s.streakT > 0) {
             s.streakT -= dt;
             if (s.streakT <= 0) {
                 s.streak = 0;
             }
         }
-        if (in.pressed(Input.CLOAK) && s.st.cloak && s.cloakCd <= 0) {
+        useModules(s);
+        if (world.cfg.mode == World.MODE_CTF) {
+            world.flags.ship(s);
+        }
+    }
+
+    /** Missiles that were used come back one at a time. */
+    private void reload(Ship s, float dt) {
+        if (s.ammo >= s.st.ammo) {
+            s.reload = 0;
+            return;
+        }
+        s.reload += dt;
+        if (s.reload >= reloadTime(s)) {
+            s.ammo++;
+            s.reload = 0;
+        }
+    }
+
+    /** A barrel roll toward the side being steered to. It shakes off missiles and anyone locking on. */
+    private void barrelRoll(Ship s) {
+        s.evades--;
+        s.rolls++;
+        s.evadeCd = 1.1f;
+        s.rollT = World.ROLL_TIME;
+        if (Math.abs(s.in.roll) > .15f) {
+            s.rollDir = s.in.roll > 0 ? 1 : -1;
+        } else {
+            s.rollDir = -s.rollDir; // Flying straight, they take turns.
+        }
+        world.emit(Event.FLARE, s.id, s.rollDir > 0 ? 1 : 0, s.pos.x, s.pos.y, s.pos.z, 0, 0, 0);
+        for (Missile m : world.missiles) {
+            if (m.target == s.id) {
+                m.target = -1;
+                s.shaken++;
+            }
+        }
+        for (Ship o : world.ships) {
+            if (o.target == s.id) {
+                o.lockT = 0;
+            }
+        }
+        world.targeting.calm(s, 1);
+    }
+
+    /** Rolls come back one at a time too. */
+    private void regainRolls(Ship s, float dt) {
+        if (s.evades >= s.st.evades) {
+            s.evadeRegen = 0;
+            return;
+        }
+        s.evadeRegen += dt;
+        if (s.evadeRegen >= s.st.evadeRegen) {
+            s.evades++;
+            s.evadeRegen = 0;
+        }
+    }
+
+    /** The cloak and the spare shield battery, on their buttons. */
+    private void useModules(Ship s) {
+        if (s.in.pressed(Input.CLOAK) && s.st.cloak && s.cloakCd <= 0) {
             s.cloakT = 6;
             s.cloakCd = 20;
         }
-        if (in.pressed(Input.BATTERY) && s.batteries > 0 && s.shield < s.st.shield) {
+        if (s.in.pressed(Input.BATTERY) && s.batteries > 0 && s.shield < s.st.shield) {
             s.batteries--;
             s.shield = s.st.shield;
-        }
-        if (world.cfg.mode == World.MODE_CTF) {
-            world.flags.ship(s);
         }
     }
 

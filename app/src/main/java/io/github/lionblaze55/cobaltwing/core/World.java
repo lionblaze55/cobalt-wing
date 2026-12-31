@@ -5,8 +5,6 @@ import io.github.lionblaze55.cobaltwing.content.Env;
 import io.github.lionblaze55.cobaltwing.content.Gun;
 import io.github.lionblaze55.cobaltwing.content.Mission;
 import java.util.ArrayList;
-import java.util.Collections;
-import java.util.Comparator;
 import java.util.Random;
 
 /**
@@ -156,64 +154,28 @@ public final class World {
                 list.add(s);
             }
         }
-        Collections.sort(list, new Comparator<Ship>() {
-            @Override
-            public int compare(Ship a, Ship b) {
-                if ((int) a.goals != (int) b.goals) {
-                    return (int) b.goals - (int) a.goals;
-                }
-                if (a.kills != b.kills) {
-                    return b.kills - a.kills;
-                }
-                if ((int) a.dealt != (int) b.dealt) {
-                    return (int) b.dealt - (int) a.dealt;
-                }
-                return a.deaths != b.deaths ? a.deaths - b.deaths : a.id - b.id;
+        list.sort((a, b) -> {
+            if ((int) a.goals != (int) b.goals) {
+                return (int) b.goals - (int) a.goals;
             }
+            if (a.kills != b.kills) {
+                return b.kills - a.kills;
+            }
+            if ((int) a.dealt != (int) b.dealt) {
+                return (int) b.dealt - (int) a.dealt;
+            }
+            return a.deaths != b.deaths ? a.deaths - b.deaths : a.id - b.id;
         });
         return list;
     }
 
+    /** Moves the whole match along by 1/60 second. The order matters: a client runs the same steps as the host. */
     public void step() {
         tick++;
         time += DT;
+        feelTheTurns();
         for (int i = 0; i < ships.size(); i++) {
-            Ship s = ships.get(i);
-            // A knock or a respawn is not a turn.
-            float jump = s.vel.dist(s.lastVel) / DT, k = .12f;
-            if (jump < 450) {
-                s.bend.x += ((s.vel.x - s.lastVel.x) / DT - s.bend.x) * k;
-                s.bend.y += ((s.vel.y - s.lastVel.y) / DT - s.bend.y) * k;
-                s.bend.z += ((s.vel.z - s.lastVel.z) / DT - s.bend.z) * k;
-            }
-            s.lastVel.set(s.vel);
-        }
-        for (int i = 0; i < ships.size(); i++) {
-            Ship s = ships.get(i);
-            if (!s.active) {
-                continue;
-            }
-            if (!s.alive) {
-                if (authoritative && s.respawnT > 0) {
-                    s.respawnT -= DT;
-                    if (s.respawnT <= 0 && s.lives != 0) {
-                        spawner.spawn(s, false);
-                    }
-                }
-                continue;
-            }
-            if (authoritative && s.bot) {
-                Bot.think(this, s, DT);
-            }
-            if (authoritative || s.human) {
-                flight.fly(s, DT);
-            }
-            if (authoritative) {
-                weapons.step(s, DT);
-            } else if (s.ventT > 0) {
-                s.ventT = Math.max(0, s.ventT - DT);
-            }
-            s.in.prev = s.in.buttons;
+            stepShip(ships.get(i));
         }
         if (authoritative) {
             collisions.ram();
@@ -231,22 +193,62 @@ public final class World {
         guidance.step();
         if (authoritative) {
             rules();
-        }
-        if (env.storm && authoritative) {
-            lightningT -= DT;
-            if (lightningT <= 0) {
-                lightningT = 3 + rng.nextFloat() * 6;
-                emit(
-                        Event.LIGHTNING,
-                        0,
-                        0,
-                        (rng.nextFloat() * 2 - 1) * env.arena,
-                        200,
-                        (rng.nextFloat() * 2 - 1) * env.arena,
-                        0,
-                        0,
-                        0);
+            if (env.storm) {
+                lightning();
             }
+        }
+    }
+
+    /** Works out how hard every ship is turning, smoothed. The aim leads by it. */
+    private void feelTheTurns() {
+        for (int i = 0; i < ships.size(); i++) {
+            Ship s = ships.get(i);
+            // A knock or a respawn is not a turn.
+            float jump = s.vel.dist(s.lastVel) / DT, k = .12f;
+            if (jump < 450) {
+                s.bend.x += ((s.vel.x - s.lastVel.x) / DT - s.bend.x) * k;
+                s.bend.y += ((s.vel.y - s.lastVel.y) / DT - s.bend.y) * k;
+                s.bend.z += ((s.vel.z - s.lastVel.z) / DT - s.bend.z) * k;
+            }
+            s.lastVel.set(s.vel);
+        }
+    }
+
+    /** One ship: its pilot decides, it flies, and its weapons do their work. Or it waits to come back. */
+    private void stepShip(Ship s) {
+        if (!s.active) {
+            return;
+        }
+        if (!s.alive) {
+            if (authoritative && s.respawnT > 0) {
+                s.respawnT -= DT;
+                if (s.respawnT <= 0 && s.lives != 0) {
+                    spawner.spawn(s, false);
+                }
+            }
+            return;
+        }
+        if (authoritative && s.bot) {
+            Bot.think(this, s, DT);
+        }
+        if (authoritative || s.human) {
+            flight.fly(s, DT);
+        }
+        if (authoritative) {
+            weapons.step(s, DT);
+        } else if (s.ventT > 0) {
+            s.ventT = Math.max(0, s.ventT - DT);
+        }
+        s.in.prev = s.in.buttons;
+    }
+
+    /** A flash somewhere in the ion storm every few seconds. */
+    private void lightning() {
+        lightningT -= DT;
+        if (lightningT <= 0) {
+            lightningT = 3 + rng.nextFloat() * 6;
+            float x = (rng.nextFloat() * 2 - 1) * env.arena, z = (rng.nextFloat() * 2 - 1) * env.arena;
+            emit(Event.LIGHTNING, 0, 0, x, 200, z, 0, 0, 0);
         }
     }
 
@@ -266,6 +268,7 @@ public final class World {
         return n;
     }
 
+    /** Everything that isn't a fighter: freighters, stations, turrets and the big ship. */
     private void stepBodies() {
         for (int i = 0; i < bodies.size(); i++) {
             Body b = bodies.get(i);
@@ -287,49 +290,60 @@ public final class World {
             if (b.parent < 0) {
                 b.pos.addScaled(b.vel, DT);
             }
-            if (!authoritative || (b.kind != Body.TURRET && b.kind != Body.FRIGATE)) {
-                continue;
+            if (authoritative && (b.kind == Body.TURRET || b.kind == Body.FRIGATE)) {
+                stepGun(b);
             }
-            b.cd -= DT;
-            if (b.cd > 0) {
-                continue;
-            }
-            boolean onHull = b.parent >= 0;
-            // Its crew has other problems.
-            if (onHull && bodies.get(b.parent).dyingT >= 0) {
-                continue;
-            }
-            V3 deck = onHull ? bodies.get(b.parent).rot.rot(0, b.local.y > 0 ? 1 : -1, 0) : null;
-            Ship best = null;
-            float bd = onHull ? 720 * 720 : 1100 * 1100;
-            for (int s = 0; s < ships.size(); s++) {
-                Ship o = ships.get(s);
-                if (!o.alive || o.team == b.team || o.cloaked()) {
-                    continue;
-                }
-                float d = o.pos.dist2(b.pos);
-                // It can't shoot through its own deck.
-                if (onHull && b.pos.aim(o.pos, deck) < -.08f) {
-                    continue;
-                }
-                if (d < bd) {
-                    bd = d;
-                    best = o;
-                }
-            }
-            if (best == null) {
-                b.cd = .6f;
-                continue;
-            }
-            b.cd = (b.kind == Body.FRIGATE ? .45f : onHull ? 1.5f + rng.nextFloat() * .5f : 1.05f)
-                    * (cfg.mode == MODE_CAMPAIGN ? 1.3f - cfg.difficulty * .15f : 1);
-            float sp = 430 * Flight.PACE;
-            V3 to = best.pos.plus(best.vel.times((float) Math.sqrt(bd) / sp));
-            V3 dir = to.minus(b.pos).norm();
-            dir = dir.plus(new V3(rng.nextFloat() - .5f, rng.nextFloat() - .5f, rng.nextFloat() - .5f).times(.05f))
-                    .norm();
-            weapons.shoot(b.pos.plus(dir.times(b.radius + 3)), dir.times(sp), 5, 3.7f, b.team, -1, 0);
         }
+    }
+
+    /** A turret or a frigate shoots at the closest enemy it can reach, over and over. */
+    private void stepGun(Body b) {
+        b.cd -= DT;
+        if (b.cd > 0) {
+            return;
+        }
+        boolean onHull = b.parent >= 0;
+        if (onHull && bodies.get(b.parent).dyingT >= 0) {
+            return; // Its crew has other problems.
+        }
+        Ship best = gunTarget(b, onHull);
+        if (best == null) {
+            b.cd = .6f;
+            return;
+        }
+        if (b.kind == Body.FRIGATE) {
+            b.cd = .45f;
+        } else {
+            b.cd = onHull ? 1.5f + rng.nextFloat() * .5f : 1.05f;
+        }
+        if (cfg.mode == MODE_CAMPAIGN) {
+            b.cd *= 1.3f - cfg.difficulty * .15f;
+        }
+        float speed = 430 * Flight.PACE, far = (float) Math.sqrt(best.pos.dist2(b.pos));
+        V3 dir = best.pos.plus(best.vel.times(far / speed)).minus(b.pos).norm();
+        // Not a perfect shot
+        V3 off = new V3(rng.nextFloat() - .5f, rng.nextFloat() - .5f, rng.nextFloat() - .5f);
+        dir = dir.plus(off.times(.05f)).norm();
+        weapons.shoot(b.pos.plus(dir.times(b.radius + 3)), dir.times(speed), 5, 3.7f, b.team, -1, 0);
+    }
+
+    /** The closest enemy in reach of a gun, or null. One on a hull can't shoot through its own deck. */
+    private Ship gunTarget(Body b, boolean onHull) {
+        V3 deck = onHull ? bodies.get(b.parent).rot.rot(0, b.local.y > 0 ? 1 : -1, 0) : null;
+        Ship best = null;
+        float reach = onHull ? 720 * 720 : 1100 * 1100;
+        for (int i = 0; i < ships.size(); i++) {
+            Ship o = ships.get(i);
+            if (!o.alive || o.team == b.team || o.cloaked() || onHull && b.pos.aim(o.pos, deck) < -.08f) {
+                continue;
+            }
+            float d = o.pos.dist2(b.pos);
+            if (d < reach) {
+                reach = d;
+                best = o;
+            }
+        }
+        return best;
     }
 
     private void rules() {
