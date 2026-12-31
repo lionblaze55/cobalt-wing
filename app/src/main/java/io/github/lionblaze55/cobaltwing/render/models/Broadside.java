@@ -10,11 +10,22 @@ import static io.github.lionblaze55.cobaltwing.render.models.Kit.seams;
  * The Broadside: a broad armored wedge under bent wings. Each wing carries two heavy cannons, one above the other, at
  * the bend.
  */
-final class Broadside {
-    private Broadside() {}
+final class Broadside extends ShipModel {
+    Broadside(Kit k, Palette c) {
+        super(k, c);
+    }
 
-    static void build(Kit k, Palette c) {
-        final float[] W = c.W, S = c.S, D = c.D, M = c.M, P = c.P, G = c.G, H = c.H, A = c.A;
+    @Override
+    void build() {
+        hull();
+        spine();
+        wings();
+        cannonsAndEngines();
+        keel();
+    }
+
+    /** The wedge, and the cockpit in it. */
+    private void hull() {
         k.shell(
                 0,
                 Kit.SLAB,
@@ -33,20 +44,18 @@ final class Broadside {
                         1.6f),
                 (x, y, z) -> {
                     if (on(z, -3.6f, -1, 1.6f)) {
-                        return D;
+                        return DARK;
                     }
                     if (z < -5.3f) {
-                        return P;
+                        return PAINT;
                     }
                     return switch (k.facet) {
-                        case -1, 0, 1 -> z > 1.6f && z < 2.4f ? P : W;
-                        case 2 -> D;
-                        default -> S;
+                        case -1, 0, 1 -> z > 1.6f && z < 2.4f ? PAINT : HULL;
+                        case 2 -> DARK;
+                        default -> SHADE;
                     };
                 });
-        Ships.canopy(
-                k,
-                c,
+        canopy(
                 new float[][] {
                     s(-5, .1f, .04f, .04f, .24f, 3),
                     s(-4.3f, .5f, .22f, .2f, .34f, 3),
@@ -56,8 +65,11 @@ final class Broadside {
                 },
                 -3.8f,
                 -2.7f);
-        // An armored spine with an intake at the front and slats along the top.
-        k.frontCap = D;
+    }
+
+    /** Armored, with an intake at the front and slats along the top. */
+    private void spine() {
+        k.frontCap = DARK;
         k.shell(
                 0,
                 Kit.BRICK,
@@ -66,26 +78,32 @@ final class Broadside {
                             h(-1.2f, .62f, .26f, .3f, .92f), h(3, .66f, .3f, .3f, .98f), h(4.4f, .36f, .12f, .2f, .86f)
                         },
                         -.9f),
-                (x, y, z) -> z < -.9f ? A : on(z, -.9f) ? D : k.facet == 0 ? W : M);
-        k.vents(0, 1.3f, -.4f, 2.8f, .4f, 7, 1, D);
-        k.bar(new float[] {.5f, 1.2f, 3.4f}, new float[] {.5f, 2.3f, 4.1f}, .03f, D);
-        // Wings rise to a bend, then drop to the tips.
-        Ships.lined(
-                k,
+                (x, y, z) -> z < -.9f ? MARK : on(z, -.9f) ? DARK : k.facet == 0 ? HULL : METAL);
+        k.vents(0, 1.3f, -.4f, 2.8f, .4f, 7, 1, DARK);
+        k.bar(new float[] {.5f, 1.2f, 3.4f}, new float[] {.5f, 2.3f, 4.1f}, .03f, DARK);
+    }
+
+    /** They rise to a bend, then drop to the tips. */
+    private void wings() {
+        lined(
                 new float[][] {
                     b(1.5f, .3f, -.9f, 3.9f, .2f),
                     b(3.5f, 1.3f, -.3f, 3.7f, .17f),
                     b(5.3f, .1f, 1, 3.8f, .09f),
                     b(6.4f, -.75f, 2, 4, .04f)
                 },
-                new float[][] {W, W, P},
-                G,
+                new float[][] {HULL, HULL, PAINT},
+                GLOW,
                 true,
                 .5f,
-                D);
+                DARK);
+    }
+
+    /** Two cannons in a housing at the bend of each wing, and an engine either side of the tail. */
+    private void cannonsAndEngines() {
         for (int e = -1; e <= 1; e += 2) {
             final float gx = e * 3.5f, gy = 1.3f;
-            k.frontCap = D;
+            k.frontCap = DARK;
             k.shell(
                     gx,
                     Kit.BRICK,
@@ -98,14 +116,15 @@ final class Broadside {
                             },
                             -.3f,
                             1.9f),
-                    (x, y, z) ->
-                            on(z, -.3f, 1.9f) ? D : z > -.3f && z < .5f ? P : k.facet == 0 || k.facet == 4 ? M : S);
-            k.gun(gx, gy + .34f, -5.8f, -1.4f, .11f, D, M, G);
-            k.gun(gx, gy - .34f, -5.8f, -1.4f, .11f, D, M, G);
-            k.box(gx, gy, -3.2f, .05f, .34f, .12f, D); // A brace between the barrels
+                    (x, y, z) -> on(z, -.3f, 1.9f)
+                            ? DARK
+                            : z > -.3f && z < .5f ? PAINT : k.facet == 0 || k.facet == 4 ? METAL : SHADE);
+            k.gun(gx, gy + .34f, -5.8f, -1.4f, .11f, DARK, METAL, GLOW);
+            k.gun(gx, gy - .34f, -5.8f, -1.4f, .11f, DARK, METAL, GLOW);
+            k.box(gx, gy, -3.2f, .05f, .34f, .12f, DARK); // A brace between the barrels
             // Spent heat glows out of the back
-            k.backCap = G;
-            k.tube(gx, gy, 3.3f, 3.5f, .2f, .2f, 8, D);
+            k.backCap = GLOW;
+            k.tube(gx, gy, 3.3f, 3.5f, .2f, .2f, 8, DARK);
             // Engines sit in housings either side of the tail.
             k.shell(
                     e * .9f,
@@ -113,14 +132,17 @@ final class Broadside {
                     new float[][] {
                         h(2.6f, .5f, .5f, .5f, .1f), h(3.4f, .74f, .7f, .66f, .1f), h(5.1f, .72f, .68f, .64f, .1f)
                     },
-                    (x, y, z) -> k.facet == 0 ? M : z > 4.4f ? H : D);
+                    (x, y, z) -> k.facet == 0 ? METAL : z > 4.4f ? HOT : DARK);
         }
-        // Keel
+    }
+
+    /** The fin below, and a sensor tray under the nose. */
+    private void keel() {
         k.blade(
                 new float[][] {b(0, -.5f, 1.2f, 4.6f, .12f), b(0, -1.9f, 3.3f, 5.1f, .04f)},
-                new float[][] {P},
+                new float[][] {PAINT},
                 null,
                 false);
-        k.box(0, -.52f, -2.6f, .5f, .08f, .9f, D); // Sensor tray under the nose
+        k.box(0, -.52f, -2.6f, .5f, .08f, .9f, DARK); // Sensor tray under the nose
     }
 }
