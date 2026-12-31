@@ -62,68 +62,25 @@ final class Loadouts extends Part {
     }
 
     // ---- The list ----
+    private static final float ROW_H = 38;
+
+    /** What the rows need to know about the ship: its saved loadout, the one it started from, and what can be done. */
+    private record State(Loadout l, Saved now, Saved from, boolean changed, boolean full) {}
+
     void list(Loadout l, float x, float y, float w) {
         Saved now = fitted(l), from = prefs.flown(l.ship);
-        boolean changed = now == null && (from != null || !l.isStandard()), full = full(l.ship);
-        float rh = 38, icon = w > 260 ? 30 : 25, side = 3 * (icon + 3) + 2, saveW = changed ? w > 260 ? 56 : 44 : 0;
+        State st = new State(l, now, from, now == null && (from != null || !l.isStandard()), full(l.ship));
         String hint = null;
         int n = 0;
         for (Saved s : new ArrayList<>(prefs.saved)) {
-            Loadout f = s.fit();
-            if (f.ship != l.ship) {
-                continue;
+            if (s.fit().ship == l.ship) {
+                String h = row(s, st, x, y, w);
+                hint = h != null ? h : hint;
+                y += ROW_H + 4;
+                n++;
             }
-            n++;
-            boolean edited = changed && s == from;
-            float room = w - side - saveW - 3, ix = x + w - side, iy = y + (rh - icon) / 2;
-            int color = s == now ? Ui.GREEN : edited ? Ui.AMBER : Ui.INK;
-            rowBack(x, y, w, rh, hovering(x, y, room, rh), color == Ui.INK ? Ui.COBALT : color);
-            float glow = s == lit ? 1 - (app.time - since) / .8f : 0;
-            if (glow > 0 && glow <= 1) {
-                ui.rect(x, y, w, rh, Ui.GREEN, .4f * glow);
-            }
-            String what = edited ? "CHANGED, NOT SAVED" : describe(f);
-            ui.text(s.name(), x + 11, y + 8, Ui.fit(s.name(), 9, room - 14), color, 1, 0);
-            ui.text(what, x + 11, y + 23, Ui.fit(what, 6.5f, room - 14), edited ? Ui.AMBER : Ui.DIM, 1, 0);
-            if (changed && button("SAVE", ix - saveW, iy, saveW - 3, icon, edited ? Ui.AMBER : Ui.COBALT, edited)) {
-                if (edited) {
-                    overwrite(s, l.copy());
-                } else {
-                    Loadout fit = l.copy();
-                    app.question.ask(
-                            "OVERWRITE " + s.name() + "?",
-                            "It becomes what is fitted now: " + describe(fit) + ".",
-                            "OVERWRITE",
-                            () -> overwrite(s, fit));
-                }
-            } else if (iconButton(Icon.RENAME, true, ix, iy, icon)) {
-                askName(s.name(), name -> rename(s, name));
-            } else if (iconButton(Icon.DUPLICATE, !full, ix + icon + 3, iy, icon)) {
-                duplicate(s, s == now);
-            } else if (iconButton(Icon.DELETE, true, ix + 2 * (icon + 3), iy, icon)) {
-                app.question.ask(
-                        "DELETE " + s.name() + "?",
-                        "The loadout is gone for good. What is fitted on the ship now stays.",
-                        "DELETE",
-                        () -> delete(s));
-            } else if (tappedIn(x, y, room, rh, true)) {
-                if (changed) {
-                    lost = l.copy();
-                    lostFrom = prefs.from[f.ship];
-                }
-                prefs.hangar[f.ship] = f.copy();
-                prefs.from[f.ship] = s.name();
-                tell(edited ? "CHANGES UNDONE." : s.name() + " FITTED.", s);
-            }
-            // Under a finger, an icon says what it does.
-            for (Icon i : Icon.values()) {
-                if (hovering(ix + i.ordinal() * (icon + 3), iy, icon, icon)) {
-                    hint = i + " " + s.name();
-                }
-            }
-            y += rh + 4;
         }
-        if (buttonIf(now == null && !full, "SAVE AS LOADOUT", x, y + 2, w, 34)) {
+        if (buttonIf(now == null && !st.full, "SAVE AS LOADOUT", x, y + 2, w, 34)) {
             Loadout fit = l.copy();
             askName(unused(l.ship, from != null ? from.name() : "LOADOUT 1"), name -> add(fit, name));
         }
@@ -134,24 +91,61 @@ final class Loadouts extends Part {
             lost = null;
             tell("YOUR CHANGES ARE BACK.", prefs.flown(l.ship));
         }
-        boolean told = app.time >= since && app.time - since < 2.5f;
-        String note = "Tap a loadout to fit it.";
-        if (hint != null) {
-            note = hint;
-        } else if (told) {
-            note = news;
-        } else if (undo) {
-            note = "The changes you had weren't saved.";
-        } else if (n == 0) {
-            note = "Keeps what is fitted now under a name.";
-        } else if (changed && from != null) {
-            note = "Save the changes, or tap " + from.name() + " to undo them.";
-        } else if (changed && full) {
-            note = "Full. Save over one, or delete one.";
+        boolean told = hint == null && app.time >= since && app.time - since < 2.5f;
+        String note = hint != null ? hint : told ? news : undo ? "The changes you had weren't saved." : advice(st, n);
+        float a = told || hint != null ? 1 : .7f;
+        ui.wrapped(note, x + 2, y + 44, undo ? w - 80 : w, 7, told ? Ui.GREEN : Ui.INK, a);
+    }
+
+    private static String advice(State st, int saved) {
+        if (saved == 0) {
+            return "Keeps what is fitted now under a name.";
         }
-        boolean green = told && hint == null;
-        ui.wrapped(
-                note, x + 2, y + 44, undo ? w - 80 : w, 7, green ? Ui.GREEN : Ui.INK, green || hint != null ? 1 : .7f);
+        if (st.changed && st.from != null) {
+            return "Save the changes, or tap " + st.from.name() + " to undo them.";
+        }
+        return st.changed && st.full ? "Full. Save over one, or delete one." : "Tap a loadout to fit it.";
+    }
+
+    /** One saved loadout and its buttons. Returns what the icon under a finger does, or null. */
+    private String row(Saved s, State st, float x, float y, float w) {
+        boolean wide = w > 260, edited = st.changed && s == st.from;
+        float icon = wide ? 30 : 25, step = icon + 3, saveW = st.changed ? wide ? 56 : 44 : 0;
+        float ix = x + w - 3 * step - 2, iy = y + (ROW_H - icon) / 2, room = ix - x - saveW - 3;
+        int color = s == st.now ? Ui.GREEN : edited ? Ui.AMBER : Ui.INK;
+        String what = edited ? "CHANGED, NOT SAVED" : describe(s.fit());
+        rowBack(x, y, w, ROW_H, hovering(x, y, room, ROW_H), color == Ui.INK ? Ui.COBALT : color);
+        float glow = s == lit ? 1 - (app.time - since) / .8f : 0;
+        if (glow > 0 && glow <= 1) {
+            ui.rect(x, y, w, ROW_H, Ui.GREEN, .4f * glow);
+        }
+        ui.text(s.name(), x + 11, y + 8, Ui.fit(s.name(), 9, room - 14), color, 1, 0);
+        ui.text(what, x + 11, y + 23, Ui.fit(what, 6.5f, room - 14), edited ? Ui.AMBER : Ui.DIM, 1, 0);
+        if (st.changed && button("SAVE", ix - saveW, iy, saveW - 3, icon, edited ? Ui.AMBER : Ui.COBALT, edited)) {
+            saveOver(s, st.l.copy(), edited);
+        }
+        if (iconButton(Icon.RENAME, true, ix, iy, icon)) {
+            askName(s.name(), name -> rename(s, name));
+        }
+        if (iconButton(Icon.DUPLICATE, !st.full, ix + step, iy, icon)) {
+            duplicate(s, s == st.now);
+        }
+        if (iconButton(Icon.DELETE, true, ix + 2 * step, iy, icon)) {
+            app.question.ask(
+                    "DELETE " + s.name() + "?",
+                    "The loadout is gone for good. What is fitted on the ship now stays.",
+                    "DELETE",
+                    () -> delete(s));
+        }
+        if (tappedIn(x, y, room, ROW_H, true)) {
+            fit(s, st);
+        }
+        for (Icon i : Icon.values()) {
+            if (hovering(ix + i.ordinal() * step, iy, icon, icon)) {
+                return i + " " + s.name();
+            }
+        }
+        return null;
     }
 
     private static String describe(Loadout l) {
@@ -166,6 +160,30 @@ final class Loadouts extends Part {
     }
 
     // ---- Changing them ----
+    private void fit(Saved s, State st) {
+        int ship = st.l.ship;
+        if (st.changed) {
+            lost = st.l.copy();
+            lostFrom = prefs.from[ship];
+        }
+        prefs.hangar[ship] = s.fit().copy();
+        prefs.from[ship] = s.name();
+        tell(st.changed && s == st.from ? "CHANGES UNDONE." : s.name() + " FITTED.", s);
+    }
+
+    /** own: the changes were made to this one, so there is nothing to ask. */
+    private void saveOver(Saved s, Loadout fit, boolean own) {
+        if (own) {
+            overwrite(s, fit);
+        } else {
+            app.question.ask(
+                    "OVERWRITE " + s.name() + "?",
+                    "It becomes what is fitted now: " + describe(fit) + ".",
+                    "OVERWRITE",
+                    () -> overwrite(s, fit));
+        }
+    }
+
     private void askName(String now, Consumer<String> done) {
         plat.promptText("Loadout name", now, s -> done.accept(Names.clean(s, now, MOST_LETTERS)));
     }

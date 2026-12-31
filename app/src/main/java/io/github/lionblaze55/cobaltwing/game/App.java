@@ -24,6 +24,7 @@ import java.io.IOException;
 import java.net.InetAddress;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Random;
 
 /** The game: which screen is up, the frame loop, and starting and ending matches. Runs entirely on the GL thread. */
 public final class App extends Part {
@@ -229,6 +230,10 @@ public final class App extends Part {
 
     public long debugDay = -1, debugSeed = -1; // Today, and the dice of a Bot Battle, unless they are below 0.
 
+    Random dice() {
+        return debugSeed >= 0 ? new Random(debugSeed) : new Random();
+    }
+
     /** Starts the same solo game over. */
     private void restart() {
         if (menus.inDaily) {
@@ -258,8 +263,7 @@ public final class App extends Part {
     }
 
     void startSkirmish() {
-        World w = new World(
-                setupScreen.botBattle().config(debugSeed >= 0 ? debugSeed : System.nanoTime() & 0xffff), true);
+        World w = new World(setupScreen.botBattle().config(dice().nextInt(0x10000)), true);
         beginMatch(w, w.ships.get(0));
     }
 
@@ -547,7 +551,7 @@ public final class App extends Part {
         map.mapPlaced = false;
         if (screen == Screen.LOBBY && net.host == null) {
             try {
-                net.host = new Host(prefs.callsign, prefs.hangar[prefs.currentShip], 0);
+                net.host = new Host(prefs.callsign, prefs.hangar[prefs.currentShip], 0, dice());
             } catch (IOException e) {
                 screen = Screen.LOCAL;
             }

@@ -65,7 +65,7 @@ final class Multiplayer extends Part {
 
     private void startHosting() {
         try {
-            host = new Host(prefs.callsign, prefs.hangar[prefs.currentShip], Protocol.GAME_PORT);
+            host = new Host(prefs.callsign, prefs.hangar[prefs.currentShip], Protocol.GAME_PORT, app.dice());
             joinError = "";
             plat.p2pStartHost();
             app.screen = App.Screen.LOBBY;
