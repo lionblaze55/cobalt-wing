@@ -10,6 +10,7 @@ import io.github.lionblaze55.cobaltwing.core.V3;
 import io.github.lionblaze55.cobaltwing.core.World;
 import io.github.lionblaze55.cobaltwing.render.Ui;
 import java.util.List;
+import java.util.Random;
 
 /**
  * Setting up a match: both sides on the left, the mode and arena on the right, and what can be done with the name that
@@ -36,7 +37,8 @@ final class SetupScreen extends Part {
     /** The Bot Battle as it was last set up, with the player's present name and ship. */
     MatchSetup botBattle() {
         if (bots == null) {
-            bots = new MatchSetup(prefs.callsign, prefs.hangar[prefs.currentShip], prefs.difficulty, 7);
+            Random dice = app.debugSeed >= 0 ? new Random(app.debugSeed) : new Random();
+            bots = new MatchSetup(prefs.callsign, prefs.hangar[prefs.currentShip], prefs.difficulty, 7, dice);
         }
         bots.own().name = prefs.callsign;
         bots.own().loadout = prefs.hangar[prefs.currentShip];

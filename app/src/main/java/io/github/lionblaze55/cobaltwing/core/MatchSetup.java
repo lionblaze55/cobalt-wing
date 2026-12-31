@@ -43,9 +43,10 @@ public final class MatchSetup {
 
     public final ArrayList<Seat> seats = new ArrayList<>();
     private int nextId;
-    private final Random dice = new Random();
+    private final Random dice;
 
-    public MatchSetup(String name, Loadout l, int difficulty, int bots) {
+    public MatchSetup(String name, Loadout l, int difficulty, int bots, Random dice) {
+        this.dice = dice;
         this.difficulty = difficulty;
         sit(name, 0, l, false, null);
         setBots(bots);

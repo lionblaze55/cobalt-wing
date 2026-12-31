@@ -184,6 +184,7 @@ public class ShotRec {
         GLES30.resourcesOnly = true;
         plat = new Fake();
         app = new App(plat);
+        app.debugSeed = 7; // The same pictures every time.
         app.surfaceCreated();
         app.surfaceChanged(W, H);
         for (int i = 0; i < 30; i++) {

@@ -52,7 +52,7 @@ public final class Host {
 
     public Host(String name, Loadout l, int port) throws IOException {
         hostName = Names.pilot(name);
-        setup = new MatchSetup(hostName, l, 1, 3);
+        setup = new MatchSetup(hostName, l, 1, 3, new Random());
         link = new Link(port);
         beacon = new Link(0);
         lobby.seed = new Random().nextLong() & 0xffffff;

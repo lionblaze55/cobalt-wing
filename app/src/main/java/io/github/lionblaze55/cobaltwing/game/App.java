@@ -233,7 +233,8 @@ public final class App extends Part {
         ui.end();
     }
 
-    public long debugDay = -1;
+    public long debugDay = -1, debugSeed = -1; // Today, and the dice of a Bot Battle, unless they are below 0.
+
     /** Starts the same solo game over. */
     private void restart() {
         if (menus.inDaily) {
@@ -263,7 +264,8 @@ public final class App extends Part {
     }
 
     void startSkirmish() {
-        World w = new World(setupScreen.botBattle().config(System.nanoTime() & 0xffff), true);
+        World w = new World(
+                setupScreen.botBattle().config(debugSeed >= 0 ? debugSeed : System.nanoTime() & 0xffff), true);
         beginMatch(w, w.ships.get(0));
     }
 
