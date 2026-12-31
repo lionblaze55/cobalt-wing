@@ -243,86 +243,83 @@ final class EndScreen extends Part {
 
     float endTime;
 
-    /** Everyone's match, best first. Columns the mode has no use for are left out. */
+    /** Everyone in the match, best first, with a remark about each. */
     private void leaderboard(float x, float y, float w, float h) {
         ArrayList<Ship> list = world.standings();
-        int mode = world.cfg.mode;
-        boolean shared = shared(), told = app.net.resultsIn();
-        String goal = mode == World.MODE_CTF ? "FLAGS" : mode == World.MODE_KOTH ? "HILL" : null;
-        float c = w < 470 ? 46 : 58, hs = c < 50 ? 6.6f : 7.5f, right = x + w - 8;
-        float again = right,
-                goalX = shared ? again - 62 : right,
-                streakX = goal != null ? goalX - c : goalX,
-                hitX = streakX - c,
-                dealtX = hitX - c,
-                lostX = dealtX - c,
-                killX = lostX - c;
-        ui.text("PILOT", x + 26, y, hs, Ui.DIM, 1, 0);
-        if (killX - x > 240 && h / Math.max(1, list.size()) > 21) {
-            ui.text("SHIP", x + 142, y, hs, Ui.DIM, 1, 0);
+        // From the right: the vote if there is one, what the mode is about, and the rest.
+        String goal = switch (world.cfg.mode) {
+            case World.MODE_CTF -> "FLAGS";
+            case World.MODE_KOTH -> "HILL";
+            default -> null;
+        };
+        float c = w < 470 ? 46 : 58, size = c < 50 ? 6.6f : 7.5f;
+        float vote = x + w - 8, goalX = shared() ? vote - 62 : vote, streak = goal != null ? goalX - c : goalX;
+        Columns at = new Columns(x, w, streak - 4 * c, streak - 3 * c, streak - 2 * c, streak - c, streak, goalX, vote);
+        ui.text("PILOT", x + 26, y, size, Ui.DIM, 1, 0);
+        if (at.wide() && h / Math.max(1, list.size()) > 21) {
+            ui.text("SHIP", x + 142, y, size, Ui.DIM, 1, 0);
         }
-        ui.text("KILLS", killX, y, hs, Ui.DIM, 1, 2);
-        ui.text("LOST", lostX, y, hs, Ui.DIM, 1, 2);
-        ui.text("DAMAGE", dealtX, y, hs, Ui.DIM, 1, 2);
-        ui.text("HITS", hitX, y, hs, Ui.DIM, 1, 2);
-        ui.text("STREAK", streakX, y, hs, Ui.DIM, 1, 2);
+        ui.text("KILLS", at.kills, y, size, Ui.DIM, 1, 2);
+        ui.text("LOST", at.lost, y, size, Ui.DIM, 1, 2);
+        ui.text("DAMAGE", at.damage, y, size, Ui.DIM, 1, 2);
+        ui.text("HITS", at.hits, y, size, Ui.DIM, 1, 2);
+        ui.text("STREAK", at.streak, y, size, Ui.DIM, 1, 2);
         if (goal != null) {
-            ui.text(goal, goalX, y, hs, Ui.DIM, 1, 2);
+            ui.text(goal, at.goal, y, size, Ui.DIM, 1, 2);
         }
-        if (shared) {
-            ui.text("REMATCH", again, y, hs, Ui.DIM, 1, 2);
+        if (shared()) {
+            ui.text("REMATCH", at.vote, y, size, Ui.DIM, 1, 2);
         }
-        y += 13;
-        h -= 13;
-        float rh = Math.min(30, h / Math.max(1, list.size())), size = Math.min(9.5f, rh * .64f);
+        float rh = Math.min(30, (h - 13) / Math.max(1, list.size()));
+        for (int i = 0; i < list.size(); i++) {
+            pilotRow(i + 1, list.get(i), at, y + 13 + i * rh, rh, goal != null);
+        }
+    }
+
+    /** The left edge and width of the leaderboard, and where the numbers of each column end. */
+    private record Columns(
+            float x, float w, float kills, float lost, float damage, float hits, float streak, float goal, float vote) {
+        /** Room for more than a name before the numbers start. */
+        boolean wide() {
+            return kills - x > 240;
+        }
+    }
+
+    private void pilotRow(int place, Ship s, Columns at, float y, float rh, boolean goals) {
         // Everyone's remark goes under their name, or beside it when the rows get too thin for that.
-        boolean under = rh >= 20;
-        int votes = app.net.votes();
-        for (int i = 0; i < list.size(); i++, y += rh) {
-            Ship s = list.get(i);
-            float ty = y + (rh - size) / 2 - .5f, ny = under ? y + rh * .14f : ty;
-            String remark = Remark.of(world, s);
-            int team = TEAM_COLOR[s.team], col = s == me ? Ui.AMBER : Ui.INK;
-            ui.rect(x, y, w, rh - 1.5f, s == me ? Ui.MINE : Ui.PANEL, .72f);
-            ui.rect(x, y, 2.5f, rh - 1.5f, team, 1);
-            ui.text("" + (i + 1), x + 18, ty, size, i == 0 ? Ui.AMBER : Ui.DIM, 1, 2);
-            ui.text(s.name, x + 26, ny, size, s == me ? Ui.AMBER : team, 1, 0);
-            if (under) {
-                ui.text(remark, x + 26, y + rh * .6f, Math.min(6.8f, rh * .27f), Ui.INK, .75f, 0);
+        boolean under = rh >= 20, told = app.net.resultsIn();
+        float x = at.x,
+                size = Math.min(9.5f, rh * .64f),
+                ty = y + (rh - size) / 2 - .5f,
+                ny = under ? y + rh * .14f : ty;
+        int team = TEAM_COLOR[s.team], col = s == me ? Ui.AMBER : Ui.INK;
+        ui.rect(x, y, at.w, rh - 1.5f, s == me ? Ui.MINE : Ui.PANEL, .72f);
+        ui.rect(x, y, 2.5f, rh - 1.5f, team, 1);
+        ui.text("" + place, x + 18, ty, size, place == 1 ? Ui.AMBER : Ui.DIM, 1, 2);
+        ui.text(s.name, x + 26, ny, size, s == me ? Ui.AMBER : team, 1, 0);
+        String remark = Remark.of(world, s);
+        if (under) {
+            ui.text(remark, x + 26, y + rh * .6f, Math.min(6.8f, rh * .27f), Ui.INK, .75f, 0);
+            if (at.wide()) {
+                ui.text(ShipClass.ALL[s.loadout.ship].name, x + 142, ny, size * .85f, Ui.DIM, 1, 0);
             }
-            if (killX - x > 240) {
-                if (under) {
-                    ui.text(ShipClass.ALL[s.loadout.ship].name, x + 142, ny, size * .85f, Ui.DIM, 1, 0);
-                } else {
-                    ui.text(remark, x + 116, ty, Math.min(6, size * .8f), Ui.INK, .75f, 0);
-                }
-            }
-            ui.text("" + s.kills, killX, ty, size, col, 1, 2);
-            ui.text("" + s.deaths, lostX, ty, size, col, 1, 2);
-            ui.text(told ? "" + Math.round(s.dealt) : "-", dealtX, ty, size, col, 1, 2);
-            ui.text(
-                    told && s.shots > 0 ? Math.min(100, Math.round(100f * s.hits / s.shots)) + "%" : "-",
-                    hitX,
-                    ty,
-                    size,
-                    col,
-                    1,
-                    2);
-            ui.text(told ? "" + s.bestStreak : "-", streakX, ty, size, col, 1, 2);
-            if (goal != null) {
-                ui.text(
-                        !told ? "-" : mode == World.MODE_KOTH ? clock(s.goals) : "" + (int) s.goals,
-                        goalX,
-                        ty,
-                        size,
-                        col,
-                        1,
-                        2);
-            }
-            if (shared && !(app.net.host != null ? s.bot : app.net.client.lobby.roster.get(s.id).bot)) {
-                boolean yes = (votes >> s.id & 1) != 0;
-                ui.text(yes ? "YES" : "-", again, ty, size, yes ? Ui.GREEN : Ui.DIM, 1, 2);
-            }
+        } else if (at.wide()) {
+            ui.text(remark, x + 116, ty, Math.min(6, size * .8f), Ui.INK, .75f, 0);
+        }
+        // A guest hears about all but the first two from the host, a moment after the end.
+        String hits = s.shots > 0 ? Math.min(100, Math.round(100f * s.hits / s.shots)) + "%" : "-";
+        ui.text("" + s.kills, at.kills, ty, size, col, 1, 2);
+        ui.text("" + s.deaths, at.lost, ty, size, col, 1, 2);
+        ui.text(told ? "" + Math.round(s.dealt) : "-", at.damage, ty, size, col, 1, 2);
+        ui.text(told ? hits : "-", at.hits, ty, size, col, 1, 2);
+        ui.text(told ? "" + s.bestStreak : "-", at.streak, ty, size, col, 1, 2);
+        if (goals) {
+            String n = world.cfg.mode == World.MODE_KOTH ? clock(s.goals) : "" + (int) s.goals;
+            ui.text(told ? n : "-", at.goal, ty, size, col, 1, 2);
+        }
+        if (shared() && !(app.net.host != null ? s.bot : app.net.client.lobby.roster.get(s.id).bot)) {
+            boolean yes = (app.net.votes() >> s.id & 1) != 0;
+            ui.text(yes ? "YES" : "-", at.vote, ty, size, yes ? Ui.GREEN : Ui.DIM, 1, 2);
         }
     }
 

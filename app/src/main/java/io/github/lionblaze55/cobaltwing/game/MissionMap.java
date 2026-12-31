@@ -48,18 +48,35 @@ final class MissionMap extends Part {
         return i == 0 ? "PRACTICE" : i < Mission.FIRST ? "TUTORIAL" : "MISSION " + (i - Mission.FIRST + 1);
     }
 
+    /** The map of the campaign: drag it along, tap a mission to read its briefing. */
     void campaign(boolean back) {
-        float W = ui.w, H = ui.h;
         if (!mapPlaced) { // Open on the first mission without a medal.
             int next = 1;
             while (next < prefs.medals.length - 1 && prefs.medals[next] > 0) {
                 next++;
             }
-            mapX = nodeX(next) - W / 2;
+            mapX = nodeX(next) - ui.w / 2;
             mapPlaced = true;
             mapTouch = -1;
         }
-        float tapX = -1, tapY = -1;
+        Touch tap = drag();
+        mapX = V3.clamp(mapX, 0, Math.max(0, MAP_W - ui.w));
+        worlds();
+        for (int i = 2; i + 1 < Mission.ALL.length; i++) {
+            ui.line(nodeX(i) - mapX, nodeY(i), nodeX(i + 1) - mapX, nodeY(i + 1), 1, Ui.COBALT, .35f);
+        }
+        for (int i = 0; i < Mission.ALL.length; i++) {
+            node(i, tap);
+        }
+        if (header("SELECT MISSION", back, App.Screen.TITLE)) {
+            mapPlaced = false;
+        }
+        headerNote("MEDAL POINTS " + PaintJob.medalPoints(prefs.medals) + "/" + PaintJob.MOST_POINTS, Ui.AMBER);
+        ui.text("DRAG TO EXPLORE", ui.w - edge(), ui.h - 18, 7, Ui.COBALT, 1, 2);
+    }
+
+    /** Moves the map with the finger. Returns that finger when it lifts without having moved much: a tap. */
+    private Touch drag() {
         boolean held = false;
         for (Touch t : touches) {
             held |= t.id == mapTouch;
@@ -67,6 +84,7 @@ final class MissionMap extends Part {
         if (!held) {
             mapTouch = -1;
         }
+        Touch tap = null;
         for (Touch t : touches) {
             if (t.fresh && t.y > 46 && mapTouch < 0) {
                 mapTouch = t.id;
@@ -74,63 +92,60 @@ final class MissionMap extends Part {
                 mapLastX = t.x;
                 mapLastY = t.y;
             }
-            if (t.id == mapTouch) {
-                float dx = t.x - mapLastX, dy = t.y - mapLastY;
-                mapX -= dx;
-                mapMoved += Math.abs(dx) + Math.abs(dy);
-                mapLastX = t.x;
-                mapLastY = t.y;
-                if (t.released) {
-                    mapTouch = -1;
-                    if (mapMoved < 10 && !t.taken) {
-                        tapX = t.x;
-                        tapY = t.y;
-                    }
+            if (t.id != mapTouch) {
+                continue;
+            }
+            float dx = t.x - mapLastX, dy = t.y - mapLastY;
+            mapX -= dx;
+            mapMoved += Math.abs(dx) + Math.abs(dy);
+            mapLastX = t.x;
+            mapLastY = t.y;
+            if (t.released) {
+                mapTouch = -1;
+                if (mapMoved < 10 && !t.taken) {
+                    tap = t;
                 }
             }
         }
-        mapX = V3.clamp(mapX, 0, Math.max(0, MAP_W - W));
-        // Worlds along the route, drawn behind the nodes: x, y, radius and which.
+        return tap;
+    }
+
+    /** The planets along the route. They have a shader of their own, so what was drawn before has to go out first. */
+    private void worlds() {
         ui.end();
         scene.planets.newFrame();
         for (float[] p : WORLDS) {
-            if (p[0] - mapX > -p[2] * 3 && p[0] - mapX < W + p[2] * 3) {
-                scene.planets.drawIcon(ui, (int) p[3], p[0] - mapX, mapY(p[1]), p[2], 1);
+            float x = p[0] - mapX, r = p[2];
+            if (x > -r * 3 && x < ui.w + r * 3) {
+                scene.planets.drawIcon(ui, (int) p[3], x, mapY(p[1]), r, 1);
             }
         }
         ui.begin();
-        for (int i = 2; i + 1 < Mission.ALL.length; i++) {
-            ui.line(nodeX(i) - mapX, nodeY(i), nodeX(i + 1) - mapX, nodeY(i + 1), 1, Ui.COBALT, .35f);
+    }
+
+    /** One mission: its label, its name on a plate, and the medal. */
+    private void node(int i, Touch tap) {
+        String name = Mission.ALL[i].name;
+        float w = Math.max(118, Ui.textW(name, 9) + 34), h = 26, x = nodeX(i) - mapX - w / 2, y = nodeY(i) - h / 2;
+        if (x > ui.w || x + w < 0) {
+            return;
         }
-        for (int i = 0; i < Mission.ALL.length; i++) {
-            String name = Mission.ALL[i].name;
-            float w = Math.max(118, Ui.textW(name, 9) + 34), h = 26, x = nodeX(i) - mapX - w / 2, y = nodeY(i) - h / 2;
-            if (x > W || x + w < 0) {
-                continue;
-            }
-            boolean press = mapTouch >= 0
-                    && mapMoved < 10
-                    && mapLastX >= x
-                    && mapLastX <= x + w
-                    && mapLastY >= y
-                    && mapLastY <= y + h;
-            ui.text(missionLabel(i), x + w / 2, y - 10, 6.5f, i < Mission.FIRST ? Ui.GREEN : Ui.DIM, 1, 1);
-            ui.plate(x, y, w, h, 7, press ? Ui.PRESSED : Ui.PANEL, .9f);
-            ui.plateLine(x, y, w, h, 7, 1, Ui.COBALT, press ? 1 : .75f);
-            ui.text(name, x + w / 2, y + h / 2 - 4.5f, 9, Ui.INK, 1, 1);
-            if (prefs.medals[i] > 0) {
-                ui.disc(x + w - 4, y + 2, 5, medalColor(prefs.medals[i]), 1);
-            }
-            if (tapX >= x && tapX <= x + w && tapY >= y && tapY <= y + h) {
-                synth.play(Sound.CLICK, TAP_VOL);
-                app.missionIdx = i;
-                app.screen = App.Screen.BRIEFING;
-            }
+        boolean press = mapTouch >= 0 && mapMoved < 10 && inside(mapLastX, mapLastY, x, y, w, h);
+        ui.text(missionLabel(i), x + w / 2, y - 10, 6.5f, i < Mission.FIRST ? Ui.GREEN : Ui.DIM, 1, 1);
+        ui.plate(x, y, w, h, 7, press ? Ui.PRESSED : Ui.PANEL, .9f);
+        ui.plateLine(x, y, w, h, 7, 1, Ui.COBALT, press ? 1 : .75f);
+        ui.text(name, x + w / 2, y + h / 2 - 4.5f, 9, Ui.INK, 1, 1);
+        if (prefs.medals[i] > 0) {
+            ui.disc(x + w - 4, y + 2, 5, medalColor(prefs.medals[i]), 1);
         }
-        if (header("SELECT MISSION", back, App.Screen.TITLE)) {
-            mapPlaced = false;
+        if (tap != null && inside(tap.x, tap.y, x, y, w, h)) {
+            synth.play(Sound.CLICK, TAP_VOL);
+            app.missionIdx = i;
+            app.screen = App.Screen.BRIEFING;
         }
-        headerNote("MEDAL POINTS " + PaintJob.medalPoints(prefs.medals) + "/" + PaintJob.MOST_POINTS, Ui.AMBER);
-        ui.text("DRAG TO EXPLORE", W - edge(), H - 18, 7, Ui.COBALT, 1, 2);
+    }
+
+    private static boolean inside(float px, float py, float x, float y, float w, float h) {
+        return px >= x && px <= x + w && py >= y && py <= y + h;
     }
 }

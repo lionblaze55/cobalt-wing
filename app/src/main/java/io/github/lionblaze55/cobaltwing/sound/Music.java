@@ -126,6 +126,7 @@ final class Music {
         }
     }
 
+    /** The next sixteenth of the piece: which instruments start a note, and which. */
     private void nextStep() {
         step++;
         if (step >= t.bars * 16) {
@@ -142,49 +143,62 @@ final class Music {
             }
             rootHz = hz(t.root[bar]);
         }
+        startBass(at(t.bass, bar, s), s);
+        startArp(at(t.arp, bar, s), s);
+        if (t.note[step] > 0) {
+            startMelody(t.note[step]);
+        }
+        startDrums(s);
+    }
 
-        char c = at(t.bass, bar, s);
-        if (c != '.') {
-            float f = hz(t.root[bar]);
-            if (c == 'R') {
-                f *= 2;
-            } else if (c == 'f') {
-                f *= 1.4983f;
-            } else if (c == 's') {
-                f *= 1.7818f;
-            } else if (c == 't') {
-                f *= t.third[bar];
-            }
-            bassHz = f;
-            bassEnv = (s & 7) == 0 ? 1 : .78f;
+    /** The letters are explained at the top of Score. */
+    private void startBass(char c, int s) {
+        if (c == '.') {
+            return;
         }
-        c = at(t.arp, bar, s);
-        if (c != '.') {
-            boolean high = c >= 'a';
-            arpHz = hz(t.pad[bar][(high ? c - 'a' : c - '0') & 3] + t.arpShift + (high ? 12 : 0));
-            arpEnv = (s & 3) == 0 ? 1 : .8f;
-            arpAtk = 0;
-            arpPan = 1 - arpPan;
+        bassHz = hz(t.root[bar])
+                * switch (c) {
+                    case 'R' -> 2;
+                    case 'f' -> 1.4983f;
+                    case 's' -> 1.7818f;
+                    case 't' -> t.third[bar];
+                    default -> 1;
+                };
+        bassEnv = (s & 7) == 0 ? 1 : .78f;
+    }
+
+    private void startArp(char c, int s) {
+        if (c == '.') {
+            return;
         }
-        int n = t.note[step];
-        if (n > 0) {
-            // Two bells take turns, so a note rings on under the next one.
-            int b = bellNext;
-            bellNext = 1 - bellNext;
-            bellHz[b] = hz(n + t.bellShift);
-            bellEnv[b] = 1;
-            bellP[b] = bellM[b] = 0;
-            bellAtk[b] = 0;
-            leadTo = hz(n + t.leadShift);
-            // Slides only between joined notes.
-            if (leadGate <= 0) {
-                leadHz = leadTo;
-            }
-            leadGate = t.len[step] * stepLen - Math.min(stepLen * .5f, 1800);
-            leadAge = 0;
-            leadFEnv = 1;
+        boolean high = c >= 'a';
+        arpHz = hz(t.pad[bar][(high ? c - 'a' : c - '0') & 3] + t.arpShift + (high ? 12 : 0));
+        arpEnv = (s & 3) == 0 ? 1 : .8f;
+        arpAtk = 0;
+        arpPan = 1 - arpPan;
+    }
+
+    /** The bells and the lead play the same tune. */
+    private void startMelody(int n) {
+        // Two bells take turns, so a note rings on under the next one.
+        int b = bellNext;
+        bellNext = 1 - bellNext;
+        bellHz[b] = hz(n + t.bellShift);
+        bellEnv[b] = 1;
+        bellP[b] = bellM[b] = 0;
+        bellAtk[b] = 0;
+        leadTo = hz(n + t.leadShift);
+        // Slides only between joined notes.
+        if (leadGate <= 0) {
+            leadHz = leadTo;
         }
-        c = at(t.kick, bar, s);
+        leadGate = t.len[step] * stepLen - Math.min(stepLen * .5f, 1800);
+        leadAge = 0;
+        leadFEnv = 1;
+    }
+
+    private void startDrums(int s) {
+        char c = at(t.kick, bar, s);
         if (c != '.') {
             kickEnv = c == 'x' ? 1 : .6f;
             kickP = 0;

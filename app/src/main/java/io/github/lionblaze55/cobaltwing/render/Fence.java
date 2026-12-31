@@ -8,6 +8,9 @@ import io.github.lionblaze55.cobaltwing.core.World;
 final class Fence {
     private static final float SHOWN_FROM = 480, CELL = 60;
 
+    /** The color of the wall that is being drawn. */
+    private float r, g, b;
+
     private final Scene scene;
 
     /** The ends of whatever line is being drawn. */
@@ -30,86 +33,76 @@ final class Fence {
         float[] lim = w.collisions.zone(), p = {me.pos.x, me.pos.y, me.pos.z};
         for (int axis = 0; axis < 3; axis++) {
             for (int sign = -1; sign <= 1; sign += 2) {
-                // The ground is the floor there.
-                if (axis == 1 && sign < 0 && w.env.ground) {
-                    continue;
-                }
-                float d = lim[axis] - sign * p[axis]; // How far the wall is. Negative once through it.
-                if (d > SHOWN_FROM) {
-                    continue;
-                }
-                float k = .18f + .72f * V3.clamp(1 - d / SHOWN_FROM, 0, 1), warn = V3.clamp(1 - d / 160, 0, 1);
-                float r = .15f + .95f * warn, g = .5f + .1f * warn, b = 1 - .88f * warn;
-                float hit = d < 60 ? V3.clamp(me.boundaryT * 2, 0, 1) : 0;
-                k += hit * .6f;
-                r += (1.5f - r) * hit;
-                g += (.25f - g) * hit;
-                b += (.16f - b) * hit;
-                int u = (axis + 1) % 3, v = (axis + 2) % 3;
-                float wall = sign * lim[axis], reach = CELL * 8;
-                float cu = (float) Math.floor(p[u] / CELL) * CELL, cv = (float) Math.floor(p[v] / CELL) * CELL;
-                float u0 = Math.max(-lim[u], p[u] - reach),
-                        u1 = Math.min(lim[u], p[u] + reach),
-                        v0 = Math.max(-lim[v], p[v] - reach),
-                        v1 = Math.min(lim[v], p[v] + reach);
-                for (int i = -8; i <= 9; i++) {
-                    float lu = cu + i * CELL, lv = cv + i * CELL;
-                    float su = k * Math.max(0, 1 - Math.abs(lu - p[u]) / reach),
-                            sv = k * Math.max(0, 1 - Math.abs(lv - p[v]) / reach);
-                    if (Math.abs(lu) <= lim[u] && su > .01f && v1 > v0) {
-                        scene.glow.beam(
-                                at(from, axis, wall, u, lu, v0),
-                                at(to, axis, wall, u, lu, v1),
-                                1.2f,
-                                r * su,
-                                g * su,
-                                b * su,
-                                1);
-                    }
-                    if (Math.abs(lv) <= lim[v] && sv > .01f && u1 > u0) {
-                        scene.glow.beam(
-                                at(from, axis, wall, v, lv, u0),
-                                at(to, axis, wall, v, lv, u1),
-                                1.2f,
-                                r * sv,
-                                g * sv,
-                                b * sv,
-                                1);
-                    }
-                }
-                float fine = V3.clamp(1 - d / 220, 0, 1) * .6f + hit * .4f, cell = CELL / 4, span = cell * 9;
-                if (fine <= .01f) {
-                    continue;
-                }
-                float fu = (float) Math.floor(p[u] / cell) * cell, fv = (float) Math.floor(p[v] / cell) * cell;
-                for (int i = -9; i <= 10; i++) { // A round patch of fine mesh right where the ship would hit.
-                    float lu = fu + i * cell,
-                            lv = fv + i * cell,
-                            hu = (float) Math.sqrt(Math.max(0, span * span - (lu - p[u]) * (lu - p[u]))),
-                            hv = (float) Math.sqrt(Math.max(0, span * span - (lv - p[v]) * (lv - p[v])));
-                    float su = fine * hu / span, sv = fine * hv / span;
-                    if (Math.abs(lu) <= lim[u] && su > .02f) {
-                        scene.glow.beam(
-                                at(from, axis, wall, u, lu, Math.max(-lim[v], p[v] - hu)),
-                                at(to, axis, wall, u, lu, Math.min(lim[v], p[v] + hu)),
-                                .5f,
-                                r * su,
-                                g * su,
-                                b * su,
-                                1);
-                    }
-                    if (Math.abs(lv) <= lim[v] && sv > .02f) {
-                        scene.glow.beam(
-                                at(from, axis, wall, v, lv, Math.max(-lim[u], p[u] - hv)),
-                                at(to, axis, wall, v, lv, Math.min(lim[u], p[u] + hv)),
-                                .5f,
-                                r * sv,
-                                g * sv,
-                                b * sv,
-                                1);
-                    }
+                boolean ground = axis == 1 && sign < 0 && w.env.ground; // It is the floor there.
+                float away = lim[axis] - sign * p[axis]; // Negative once through it.
+                if (!ground && away <= SHOWN_FROM) {
+                    wall(axis, sign * lim[axis], away, lim, p, me.boundaryT);
                 }
             }
+        }
+    }
+
+    /** One wall: big squares around where the ship is, and a fine mesh right where it would hit. */
+    private void wall(int axis, float at, float away, float[] lim, float[] p, float boundaryT) {
+        // Blue from afar and orange up close, and red for a moment after a bump.
+        float k = .18f + .72f * V3.clamp(1 - away / SHOWN_FROM, 0, 1), warn = V3.clamp(1 - away / 160, 0, 1);
+        float hit = away < 60 ? V3.clamp(boundaryT * 2, 0, 1) : 0;
+        r = .15f + .95f * warn;
+        g = .5f + .1f * warn;
+        b = 1 - .88f * warn;
+        k += hit * .6f;
+        r += (1.5f - r) * hit;
+        g += (.25f - g) * hit;
+        b += (.16f - b) * hit;
+        int u = (axis + 1) % 3, v = (axis + 2) % 3;
+        float reach = CELL * 8;
+        float cu = (float) Math.floor(p[u] / CELL) * CELL, cv = (float) Math.floor(p[v] / CELL) * CELL;
+        for (int i = -8; i <= 9; i++) {
+            float lu = cu + i * CELL, lv = cv + i * CELL;
+            line(axis, at, u, lu, v, reach, 1.2f, k * Math.max(0, 1 - Math.abs(lu - p[u]) / reach), .01f, lim, p);
+            line(axis, at, v, lv, u, reach, 1.2f, k * Math.max(0, 1 - Math.abs(lv - p[v]) / reach), .01f, lim, p);
+        }
+        float fine = V3.clamp(1 - away / 220, 0, 1) * .6f + hit * .4f, cell = CELL / 4, span = cell * 9;
+        if (fine <= .01f) {
+            return;
+        }
+        float fu = (float) Math.floor(p[u] / cell) * cell, fv = (float) Math.floor(p[v] / cell) * cell;
+        for (int i = -9; i <= 10; i++) { // A round patch
+            float lu = fu + i * cell,
+                    lv = fv + i * cell,
+                    hu = (float) Math.sqrt(Math.max(0, span * span - (lu - p[u]) * (lu - p[u]))),
+                    hv = (float) Math.sqrt(Math.max(0, span * span - (lv - p[v]) * (lv - p[v])));
+            line(axis, at, u, lu, v, hu, .5f, fine * hu / span, .02f, lim, p);
+            line(axis, at, v, lv, u, hv, .5f, fine * hv / span, .02f, lim, p);
+        }
+    }
+
+    /**
+     * One line of the mesh on the wall across axis: it stands at place on the axis u, and runs along v as far as half
+     * either side of the ship. Lines fainter than faint or outside the zone are left out.
+     */
+    private void line(
+            int axis,
+            float at,
+            int u,
+            float place,
+            int v,
+            float half,
+            float thick,
+            float k,
+            float faint,
+            float[] lim,
+            float[] p) {
+        float from = Math.max(-lim[v], p[v] - half), to = Math.min(lim[v], p[v] + half);
+        if (Math.abs(place) <= lim[u] && k > faint && to > from) {
+            scene.glow.beam(
+                    at(this.from, axis, at, u, place, from),
+                    at(this.to, axis, at, u, place, to),
+                    thick,
+                    r * k,
+                    g * k,
+                    b * k,
+                    1);
         }
     }
 

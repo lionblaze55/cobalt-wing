@@ -16,6 +16,62 @@ import java.util.Locale;
 
 /** The title, the briefing, the daily patrol and the page of instructions, and the scene behind every menu. */
 final class Menus extends Part {
+    /** The two columns of the instructions: a heading and its text. */
+    private static final String[][]
+            HOW_TO_FLY =
+                    {
+                        {
+                            "STEERING",
+                            "Turn the phone like a steering wheel. Tip the top edge toward you to climb. CENTER resets"
+                                    + " neutral. For a touch stick, see Settings."
+                        },
+                        {
+                            "INTERCEPTOR",
+                            "Bank left or right to turn. The horizon stays level. Pull right over the top to loop, and"
+                                    + " let go to roll level again."
+                        },
+                        {
+                            "FIGHTER",
+                            "Roll until the enemy is above you, then pull back. Harder, but turns tighter. Any ship can"
+                                    + " do both: tap the button at the top left to change."
+                        },
+                        {
+                            "WINGMEN",
+                            "Tap WING, top left, to have them attack your target, cover you or form up. Tap again for"
+                                    + " the next order."
+                        },
+                        {
+                            "SHIPS",
+                            "The line at the top shows how many ships you have left. Shooting an enemy down restores"
+                                    + " some shield, a missile and your boost."
+                        }
+                    },
+            HOW_TO_FIGHT =
+                    {
+                        {
+                            "GUNS",
+                            "Aim at the box ahead of the target. When it turns green, your shots bend toward it. Fire"
+                                + " in bursts: guns overheat. If they do, lift and tap GUN as the needle crosses the"
+                                + " green to reset them. You get one try."
+                        },
+                        {
+                            "MISSILES",
+                            "Keep a target in the ring until the brackets stop flashing and the missile button lights"
+                                    + " up, then fire. Torpedoes need no lock. Used missiles come back one at a time."
+                        },
+                        {
+                            "ROLL AND BOOST",
+                            "ROLL dodges to the side you are steering and shakes off missiles and locks. Blips and"
+                                + " ENEMY LOCKING mean you are in someone's sights: turn away. Turning hard with BOOST"
+                                + " can outrun a missile."
+                        },
+                        {
+                            "THROTTLE",
+                            "Slide on the gauge at the right edge. Slower turns tighter. Tap BOOST to keep it running,"
+                                    + " or hold it."
+                        }
+                    };
+
     Menus(App a) {
         super(a);
     }
@@ -141,84 +197,18 @@ final class Menus extends Part {
         if (header("HOW TO FLY", back, App.Screen.TITLE)) {
             return;
         }
+        float x = edge(), w = (ui.w - 2 * x - 24) / 2;
+        topics(HOW_TO_FLY, x, w);
+        topics(HOW_TO_FIGHT, x + w + 24, w);
+    }
+
+    /** A column of headings with a paragraph under each. */
+    private void topics(String[][] topics, float x, float w) {
         // Squatter phones need smaller print to fit it all.
-        float size = ui.w < 700 && ui.h < 400 ? 6.8f : 8;
-        float x = edge(), w = (ui.w - 2 * x - 24) / 2, y = 54;
-        y = topic(
-                "STEERING",
-                "Turn the phone like a steering wheel. Tip the top edge toward you to climb. CENTER resets"
-                        + " neutral. For a touch stick, see Settings.",
-                x,
-                y,
-                w,
-                size);
-        y = topic(
-                "INTERCEPTOR",
-                "Bank left or right to turn. The horizon stays level. Pull right over the top to loop, and let"
-                        + " go to roll level again.",
-                x,
-                y,
-                w,
-                size);
-        y = topic(
-                "FIGHTER",
-                "Roll until the enemy is above you, then pull back. Harder, but turns tighter. Any ship can"
-                        + " do both: tap the button at the top left to change.",
-                x,
-                y,
-                w,
-                size);
-        y = topic(
-                "WINGMEN",
-                "Tap WING, top left, to have them attack your target, cover you or form up. Tap again for the"
-                        + " next order.",
-                x,
-                y,
-                w,
-                size);
-        y = topic(
-                "SHIPS",
-                "The line at the top shows how many ships you have left. Shooting an enemy down restores some shield,"
-                        + " a missile and your boost.",
-                x,
-                y,
-                w,
-                size);
-        x += w + 24;
-        y = 54;
-        y = topic(
-                "GUNS",
-                "Aim at the box ahead of the target. When it turns green, your shots bend toward it. Fire in"
-                        + " bursts: guns overheat. If they do, lift and tap GUN as the needle crosses the green to"
-                        + " reset them. You get one try.",
-                x,
-                y,
-                w,
-                size);
-        y = topic(
-                "MISSILES",
-                "Keep a target in the ring until the brackets stop flashing and the missile button lights up,"
-                        + " then fire. Torpedoes need no lock. Used missiles come back one at a time.",
-                x,
-                y,
-                w,
-                size);
-        y = topic(
-                "ROLL AND BOOST",
-                "ROLL dodges to the side you are steering and shakes off missiles and locks. Blips and ENEMY"
-                        + " LOCKING mean you are in someone's sights: turn away. Turning hard with BOOST can"
-                        + " outrun a missile.",
-                x,
-                y,
-                w,
-                size);
-        y = topic(
-                "THROTTLE",
-                "Slide on the gauge at the right edge. Slower turns tighter. Tap BOOST to keep it running, or hold it.",
-                x,
-                y,
-                w,
-                size);
+        float size = ui.w < 700 && ui.h < 400 ? 6.8f : 8, y = 54;
+        for (String[] t : topics) {
+            y = topic(t[0], t[1], x, y, w, size);
+        }
     }
 
     /** A heading and what there is to say about it. Returns where the next one goes. */

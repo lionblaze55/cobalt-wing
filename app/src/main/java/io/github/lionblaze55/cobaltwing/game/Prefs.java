@@ -84,6 +84,12 @@ public final class Prefs {
         }
         Lines s = new Lines(text);
         boolean old = !s.has("save"); // From before the mission map and today's ships.
+        readSettings(s);
+        readProgress(s, old);
+        readShips(s, old);
+    }
+
+    private void readSettings(Lines s) {
         control = s.number("control", control, CTRL_TILT, CTRL_TOUCH);
         sensitivity = s.number("sens", sensitivity, .5f, 1.75f);
         stickSize = s.number("sticksize", stickSize, .5f, 2);
@@ -108,7 +114,9 @@ public final class Prefs {
         callsign = Names.pilot(s.get("name", callsign));
         named = s.on("named", false);
         difficulty = s.number("difficulty", difficulty, 0, 2);
-        currentShip = old ? ShipClass.TALON : s.number("ship", currentShip, 0, ShipClass.PLAYABLE - 1);
+    }
+
+    private void readProgress(Lines s, boolean old) {
         totalKills = s.number("kills", 0, 0, Integer.MAX_VALUE);
         awards = s.number("awards", 0, 0, Integer.MAX_VALUE);
         bestWave = s.number("bestwave", 0, 0, Integer.MAX_VALUE);
@@ -116,6 +124,14 @@ public final class Prefs {
         dailyDay = s.number("dailyday", 0, 0, Integer.MAX_VALUE);
         dailyBest = s.number("dailybest", 0, 0, Integer.MAX_VALUE);
         dailyStreak = s.number("dailystreak", 0, 0, Integer.MAX_VALUE);
+        for (int i = 0; i < medals.length; i++) {
+            medals[i] = s.number("medal" + (old ? oldPlace(i) : i), 0, 0, 3);
+        }
+    }
+
+    /** The ships as they are fitted, and the loadouts saved under a name. The medals have to be read by now. */
+    private void readShips(Lines s, boolean old) {
+        currentShip = old ? ShipClass.TALON : s.number("ship", currentShip, 0, ShipClass.PLAYABLE - 1);
         for (int i = 0; i < hangar.length && !old; i++) {
             if (s.has("load" + i)) {
                 try {
@@ -142,14 +158,11 @@ public final class Prefs {
         for (int i = 0; i < from.length; i++) {
             from[i] = Names.clean(s.get("from" + i, ""), "", 16);
         }
-        for (int i = 0; i < medals.length; i++) {
-            medals[i] = s.number("medal" + (old ? oldPlace(i) : i), 0, 0, 3);
-        }
         saved.forEach(o -> o.fit.fighter = false);
         for (Loadout l : hangar) {
             l.fighter = false;
             if (PaintJob.ALL[l.paint].points() > PaintJob.medalPoints(medals)) {
-                l.paint = 0;
+                l.paint = 0; // Not earned yet
             }
         }
     }

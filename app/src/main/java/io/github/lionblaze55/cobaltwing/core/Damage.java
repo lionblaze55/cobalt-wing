@@ -67,6 +67,7 @@ public final class Damage {
         }
     }
 
+    /** A ship is shot down. by is the ship that did it, or -1 or CRASH. */
     private void kill(Ship s, int by) {
         // The fight goes on behind the score sheet, but the score doesn't.
         boolean counts = world.state == World.RUNNING;
@@ -78,69 +79,76 @@ public final class Damage {
         s.hull = 0;
         s.shield = 0;
         world.emit(Event.BOOM, s.id, 40, s.pos.x, s.pos.y, s.pos.z, s.vel.x, s.vel.y, s.vel.z);
-        Event k = world.emit(
-                Event.KILL, Math.max(-1, by), s.id, s.pos.x, s.pos.y, s.pos.z, world.collisions.ramming ? 1 : 0, 0, 0);
-        k.a = Math.max(-1, by);
-        k.b = s.id;
+        int ram = world.collisions.ramming ? 1 : 0;
+        world.emit(Event.KILL, Math.max(-1, by), s.id, s.pos.x, s.pos.y, s.pos.z, ram, 0, 0);
         world.flags.drop(s);
-        Ship killer = by >= 0 && by < world.ships.size() ? world.ships.get(by) : null;
-        if (!counts) {
-            killer = null;
-        }
+        Ship killer = counts && by >= 0 && by < world.ships.size() ? world.ships.get(by) : null;
         if (by == CRASH && counts) {
             s.crashes++;
         }
         if (killer != null && killer.team != s.team) {
-            killer.kills++;
-            if (killer.id < s.downedBy.length) {
-                s.downedBy[killer.id]++;
-            }
-            if (world.collisions.ramming) {
-                killer.rams++;
-            }
-            world.lastKill = killer.id;
-            if (world.firstKill < 0) {
-                world.firstKill = killer.id;
-            }
-            if (killer.human) {
-                world.points +=
-                        (s.loadout.ship == ShipClass.HUNTER ? 200 : s.loadout.ship == ShipClass.RAIDER ? 150 : 100)
-                                + (s.ace ? 300 : 0);
-            }
-            if (world.cfg.mode == World.MODE_TDM) {
-                world.score[killer.team]++;
-            }
-            // A kill pays: shield back, a missile, a full boost tank. Kills in a row pay more.
-            killer.streak++;
-            killer.streakT = 10;
-            killer.bestStreak = Math.max(killer.bestStreak, ++killer.killsThisLife);
-            killer.shield = Math.min(
-                    killer.st.shield,
-                    killer.shield + killer.st.shield * Math.min(.65f, .25f + .1f * killer.streak + (s.ace ? .4f : 0)));
-            killer.ammo = Math.min(killer.st.ammo, killer.ammo + 1);
-            killer.fuel = 1;
-            if (s.ace && world.authoritative) {
-                world.comm("VARGA: Ace down. Good shooting.");
-            }
+            score(killer, s);
+            reward(killer, s);
         } else if (counts && killer == null && world.cfg.mode == World.MODE_TDM) {
             world.score[1 - s.team]++; // Crashes count for the other side.
         }
         if (s.lives > 0) {
             s.lives--;
         }
-        boolean respawns = world.cfg.mode == World.MODE_TDM
-                || world.cfg.mode == World.MODE_CTF
-                || world.cfg.mode == World.MODE_KOTH
-                || (world.cfg.mode == World.MODE_SURVIVAL && s.team == 0)
-                || (world.cfg.mode == World.MODE_CAMPAIGN && s.human && s.lives != 0);
-        if (respawns && s.lives != 0) {
-            s.respawnT = world.cfg.mode == World.MODE_SURVIVAL ? 7 : 4;
-        } else {
-            s.respawnT = 0;
+        s.respawnT = comesBack(s) ? (world.cfg.mode == World.MODE_SURVIVAL ? 7 : 4) : 0;
+    }
+
+    /** What the table after the match and the score keep of a kill. */
+    private void score(Ship killer, Ship s) {
+        killer.kills++;
+        if (killer.id < s.downedBy.length) {
+            s.downedBy[killer.id]++;
         }
-        if (s.lives == 0 && !s.bot) {
-            s.respawnT = 0;
+        if (world.collisions.ramming) {
+            killer.rams++;
         }
+        world.lastKill = killer.id;
+        if (world.firstKill < 0) {
+            world.firstKill = killer.id;
+        }
+        if (killer.human) {
+            world.points += switch (s.loadout.ship) {
+                case ShipClass.HUNTER -> 200;
+                case ShipClass.RAIDER -> 150;
+                default -> 100;
+            };
+            world.points += s.ace ? 300 : 0;
+        }
+        if (world.cfg.mode == World.MODE_TDM) {
+            world.score[killer.team]++;
+        }
+    }
+
+    /** A kill pays: shield back, a missile, a full boost tank. Kills in a row pay more. */
+    private void reward(Ship killer, Ship s) {
+        killer.streak++;
+        killer.streakT = 10;
+        killer.bestStreak = Math.max(killer.bestStreak, ++killer.killsThisLife);
+        float back = Math.min(.65f, .25f + .1f * killer.streak + (s.ace ? .4f : 0));
+        killer.shield = Math.min(killer.st.shield, killer.shield + killer.st.shield * back);
+        killer.ammo = Math.min(killer.st.ammo, killer.ammo + 1);
+        killer.fuel = 1;
+        if (s.ace && world.authoritative) {
+            world.comm("VARGA: Ace down. Good shooting.");
+        }
+    }
+
+    /** Whether a ship that was just shot down gets another. Lives below 0 never run out. */
+    private boolean comesBack(Ship s) {
+        if (s.lives == 0) {
+            return false;
+        }
+        return switch (world.cfg.mode) {
+            case World.MODE_TDM, World.MODE_CTF, World.MODE_KOTH -> true;
+            case World.MODE_SURVIVAL -> s.team == 0;
+            case World.MODE_CAMPAIGN -> s.human;
+            default -> false;
+        };
     }
 
     /** Damage to anything that isn't a fighter. by is the ship it came from, or -1. */
