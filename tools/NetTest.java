@@ -143,17 +143,23 @@ public class NetTest {
             this.delay = delay;
         }
 
+        /** Once a frame. It waits until what it passes on has arrived, so a busy computer adds no delay of its own. */
         void pump() throws Exception {
             now++;
+            int arrived = Link.testArrived.get();
             take(guestSide, true);
             take(hostSide, false);
             while (!waiting.isEmpty() && waiting.peek().due <= now) {
                 Late l = waiting.poll();
                 if (l.toHost) {
                     hostSide.send(new DatagramPacket(l.data, l.data.length, host));
-                } else if (guest != null) {
+                } else {
                     guestSide.send(new DatagramPacket(l.data, l.data.length, guest));
                 }
+                arrived++;
+            }
+            for (int i = 0; i < 1000 && Link.testArrived.get() < arrived; i++) {
+                Thread.sleep(1);
             }
         }
 

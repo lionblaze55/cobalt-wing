@@ -26,8 +26,8 @@ sh tools/check-apk.sh app/build/outputs/apk/release/app-release.apk    # what en
 - `Leftovers` finds methods and fields that nothing uses anymore.
 - `HullTest` compares every big model with the solids you collide with (`core/Hulls`). Run it after changing a model.
 - `SimTest` plays bot matches in every arena and mode, and the campaign with a bot pilot.
-- `NetTest` runs a host and two clients over real UDP, with and without lost packets. It depends on timing and
-  fails now and then on a busy computer. Run it again before you worry.
+- `NetTest` runs a host and two clients over real UDP, with and without lost packets. It runs in real time,
+  which a very busy computer can upset, so `verify.sh` gives it a second try.
 - `SmoothTest` checks that ships move evenly at 60, 90, 120 and 144 Hz.
 - `ControlTest` puts fingers on the real game's stick, buttons and gauge, and tilts and shakes a pretend phone.
 

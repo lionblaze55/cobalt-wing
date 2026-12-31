@@ -9,11 +9,15 @@ import java.nio.ByteBuffer;
 import java.util.Arrays;
 import java.util.Random;
 import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /** A UDP socket with a background reader. Packets are handled on the game thread. */
 public final class Link {
     /** Test hook: fraction of incoming packets to drop. */
     public static volatile float testDropRate = 0;
+
+    /** Test hook: how many packets all links have taken in so far. */
+    public static final AtomicInteger testArrived = new AtomicInteger();
 
     final DatagramSocket sock;
     final ConcurrentLinkedQueue<Packet> in = new ConcurrentLinkedQueue<>();
@@ -45,6 +49,7 @@ public final class Link {
                     in.poll();
                 }
                 in.add(new Packet(p.getSocketAddress(), ByteBuffer.wrap(Arrays.copyOf(p.getData(), p.getLength()))));
+                testArrived.incrementAndGet();
             } catch (IOException e) {
                 if (!open) {
                     return;
