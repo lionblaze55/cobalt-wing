@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Architecture · Cobalt Wing wiki</title>
+<meta name="description" content="A free, open-source space dogfighting game for Android: tilt or touch controls, a campaign, ship loadouts, and local multiplayer with no internet.">
+<meta name="theme-color" content="#020814">
+<meta property="og:title" content="Architecture · Cobalt Wing wiki">
+<meta property="og:description" content="A free, open-source space dogfighting game for Android: tilt or touch controls, a campaign, ship loadouts, and local multiplayer with no internet.">
+<meta name="twitter:card" content="summary_large_image">
+<meta property="og:image" content="https://lionblaze55.github.io/cobalt-wing/assets/shots/saturn.webp">
+<link rel="icon" href="../assets/favicon.png" type="image/png">
+<link rel="stylesheet" href="../assets/style.css">
+
+</head>
+<body>
+<header class="top">
+  <div class="wrap top-row">
+    <a class="brand" href="../index.html"><img src="../assets/icon.png" alt="" width="28" height="28"><span class="gt"><span class="vh">Cobalt Wing</span><svg viewBox="0 0 31.6 6" style="width:5.267em" aria-hidden="true"><path d="M4 1L3 0L1 0L0 1L0 5L1 6L3 6L4 5M6.52 0L8.52 0L9.52 1L9.52 5L8.52 6L6.52 6L5.52 5L5.52 1L6.52 0M11.04 0L11.04 6M11.04 0L14.04 0L15.04 1L15.04 2L14.04 3L11.04 3M14.04 3L15.04 4L15.04 5L14.04 6L11.04 6L11.04 6M16.56 6L16.56 2L18.56 0L20.56 2L20.56 6M16.56 3L20.56 3M22.08 0L22.08 6L26.08 6M27.6 0L31.6 0M29.6 0L29.6 6"/></svg><svg viewBox="0 0 20.56 6" style="width:3.427em" aria-hidden="true"><path d="M0 0L1 6L2 3L3 6L4 0M6.52 0L8.52 0M7.52 0L7.52 6M6.52 6L8.52 6M11.04 6L11.04 0L15.04 6L15.04 0M20.56 1L19.56 0L17.56 0L16.56 1L16.56 5L17.56 6L19.56 6L20.56 5L20.56 3L18.56 3"/></svg></span></a>
+    <nav class="top-nav" aria-label="Main">
+      <a href="../index.html#features"><span class="gt"><span class="vh">Features</span><svg viewBox="0 0 42.64 6" style="width:7.107em" aria-hidden="true"><path d="M4 0L0 0L0 6M0 3L3 3M9.52 0L5.52 0L5.52 6L9.52 6M5.52 3L8.52 3M11.04 6L11.04 2L13.04 0L15.04 2L15.04 6M11.04 3L15.04 3M16.56 0L20.56 0M18.56 0L18.56 6M22.08 0L22.08 5L23.08 6L25.08 6L26.08 5L26.08 0M27.6 6L27.6 0L30.6 0L31.6 1L31.6 2L30.6 3L27.6 3M29.6 3L31.6 6M37.12 0L33.12 0L33.12 6L37.12 6M33.12 3L36.12 3M42.64 1L41.64 0L39.64 0L38.64 1L38.64 2L39.64 3L41.64 3L42.64 4L42.64 5L41.64 6L39.64 6L38.64 5"/></svg></span></a>
+      <a href="../wiki/index.html" aria-current="page"><span class="gt"><span class="vh">Wiki</span><svg viewBox="0 0 20.56 6" style="width:3.427em" aria-hidden="true"><path d="M0 0L1 6L2 3L3 6L4 0M6.52 0L8.52 0M7.52 0L7.52 6M6.52 6L8.52 6M11.04 0L11.04 6M15.04 0L11.04 3M11.04 3L15.04 6M17.56 0L19.56 0M18.56 0L18.56 6M17.56 6L19.56 6"/></svg></span></a>
+      <a href="../changelog.html"><span class="gt"><span class="vh">Changelog</span><svg viewBox="0 0 48.16 6" style="width:8.027em" aria-hidden="true"><path d="M4 1L3 0L1 0L0 1L0 5L1 6L3 6L4 5M5.52 0L5.52 6M9.52 0L9.52 6M5.52 3L9.52 3M11.04 6L11.04 2L13.04 0L15.04 2L15.04 6M11.04 3L15.04 3M16.56 6L16.56 0L20.56 6L20.56 0M26.08 1L25.08 0L23.08 0L22.08 1L22.08 5L23.08 6L25.08 6L26.08 5L26.08 3L24.08 3M31.6 0L27.6 0L27.6 6L31.6 6M27.6 3L30.6 3M33.12 0L33.12 6L37.12 6M39.64 0L41.64 0L42.64 1L42.64 5L41.64 6L39.64 6L38.64 5L38.64 1L39.64 0M48.16 1L47.16 0L45.16 0L44.16 1L44.16 5L45.16 6L47.16 6L48.16 5L48.16 3L46.16 3"/></svg></span></a>
+      <a href="../download.html"><span class="gt"><span class="vh">Download</span><svg viewBox="0 0 42.64 6" style="width:7.107em" aria-hidden="true"><path d="M0 0L3 0L4 1L4 5L3 6L0 6L0 0M6.52 0L8.52 0L9.52 1L9.52 5L8.52 6L6.52 6L5.52 5L5.52 1L6.52 0M11.04 0L12.04 6L13.04 3L14.04 6L15.04 0M16.56 6L16.56 0L20.56 6L20.56 0M22.08 0L22.08 6L26.08 6M28.6 0L30.6 0L31.6 1L31.6 5L30.6 6L28.6 6L27.6 5L27.6 1L28.6 0M33.12 6L33.12 2L35.12 0L37.12 2L37.12 6M33.12 3L37.12 3M38.64 0L41.64 0L42.64 1L42.64 5L41.64 6L38.64 6L38.64 0"/></svg></span></a>
+      <a class="gh" href="https://github.com/lionblaze55/cobalt-wing" aria-label="Source code on GitHub"><svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg></a>
+    </nav>
+  </div>
+</header>
+<main>
+
+<div class="wrap wiki">
+  <nav class="wiki-nav" aria-label="Wiki pages">
+    <p class="eyebrow"><span class="gt"><span class="vh">Wiki</span><svg viewBox="0 0 20.56 6" style="width:3.427em" aria-hidden="true"><path d="M0 0L1 6L2 3L3 6L4 0M6.52 0L8.52 0M7.52 0L7.52 6M6.52 6L8.52 6M11.04 0L11.04 6M15.04 0L11.04 3M11.04 3L15.04 6M17.56 0L19.56 0M18.56 0L18.56 6M17.56 6L19.56 6"/></svg></span></p>
+    <a href="index.html">Overview</a>
+<a href="Getting-started.html">Getting started</a>
+<a href="Controls.html">Controls</a>
+<a href="Ships-and-loadouts.html">Ships and loadouts</a>
+<a href="Campaign.html">Campaign</a>
+<a href="Multiplayer.html">Multiplayer</a>
+<a href="Settings-and-updates.html">Settings and updates</a>
+<a href="Troubleshooting.html">Troubleshooting</a>
+<a href="Finding-your-way.html">Finding your way in the code</a>
+<a href="Architecture.html" aria-current="page">Architecture</a>
+<a href="Building-and-testing.html">Building and testing</a>
+<a href="Releasing.html">Releasing</a>
+<a href="Upkeep.html">Upkeep</a>
+  </nav>
+  <article class="prose">
+    <h1 id="architecture"><span class="gt"><span class="vh">Architecture</span><svg viewBox="0 0 64.72 6" style="width:10.787em" aria-hidden="true"><path d="M0 6L0 2L2 0L4 2L4 6M0 3L4 3M5.52 6L5.52 0L8.52 0L9.52 1L9.52 2L8.52 3L5.52 3M7.52 3L9.52 6M15.04 1L14.04 0L12.04 0L11.04 1L11.04 5L12.04 6L14.04 6L15.04 5M16.56 0L16.56 6M20.56 0L20.56 6M16.56 3L20.56 3M23.08 0L25.08 0M24.08 0L24.08 6M23.08 6L25.08 6M27.6 0L31.6 0M29.6 0L29.6 6M37.12 0L33.12 0L33.12 6L37.12 6M33.12 3L36.12 3M42.64 1L41.64 0L39.64 0L38.64 1L38.64 5L39.64 6L41.64 6L42.64 5M44.16 0L48.16 0M46.16 0L46.16 6M49.68 0L49.68 5L50.68 6L52.68 6L53.68 5L53.68 0M55.2 6L55.2 0L58.2 0L59.2 1L59.2 2L58.2 3L55.2 3M57.2 3L59.2 6M64.72 0L60.72 0L60.72 6L64.72 6M60.72 3L63.72 3"/></svg></span></h1>
+<p>To find the file for something you want to change, see <a href="Finding-your-way.html">Finding your way in the code</a>.</p>
+<p>The game is plain Java 21 on the Android framework, with no libraries. All ships, sound and music are made by code, so
+there are no art files to manage.</p>
+<h2 id="packages">Packages<a class="headerlink" href="#packages" title="Permanent link">#</a></h2>
+<p>Everything is under <code>app/src/main/java/io/github/lionblaze55/cobaltwing</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Package</th>
+<th>What's in it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>content</code></td>
+<td>The tables: <code>ShipClass</code>, <code>Gun</code>, <code>Secondary</code>, <code>ShipModule</code>, <code>Perk</code>, <code>PaintJob</code>, <code>Env</code>, <code>Mission</code> and <code>Difficulty</code>. Most tuning happens here.</td>
+</tr>
+<tr>
+<td><code>core</code></td>
+<td>The rules. <code>World</code> is a match, and hands the work to one class per topic (below). <code>Bot</code> flies. <code>Daily</code> is the mission of the day, and <code>MatchSetup</code> says who flies on which side.</td>
+</tr>
+<tr>
+<td><code>net</code></td>
+<td>Multiplayer: <code>Host</code>, <code>Client</code>, <code>Discovery</code>, and what they send each other (<code>Protocol</code>, <code>Lobby</code>, <code>Snapshot</code>, <code>Link</code>).</td>
+</tr>
+<tr>
+<td><code>sound</code></td>
+<td><code>Synth</code> mixes, <code>Sound</code> lists the effects, <code>Score</code> holds the music as text and <code>Music</code> plays it.</td>
+</tr>
+<tr>
+<td><code>render</code></td>
+<td>OpenGL ES 3. <code>Scene</code> draws the world with the help of <code>Camera</code>, <code>LitShader</code>, <code>Glow</code>, <code>Particles</code>, <code>Fence</code> and <code>DreadnoughtView</code>. <code>Planets</code> paints each planet once into a texture. <code>Ui</code> draws the menus and the line font.</td>
+</tr>
+<tr>
+<td><code>render.models</code></td>
+<td>What things look like. Each fighter is a <code>ShipModel</code> in a file of its own, and so is each of the big ones (<code>Freighter</code>, <code>Frigate</code>, <code>Fortress</code>, <code>Generator</code>, <code>Yard</code>, <code>Capital</code>). All are built with the parts in <code>Kit</code>.</td>
+</tr>
+<tr>
+<td><code>game</code></td>
+<td>The screens, the flight display and the controls. See below.</td>
+</tr>
+<tr>
+<td><code>android</code></td>
+<td><code>MainActivity</code> is the window and passes on what the game asks for. <code>MotionSensor</code>, <code>SoundOutput</code>, <code>RefreshRate</code>, <code>FilePicker</code> and <code>WifiDirect</code> each do one job for it. The updater is <code>Releases</code>, which talks to GitHub, and <code>Installer</code>, which hands the APK to Android.</td>
+</tr>
+</tbody>
+</table>
+<p>The shaders are files in <code>app/src/main/resources/shaders</code>. The sound effects are rendered when the app is built, by the
+recipes in <code>tools/sounds</code>.</p>
+<p>Everything but <code>android</code> also runs on a desktop JVM, which is how the tests and screenshots work.</p>
+<h2 id="the-world">The world<a class="headerlink" href="#the-world" title="Permanent link">#</a></h2>
+<p>Each part of a match keeps its own rules and its own state:</p>
+<table>
+<thead>
+<tr>
+<th>Class</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Builder</code>, <code>Spawner</code></td>
+<td>Fill the arena before the match, and bring ships into it.</td>
+</tr>
+<tr>
+<td><code>Flight</code>, <code>Collisions</code></td>
+<td>How ships fly, and what they fly into.</td>
+</tr>
+<tr>
+<td><code>Targeting</code>, <code>Weapons</code>, <code>Guidance</code>, <code>Damage</code></td>
+<td>Locks and aim, guns and launching, missiles on their way, and what a hit does.</td>
+</tr>
+<tr>
+<td><code>Remark</code></td>
+<td>The line about each pilot in the table after a match.</td>
+</tr>
+<tr>
+<td><code>Dreadnought</code>, <code>Orders</code></td>
+<td>The big ship, and what you tell your wingmen.</td>
+</tr>
+<tr>
+<td><code>Campaign</code>, <code>Survival</code>, <code>Hill</code>, <code>Duel</code>, <code>Flags</code></td>
+<td>The rules of each mode.</td>
+</tr>
+<tr>
+<td><code>School</code></td>
+<td>The lessons of the tutorials: what each one sets up, and when it is done.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="the-game-package">The game package<a class="headerlink" href="#the-game-package" title="Permanent link">#</a></h2>
+<p><code>App</code> knows which screen is up, runs the frame loop and starts and ends matches. Everything else is a <code>Part</code>, which gives
+it the match, the settings, the drawing tools, and the buttons, rows and headers every menu is made of.</p>
+<table>
+<thead>
+<tr>
+<th>Class</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Menus</code>, <code>MissionMap</code>, <code>Settings</code></td>
+<td>The title, briefing, daily patrol and instructions, the map, and the settings with the update popup.</td>
+</tr>
+<tr>
+<td><code>Hangar</code>, <code>Picker</code>, <code>Loadouts</code>, <code>Question</code></td>
+<td>Fitting ships, the list of parts for one place, the loadouts saved under a name, and the box that asks before something is lost.</td>
+</tr>
+<tr>
+<td><code>SetupScreen</code></td>
+<td>Setting up a match. Bot Battle and the host's lobby are the same screen.</td>
+</tr>
+<tr>
+<td><code>Multiplayer</code></td>
+<td>Hosting, joining, the connection during a match, and the rematch vote.</td>
+</tr>
+<tr>
+<td><code>Hud</code></td>
+<td>What you see while flying. Each piece is a class of its own: <code>Crosshair</code>, <code>Markers</code>, <code>Gauges</code>, <code>Radar</code>, <code>Comms</code>, <code>KillBanner</code>, <code>UpgradeCards</code>, <code>ZoneWarning</code>, <code>Awards</code>.</td>
+</tr>
+<tr>
+<td><code>Controls</code>, <code>Stick</code>, <code>Sounds</code></td>
+<td>What you touch and hear while flying.</td>
+</tr>
+<tr>
+<td><code>KillCam</code>, <code>Replay</code></td>
+<td>The slow look at a kill, the clip of how you got shot down, and the last look before the score sheet.</td>
+</tr>
+<tr>
+<td><code>EndScreen</code></td>
+<td>The leaderboard, medals and what comes next.</td>
+</tr>
+<tr>
+<td><code>Prefs</code></td>
+<td>Settings and progress, and the save file.</td>
+</tr>
+<tr>
+<td><code>Touches</code>, <code>Tilt</code>, <code>Smoother</code></td>
+<td>Fingers, the motion sensor, and moving ships evenly on fast screens.</td>
+</tr>
+<tr>
+<td><code>Coach</code></td>
+<td>Shows the lessons of the tutorials: the words, the marks, and where the control is.</td>
+</tr>
+<tr>
+<td><code>Power</code></td>
+<td>Tells the phone how much the screen that is up needs, to spare the battery.</td>
+</tr>
+<tr>
+<td><code>Platform</code>, <code>Update</code></td>
+<td>What the game needs from Android, and the state of an update.</td>
+</tr>
+<tr>
+<td><code>Debug</code></td>
+<td>Lets the tests and the screenshots look inside and jump to any screen.</td>
+</tr>
+</tbody>
+</table>
+<p><code>App.frameGame</code> is one frame of a match, step by step: read the controls and move the match along (<code>advance</code>), play what
+happened, then draw the kill cam (<code>KillCam.film</code>) or the flight (<code>drawFlight</code>). <code>Bot.think</code> is laid out the same way.</p>
+<p>A new screen is a method on a <code>Part</code>, a name in <code>App.Screen</code> and a line in <code>App.frameMenu</code>. Start it with <code>header</code>, keep
+<code>edge()</code> away from the sides, and put what moves on at <code>barY()</code>, so it matches the others. A part that remembers something
+about the match clears it in <code>begin()</code>.</p>
+<h2 id="a-frame">A frame<a class="headerlink" href="#a-frame" title="Permanent link">#</a></h2>
+<p><code>MainActivity.onDrawFrame</code> calls <code>App.frame(dt)</code>. The simulation always runs in steps of 1/60 second
+(<code>World.DT</code>), however fast the screen is. Before drawing, <code>Smoother.blendIn</code> moves everything part way between the last
+two steps so it looks smooth at 90 or 120 Hz, and <code>blendOut</code> puts it back.</p>
+<p>Don't change <code>World</code> from drawing code: phones in a match must agree on it.</p>
+<p>Objects made every frame turn into pauses when Android cleans them up. In code that runs for every ship or shot, use plain
+numbers or a vector that is kept around, and check the distance before anything costlier.</p>
+<h2 id="networking">Networking<a class="headerlink" href="#networking" title="Permanent link">#</a></h2>
+<p>The host runs the real simulation. Clients send their controls 30 times a second and get snapshots 20 times a
+second, over UDP. Each client predicts its own ship and smooths the others. Events such as shots and kills are sent
+several times and counted once, so a lost packet doesn't matter. If you change what's in a packet, raise
+<code>Protocol.VERSION</code>.</p>
+<p>What a client sees is always a little old. With its controls it sends the host's clock as of its own screen, and the
+host judges its shots by where the ships were at that moment (<code>Ship.seenBy</code>), up to a third of a second back. The
+railgun's timing is judged by the phone it was fired on.</p>
+<h2 id="adding-things">Adding things<a class="headerlink" href="#adding-things" title="Permanent link">#</a></h2>
+<ul>
+<li><strong>A mission:</strong> add it to <code>Mission.ALL</code>. Medals are saved by position, so only add at the end.</li>
+<li><strong>A survival upgrade:</strong> add it to <code>Perk</code>, and its effect in <code>Stats</code>.</li>
+<li><strong>A daily twist:</strong> add it to <code>Daily</code>, and its effect where the code checks <code>twist</code>.</li>
+<li><strong>A module:</strong> add it to <code>ShipModule</code>, and its effect in <code>Stats</code>.</li>
+<li><strong>A gun or missile:</strong> add it to <code>Gun</code> or <code>Secondary</code>. Most of what they do is in the numbers there; the rest is in <code>Weapons</code>
+  and <code>Guidance</code>.</li>
+<li><strong>An arena:</strong> add it to <code>Env.ALL</code>.</li>
+<li><strong>A ship:</strong> add it to <code>ShipClass.ALL</code>, with the ends of its gun barrels. Build its model as a new <code>ShipModel</code> from the
+  parts in <code>Kit</code>, and list it and its engines in <code>Ships</code>. The kit has skins with sharp edges (<code>shell</code>), rounded ones (<code>body</code>),
+  wings and claws (<code>blade</code>), plates, rings, guns and engine bells. <code>tools/render/Showroom.java</code> draws a model from six
+  sides in a few seconds.</li>
+<li><strong>A sound:</strong> add it to <code>Sound</code>, give it a recipe in <code>tools/sounds/SoundRecipes.java</code> and play it from <code>Sounds</code> (<code>reactToEvents</code>
+  for things that happen in the world, <code>updateAudio</code> for what your own ship is doing). Build it the way the action
+  happens: a hard start, a body, a tail. Crunch comes from short doses of squared-off tones, <code>crush</code>, <code>crackle</code> and a
+  hard final squeeze. Keep it out of anything long or steady, which is what made the old sound harsh, and keep most
+  of the energy above 150 Hz, because a phone speaker plays nothing below that. <code>sh tools/run.sh SoundDemo &lt;folder&gt;</code> writes every
+  sound, and a mock fight, to WAV files.</li>
+<li><strong>A piece of music:</strong> add a track to <code>Score</code>: a chord per bar, a melody, and bass, arpeggio and drum patterns, all
+  written as text. The notes at the top of that file explain the format. Give it a number in <code>Score</code> and <code>Synth</code>,
+  and choose where it plays in <code>Sounds.updateMusic</code>. <code>sh tools/run.sh MusicDemo &lt;folder&gt;</code> writes every piece to a WAV file.</li>
+</ul>
+<p>Anything that can't be undone asks first with <code>app.question.ask</code>. Colors have names in <code>Ui</code>, and <code>Ui.fit</code> keeps a long name
+inside its box.</p>
+<p>Run <code>sh tools/verify.sh</code> afterwards: it plays bot matches in every arena and the whole campaign. Then run
+<code>./gradlew format</code>, which lays out the code.</p>
+    <p class="edit"><a href="https://github.com/lionblaze55/cobalt-wing/edit/main/docs/Architecture.md">Edit this page on GitHub</a></p>
+  </article>
+</div>
+</main>
+<footer class="foot">
+  <div class="wrap foot-row">
+    <p>Cobalt Wing is free software under the <a href="https://github.com/lionblaze55/cobalt-wing/blob/main/LICENSE">GPL-3.0</a>.</p>
+    <p><a href="https://github.com/lionblaze55/cobalt-wing">Source</a> / <a href="https://github.com/lionblaze55/cobalt-wing/issues">Report a bug</a> / <a href="../privacy.html">Privacy</a> / <a href="https://ko-fi.com/lionblaze55">Support on Ko-fi</a></p>
+  </div>
+</footer>
+<script src="../assets/site.js" defer></script>
+</body>
+</html>

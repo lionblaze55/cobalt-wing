@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Building and testing · Cobalt Wing wiki</title>
+<meta name="description" content="A free, open-source space dogfighting game for Android: tilt or touch controls, a campaign, ship loadouts, and local multiplayer with no internet.">
+<meta name="theme-color" content="#020814">
+<meta property="og:title" content="Building and testing · Cobalt Wing wiki">
+<meta property="og:description" content="A free, open-source space dogfighting game for Android: tilt or touch controls, a campaign, ship loadouts, and local multiplayer with no internet.">
+<meta name="twitter:card" content="summary_large_image">
+<meta property="og:image" content="https://lionblaze55.github.io/cobalt-wing/assets/shots/saturn.webp">
+<link rel="icon" href="../assets/favicon.png" type="image/png">
+<link rel="stylesheet" href="../assets/style.css">
+
+</head>
+<body>
+<header class="top">
+  <div class="wrap top-row">
+    <a class="brand" href="../index.html"><img src="../assets/icon.png" alt="" width="28" height="28"><span class="gt"><span class="vh">Cobalt Wing</span><svg viewBox="0 0 31.6 6" style="width:5.267em" aria-hidden="true"><path d="M4 1L3 0L1 0L0 1L0 5L1 6L3 6L4 5M6.52 0L8.52 0L9.52 1L9.52 5L8.52 6L6.52 6L5.52 5L5.52 1L6.52 0M11.04 0L11.04 6M11.04 0L14.04 0L15.04 1L15.04 2L14.04 3L11.04 3M14.04 3L15.04 4L15.04 5L14.04 6L11.04 6L11.04 6M16.56 6L16.56 2L18.56 0L20.56 2L20.56 6M16.56 3L20.56 3M22.08 0L22.08 6L26.08 6M27.6 0L31.6 0M29.6 0L29.6 6"/></svg><svg viewBox="0 0 20.56 6" style="width:3.427em" aria-hidden="true"><path d="M0 0L1 6L2 3L3 6L4 0M6.52 0L8.52 0M7.52 0L7.52 6M6.52 6L8.52 6M11.04 6L11.04 0L15.04 6L15.04 0M20.56 1L19.56 0L17.56 0L16.56 1L16.56 5L17.56 6L19.56 6L20.56 5L20.56 3L18.56 3"/></svg></span></a>
+    <nav class="top-nav" aria-label="Main">
+      <a href="../index.html#features"><span class="gt"><span class="vh">Features</span><svg viewBox="0 0 42.64 6" style="width:7.107em" aria-hidden="true"><path d="M4 0L0 0L0 6M0 3L3 3M9.52 0L5.52 0L5.52 6L9.52 6M5.52 3L8.52 3M11.04 6L11.04 2L13.04 0L15.04 2L15.04 6M11.04 3L15.04 3M16.56 0L20.56 0M18.56 0L18.56 6M22.08 0L22.08 5L23.08 6L25.08 6L26.08 5L26.08 0M27.6 6L27.6 0L30.6 0L31.6 1L31.6 2L30.6 3L27.6 3M29.6 3L31.6 6M37.12 0L33.12 0L33.12 6L37.12 6M33.12 3L36.12 3M42.64 1L41.64 0L39.64 0L38.64 1L38.64 2L39.64 3L41.64 3L42.64 4L42.64 5L41.64 6L39.64 6L38.64 5"/></svg></span></a>
+      <a href="../wiki/index.html" aria-current="page"><span class="gt"><span class="vh">Wiki</span><svg viewBox="0 0 20.56 6" style="width:3.427em" aria-hidden="true"><path d="M0 0L1 6L2 3L3 6L4 0M6.52 0L8.52 0M7.52 0L7.52 6M6.52 6L8.52 6M11.04 0L11.04 6M15.04 0L11.04 3M11.04 3L15.04 6M17.56 0L19.56 0M18.56 0L18.56 6M17.56 6L19.56 6"/></svg></span></a>
+      <a href="../changelog.html"><span class="gt"><span class="vh">Changelog</span><svg viewBox="0 0 48.16 6" style="width:8.027em" aria-hidden="true"><path d="M4 1L3 0L1 0L0 1L0 5L1 6L3 6L4 5M5.52 0L5.52 6M9.52 0L9.52 6M5.52 3L9.52 3M11.04 6L11.04 2L13.04 0L15.04 2L15.04 6M11.04 3L15.04 3M16.56 6L16.56 0L20.56 6L20.56 0M26.08 1L25.08 0L23.08 0L22.08 1L22.08 5L23.08 6L25.08 6L26.08 5L26.08 3L24.08 3M31.6 0L27.6 0L27.6 6L31.6 6M27.6 3L30.6 3M33.12 0L33.12 6L37.12 6M39.64 0L41.64 0L42.64 1L42.64 5L41.64 6L39.64 6L38.64 5L38.64 1L39.64 0M48.16 1L47.16 0L45.16 0L44.16 1L44.16 5L45.16 6L47.16 6L48.16 5L48.16 3L46.16 3"/></svg></span></a>
+      <a href="../download.html"><span class="gt"><span class="vh">Download</span><svg viewBox="0 0 42.64 6" style="width:7.107em" aria-hidden="true"><path d="M0 0L3 0L4 1L4 5L3 6L0 6L0 0M6.52 0L8.52 0L9.52 1L9.52 5L8.52 6L6.52 6L5.52 5L5.52 1L6.52 0M11.04 0L12.04 6L13.04 3L14.04 6L15.04 0M16.56 6L16.56 0L20.56 6L20.56 0M22.08 0L22.08 6L26.08 6M28.6 0L30.6 0L31.6 1L31.6 5L30.6 6L28.6 6L27.6 5L27.6 1L28.6 0M33.12 6L33.12 2L35.12 0L37.12 2L37.12 6M33.12 3L37.12 3M38.64 0L41.64 0L42.64 1L42.64 5L41.64 6L38.64 6L38.64 0"/></svg></span></a>
+      <a class="gh" href="https://github.com/lionblaze55/cobalt-wing" aria-label="Source code on GitHub"><svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg></a>
+    </nav>
+  </div>
+</header>
+<main>
+
+<div class="wrap wiki">
+  <nav class="wiki-nav" aria-label="Wiki pages">
+    <p class="eyebrow"><span class="gt"><span class="vh">Wiki</span><svg viewBox="0 0 20.56 6" style="width:3.427em" aria-hidden="true"><path d="M0 0L1 6L2 3L3 6L4 0M6.52 0L8.52 0M7.52 0L7.52 6M6.52 6L8.52 6M11.04 0L11.04 6M15.04 0L11.04 3M11.04 3L15.04 6M17.56 0L19.56 0M18.56 0L18.56 6M17.56 6L19.56 6"/></svg></span></p>
+    <a href="index.html">Overview</a>
+<a href="Getting-started.html">Getting started</a>
+<a href="Controls.html">Controls</a>
+<a href="Ships-and-loadouts.html">Ships and loadouts</a>
+<a href="Campaign.html">Campaign</a>
+<a href="Multiplayer.html">Multiplayer</a>
+<a href="Settings-and-updates.html">Settings and updates</a>
+<a href="Troubleshooting.html">Troubleshooting</a>
+<a href="Finding-your-way.html">Finding your way in the code</a>
+<a href="Architecture.html">Architecture</a>
+<a href="Building-and-testing.html" aria-current="page">Building and testing</a>
+<a href="Releasing.html">Releasing</a>
+<a href="Upkeep.html">Upkeep</a>
+  </nav>
+  <article class="prose">
+    <h1 id="building-and-testing"><span class="gt"><span class="vh">Building and testing</span><svg viewBox="0 0 42.64 6" style="width:7.107em" aria-hidden="true"><path d="M0 0L0 6M0 0L3 0L4 1L4 2L3 3L0 3M3 3L4 4L4 5L3 6L0 6L0 6M5.52 0L5.52 5L6.52 6L8.52 6L9.52 5L9.52 0M12.04 0L14.04 0M13.04 0L13.04 6M12.04 6L14.04 6M16.56 0L16.56 6L20.56 6M22.08 0L25.08 0L26.08 1L26.08 5L25.08 6L22.08 6L22.08 0M28.6 0L30.6 0M29.6 0L29.6 6M28.6 6L30.6 6M33.12 6L33.12 0L37.12 6L37.12 0M42.64 1L41.64 0L39.64 0L38.64 1L38.64 5L39.64 6L41.64 6L42.64 5L42.64 3L40.64 3"/></svg><svg viewBox="0 0 15.04 6" style="width:2.507em" aria-hidden="true"><path d="M0 6L0 2L2 0L4 2L4 6M0 3L4 3M5.52 6L5.52 0L9.52 6L9.52 0M11.04 0L14.04 0L15.04 1L15.04 5L14.04 6L11.04 6L11.04 0"/></svg><svg viewBox="0 0 37.12 6" style="width:6.187em" aria-hidden="true"><path d="M0 0L4 0M2 0L2 6M9.52 0L5.52 0L5.52 6L9.52 6M5.52 3L8.52 3M15.04 1L14.04 0L12.04 0L11.04 1L11.04 2L12.04 3L14.04 3L15.04 4L15.04 5L14.04 6L12.04 6L11.04 5M16.56 0L20.56 0M18.56 0L18.56 6M23.08 0L25.08 0M24.08 0L24.08 6M23.08 6L25.08 6M27.6 6L27.6 0L31.6 6L31.6 0M37.12 1L36.12 0L34.12 0L33.12 1L33.12 5L34.12 6L36.12 6L37.12 5L37.12 3L35.12 3"/></svg></span></h1>
+<h2 id="building">Building<a class="headerlink" href="#building" title="Permanent link">#</a></h2>
+<p>You need JDK 21 or newer and the Android SDK (Android Studio installs both). Debian 13 has the right Java:
+<code>apt install default-jdk-headless</code>.</p>
+<pre><code>./gradlew assembleDebug
+</code></pre>
+<p>The APK ends up in <code>app/build/outputs/apk/debug/</code>. In Android Studio, open the folder and press Run.</p>
+<h2 id="tests">Tests<a class="headerlink" href="#tests" title="Permanent link">#</a></h2>
+<pre><code>sh tools/verify.sh             # the game, on any computer with a JDK
+./gradlew testDebugUnitTest    # the updater, the sound effects and the music
+./gradlew lintDebug            # calls to things Android 8 doesn't have, among others
+./gradlew format               # lays out the code. checkFormat only looks.
+sh tools/check-apk.sh app/build/outputs/apk/release/app-release.apk    # what ended up in the app
+</code></pre>
+<p><code>verify.sh</code> runs six programs:</p>
+<ul>
+<li><code>Leftovers</code> finds methods and fields that nothing uses anymore.</li>
+<li><code>HullTest</code> compares every big model with the solids you collide with (<code>core/Hulls</code>). Run it after changing a model.</li>
+<li><code>SimTest</code> plays bot matches in every arena and mode, and the campaign with a bot pilot.</li>
+<li><code>NetTest</code> runs a host and two clients over real UDP, with and without lost packets. It runs in real time,
+  which a very busy computer can upset, so <code>verify.sh</code> gives it a second try.</li>
+<li><code>SmoothTest</code> checks that ships move evenly at 60, 90, 120 and 144 Hz.</li>
+<li><code>ControlTest</code> puts fingers on the real game's stick, buttons and gauge, and tilts and shakes a pretend phone.</li>
+</ul>
+<p>GitHub runs all of this on every push, and once a month. See <a href="Upkeep.html">Upkeep</a>.</p>
+<h2 id="tidying-up-safely">Tidying up safely<a class="headerlink" href="#tidying-up-safely" title="Permanent link">#</a></h2>
+<pre><code>sh tools/compare.sh            # against the last commit
+sh tools/compare.sh v0.17.1    # against a release
+</code></pre>
+<p>This runs the game as it was and as it is now, and says what differs: the course of 200 matches, the music, the sound of
+five flights, and what is drawn on every screen. After tidying up it should say that nothing did. If you meant to change
+something, it shows what else changed with it. It takes two to three minutes.</p>
+<p><code>tools/run.sh</code> compiles the game for a computer and runs one of the programs in <code>tools</code>, such as <code>sh tools/run.sh SimTest</code>.
+It needs nothing but a JDK.</p>
+<h2 id="screenshots-without-a-phone">Screenshots without a phone<a class="headerlink" href="#screenshots-without-a-phone" title="Permanent link">#</a></h2>
+<p><code>tools/ShotRec.java</code> taps through the real game on a desktop JVM and records its OpenGL calls.
+<code>tools/replay.js</code> plays them back in Chromium and saves PNGs, which also checks the shaders. It needs Node with
+Playwright.</p>
+<pre><code>sh tools/run.sh ShotRec /tmp/frames          # add &quot;site&quot; or &quot;menus&quot; for the website's pictures, &quot;ships&quot; for the models
+node tools/replay.js /tmp/frames /tmp/png
+</code></pre>
+<p><code>audit</code> records every screen, to look for text that collides. For another screen shape, set <code>JAVA_OPTS="-Dw=960 -Dh=800"</code>
+for <code>run.sh</code> and <code>W=960 H=800</code> for <code>replay.js</code>.</p>
+<h2 id="the-trailer">The trailer<a class="headerlink" href="#the-trailer" title="Permanent link">#</a></h2>
+<p><code>tools/film/film.sh</code> films the website's trailer and the silent loop at the top of its front page. The shots are set up in
+<code>tools/film/Shots.java</code> and played in the real game, with its own sound and music. It needs ffmpeg as well, and takes
+about ten minutes.</p>
+<pre><code>tools/film/film.sh               # all of it, into site/assets/video
+tools/film/film.sh draft lock    # a small sheet of pictures of one shot, to look at first
+tools/film/film.sh lock          # one shot again, then joined with the rest
+</code></pre>
+<p>Every cut falls on a bar of the music, so shots are measured in bars. Shots without words make up the loop.</p>
+<h2 id="looking-at-a-ship-model">Looking at a ship model<a class="headerlink" href="#looking-at-a-ship-model" title="Permanent link">#</a></h2>
+<p><code>tools/render/Showroom.java</code> is a small software renderer. It draws each ship from six sides, lit the way the game
+lights it, and writes a PNG per ship. It takes a few seconds, so it is the quick way to check a change to a model.</p>
+<pre><code>sh tools/run.sh Showroom /tmp/models 0 3 5 2 8 9 10 cap
+</code></pre>
+<p>The numbers are ship shapes (see <code>Ships.build</code>), <code>cap</code> is the dreadnought with its engines, reactor and guns, and <code>works</code> is the freighter, the frigate,
+the forts, the generator and the shipyard.</p>
+<h2 id="music-and-sound-without-a-phone">Music and sound without a phone<a class="headerlink" href="#music-and-sound-without-a-phone" title="Permanent link">#</a></h2>
+<p><code>tools/MusicDemo.java</code> plays every piece through the game's synthesizer and writes each one to a WAV file. Battle
+pieces are played the way a fight goes: quiet, then heating up, then with an ace about.</p>
+<pre><code>sh tools/run.sh MusicDemo /tmp/wav
+</code></pre>
+<p><code>tools/SoundDemo.java</code> does the same for the sound effects: one WAV per sound, and <code>scenes.wav</code>, which plays them in
+the order and rhythm of a fight.</p>
+<pre><code>sh tools/run.sh SoundDemo /tmp/sounds
+</code></pre>
+    <p class="edit"><a href="https://github.com/lionblaze55/cobalt-wing/edit/main/docs/Building-and-testing.md">Edit this page on GitHub</a></p>
+  </article>
+</div>
+</main>
+<footer class="foot">
+  <div class="wrap foot-row">
+    <p>Cobalt Wing is free software under the <a href="https://github.com/lionblaze55/cobalt-wing/blob/main/LICENSE">GPL-3.0</a>.</p>
+    <p><a href="https://github.com/lionblaze55/cobalt-wing">Source</a> / <a href="https://github.com/lionblaze55/cobalt-wing/issues">Report a bug</a> / <a href="../privacy.html">Privacy</a> / <a href="https://ko-fi.com/lionblaze55">Support on Ko-fi</a></p>
+  </div>
+</footer>
+<script src="../assets/site.js" defer></script>
+</body>
+</html>

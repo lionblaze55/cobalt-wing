@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Finding your way in the code · Cobalt Wing wiki</title>
+<meta name="description" content="A free, open-source space dogfighting game for Android: tilt or touch controls, a campaign, ship loadouts, and local multiplayer with no internet.">
+<meta name="theme-color" content="#020814">
+<meta property="og:title" content="Finding your way in the code · Cobalt Wing wiki">
+<meta property="og:description" content="A free, open-source space dogfighting game for Android: tilt or touch controls, a campaign, ship loadouts, and local multiplayer with no internet.">
+<meta name="twitter:card" content="summary_large_image">
+<meta property="og:image" content="https://lionblaze55.github.io/cobalt-wing/assets/shots/saturn.webp">
+<link rel="icon" href="../assets/favicon.png" type="image/png">
+<link rel="stylesheet" href="../assets/style.css">
+
+</head>
+<body>
+<header class="top">
+  <div class="wrap top-row">
+    <a class="brand" href="../index.html"><img src="../assets/icon.png" alt="" width="28" height="28"><span class="gt"><span class="vh">Cobalt Wing</span><svg viewBox="0 0 31.6 6" style="width:5.267em" aria-hidden="true"><path d="M4 1L3 0L1 0L0 1L0 5L1 6L3 6L4 5M6.52 0L8.52 0L9.52 1L9.52 5L8.52 6L6.52 6L5.52 5L5.52 1L6.52 0M11.04 0L11.04 6M11.04 0L14.04 0L15.04 1L15.04 2L14.04 3L11.04 3M14.04 3L15.04 4L15.04 5L14.04 6L11.04 6L11.04 6M16.56 6L16.56 2L18.56 0L20.56 2L20.56 6M16.56 3L20.56 3M22.08 0L22.08 6L26.08 6M27.6 0L31.6 0M29.6 0L29.6 6"/></svg><svg viewBox="0 0 20.56 6" style="width:3.427em" aria-hidden="true"><path d="M0 0L1 6L2 3L3 6L4 0M6.52 0L8.52 0M7.52 0L7.52 6M6.52 6L8.52 6M11.04 6L11.04 0L15.04 6L15.04 0M20.56 1L19.56 0L17.56 0L16.56 1L16.56 5L17.56 6L19.56 6L20.56 5L20.56 3L18.56 3"/></svg></span></a>
+    <nav class="top-nav" aria-label="Main">
+      <a href="../index.html#features"><span class="gt"><span class="vh">Features</span><svg viewBox="0 0 42.64 6" style="width:7.107em" aria-hidden="true"><path d="M4 0L0 0L0 6M0 3L3 3M9.52 0L5.52 0L5.52 6L9.52 6M5.52 3L8.52 3M11.04 6L11.04 2L13.04 0L15.04 2L15.04 6M11.04 3L15.04 3M16.56 0L20.56 0M18.56 0L18.56 6M22.08 0L22.08 5L23.08 6L25.08 6L26.08 5L26.08 0M27.6 6L27.6 0L30.6 0L31.6 1L31.6 2L30.6 3L27.6 3M29.6 3L31.6 6M37.12 0L33.12 0L33.12 6L37.12 6M33.12 3L36.12 3M42.64 1L41.64 0L39.64 0L38.64 1L38.64 2L39.64 3L41.64 3L42.64 4L42.64 5L41.64 6L39.64 6L38.64 5"/></svg></span></a>
+      <a href="../wiki/index.html" aria-current="page"><span class="gt"><span class="vh">Wiki</span><svg viewBox="0 0 20.56 6" style="width:3.427em" aria-hidden="true"><path d="M0 0L1 6L2 3L3 6L4 0M6.52 0L8.52 0M7.52 0L7.52 6M6.52 6L8.52 6M11.04 0L11.04 6M15.04 0L11.04 3M11.04 3L15.04 6M17.56 0L19.56 0M18.56 0L18.56 6M17.56 6L19.56 6"/></svg></span></a>
+      <a href="../changelog.html"><span class="gt"><span class="vh">Changelog</span><svg viewBox="0 0 48.16 6" style="width:8.027em" aria-hidden="true"><path d="M4 1L3 0L1 0L0 1L0 5L1 6L3 6L4 5M5.52 0L5.52 6M9.52 0L9.52 6M5.52 3L9.52 3M11.04 6L11.04 2L13.04 0L15.04 2L15.04 6M11.04 3L15.04 3M16.56 6L16.56 0L20.56 6L20.56 0M26.08 1L25.08 0L23.08 0L22.08 1L22.08 5L23.08 6L25.08 6L26.08 5L26.08 3L24.08 3M31.6 0L27.6 0L27.6 6L31.6 6M27.6 3L30.6 3M33.12 0L33.12 6L37.12 6M39.64 0L41.64 0L42.64 1L42.64 5L41.64 6L39.64 6L38.64 5L38.64 1L39.64 0M48.16 1L47.16 0L45.16 0L44.16 1L44.16 5L45.16 6L47.16 6L48.16 5L48.16 3L46.16 3"/></svg></span></a>
+      <a href="../download.html"><span class="gt"><span class="vh">Download</span><svg viewBox="0 0 42.64 6" style="width:7.107em" aria-hidden="true"><path d="M0 0L3 0L4 1L4 5L3 6L0 6L0 0M6.52 0L8.52 0L9.52 1L9.52 5L8.52 6L6.52 6L5.52 5L5.52 1L6.52 0M11.04 0L12.04 6L13.04 3L14.04 6L15.04 0M16.56 6L16.56 0L20.56 6L20.56 0M22.08 0L22.08 6L26.08 6M28.6 0L30.6 0L31.6 1L31.6 5L30.6 6L28.6 6L27.6 5L27.6 1L28.6 0M33.12 6L33.12 2L35.12 0L37.12 2L37.12 6M33.12 3L37.12 3M38.64 0L41.64 0L42.64 1L42.64 5L41.64 6L38.64 6L38.64 0"/></svg></span></a>
+      <a class="gh" href="https://github.com/lionblaze55/cobalt-wing" aria-label="Source code on GitHub"><svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg></a>
+    </nav>
+  </div>
+</header>
+<main>
+
+<div class="wrap wiki">
+  <nav class="wiki-nav" aria-label="Wiki pages">
+    <p class="eyebrow"><span class="gt"><span class="vh">Wiki</span><svg viewBox="0 0 20.56 6" style="width:3.427em" aria-hidden="true"><path d="M0 0L1 6L2 3L3 6L4 0M6.52 0L8.52 0M7.52 0L7.52 6M6.52 6L8.52 6M11.04 0L11.04 6M15.04 0L11.04 3M11.04 3L15.04 6M17.56 0L19.56 0M18.56 0L18.56 6M17.56 6L19.56 6"/></svg></span></p>
+    <a href="index.html">Overview</a>
+<a href="Getting-started.html">Getting started</a>
+<a href="Controls.html">Controls</a>
+<a href="Ships-and-loadouts.html">Ships and loadouts</a>
+<a href="Campaign.html">Campaign</a>
+<a href="Multiplayer.html">Multiplayer</a>
+<a href="Settings-and-updates.html">Settings and updates</a>
+<a href="Troubleshooting.html">Troubleshooting</a>
+<a href="Finding-your-way.html" aria-current="page">Finding your way in the code</a>
+<a href="Architecture.html">Architecture</a>
+<a href="Building-and-testing.html">Building and testing</a>
+<a href="Releasing.html">Releasing</a>
+<a href="Upkeep.html">Upkeep</a>
+  </nav>
+  <article class="prose">
+    <h1 id="finding-your-way-in-the-code"><span class="gt"><span class="vh">Finding your way in the code</span><svg viewBox="0 0 37.12 6" style="width:6.187em" aria-hidden="true"><path d="M4 0L0 0L0 6M0 3L3 3M6.52 0L8.52 0M7.52 0L7.52 6M6.52 6L8.52 6M11.04 6L11.04 0L15.04 6L15.04 0M16.56 0L19.56 0L20.56 1L20.56 5L19.56 6L16.56 6L16.56 0M23.08 0L25.08 0M24.08 0L24.08 6M23.08 6L25.08 6M27.6 6L27.6 0L31.6 6L31.6 0M37.12 1L36.12 0L34.12 0L33.12 1L33.12 5L34.12 6L36.12 6L37.12 5L37.12 3L35.12 3"/></svg><svg viewBox="0 0 20.56 6" style="width:3.427em" aria-hidden="true"><path d="M0 0L2 3M4 0L2 3M2 3L2 6M6.52 0L8.52 0L9.52 1L9.52 5L8.52 6L6.52 6L5.52 5L5.52 1L6.52 0M11.04 0L11.04 5L12.04 6L14.04 6L15.04 5L15.04 0M16.56 6L16.56 0L19.56 0L20.56 1L20.56 2L19.56 3L16.56 3M18.56 3L20.56 6"/></svg><svg viewBox="0 0 15.04 6" style="width:2.507em" aria-hidden="true"><path d="M0 0L1 6L2 3L3 6L4 0M5.52 6L5.52 2L7.52 0L9.52 2L9.52 6M5.52 3L9.52 3M11.04 0L13.04 3M15.04 0L13.04 3M13.04 3L13.04 6"/></svg><svg viewBox="0 0 9.52 6" style="width:1.587em" aria-hidden="true"><path d="M1 0L3 0M2 0L2 6M1 6L3 6M5.52 6L5.52 0L9.52 6L9.52 0"/></svg><svg viewBox="0 0 15.04 6" style="width:2.507em" aria-hidden="true"><path d="M0 0L4 0M2 0L2 6M5.52 0L5.52 6M9.52 0L9.52 6M5.52 3L9.52 3M15.04 0L11.04 0L11.04 6L15.04 6M11.04 3L14.04 3"/></svg><svg viewBox="0 0 20.56 6" style="width:3.427em" aria-hidden="true"><path d="M4 1L3 0L1 0L0 1L0 5L1 6L3 6L4 5M6.52 0L8.52 0L9.52 1L9.52 5L8.52 6L6.52 6L5.52 5L5.52 1L6.52 0M11.04 0L14.04 0L15.04 1L15.04 5L14.04 6L11.04 6L11.04 0M20.56 0L16.56 0L16.56 6L20.56 6M16.56 3L19.56 3"/></svg></span></h1>
+<p>For changing something by hand. Everything is under <code>app/src/main/java/io/github/lionblaze55/cobaltwing</code>, and the names
+below are files in there. <a href="Architecture.html">Architecture</a> explains how the parts work together.</p>
+<h2 id="from-an-idea-to-your-phone">From an idea to your phone<a class="headerlink" href="#from-an-idea-to-your-phone" title="Permanent link">#</a></h2>
+<ol>
+<li>Open the folder in Android Studio, or edit the files in anything you like.</li>
+<li>Find the place in the tables below and change it.</li>
+<li>Try it: press Run in Android Studio, or <code>./gradlew installDebug</code> with the phone plugged in. A debug build is signed
+   with another key, so Android asks you to uninstall the released game first, and its save goes with it. Export the save
+   in the settings before you do.</li>
+<li><code>sh tools/verify.sh</code> plays the game by itself for a few minutes and says if something broke.</li>
+<li><code>./gradlew format</code> lays the code out, and then you can commit.</li>
+</ol>
+<p><a href="Building-and-testing.html">Building and testing</a> has the details, and <a href="Releasing.html">Releasing</a> says how to publish.</p>
+<h2 id="numbers-to-play-with">Numbers to play with<a class="headerlink" href="#numbers-to-play-with" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>To change</th>
+<th>Look in</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Damage, speed, rate of fire, heat and the reset window of a gun</td>
+<td><code>content/Gun</code></td>
+</tr>
+<tr>
+<td>Missiles, torpedoes and the railgun: damage, lock time, blast, how many</td>
+<td><code>content/Secondary</code></td>
+</tr>
+<tr>
+<td>Hull, shield, speed and turning of a ship, and what fits on it</td>
+<td><code>content/ShipClass</code></td>
+</tr>
+<tr>
+<td>What modules and survival upgrades do</td>
+<td><code>core/Stats</code>. Their names are in <code>content/ShipModule</code> and <code>content/Perk</code>.</td>
+</tr>
+<tr>
+<td>How good and how pushy enemies are on each difficulty</td>
+<td><code>content/Difficulty</code></td>
+</tr>
+<tr>
+<td>Missions: their text, arena, waves and wingmen</td>
+<td><code>content/Mission</code></td>
+</tr>
+<tr>
+<td>The tutorials: the lessons, their order and their words</td>
+<td><code>content/Lesson</code>. What a lesson sets up and when it is done is in <code>core/School</code>, and how it looks in <code>game/Coach</code>.</td>
+</tr>
+<tr>
+<td>Arenas: sky, sun, fog, rocks, size</td>
+<td><code>content/Env</code></td>
+</tr>
+<tr>
+<td>Paint jobs and what unlocks them</td>
+<td><code>content/PaintJob</code></td>
+</tr>
+<tr>
+<td>The pace of the whole game, and boost</td>
+<td><code>PACE</code>, <code>TURN_PACE</code> and <code>BOOST</code> in <code>core/Flight</code></td>
+</tr>
+<tr>
+<td>The size of the lock ring</td>
+<td><code>LOCK_CONE_DEG</code> in <code>core/Targeting</code></td>
+</tr>
+<tr>
+<td>How much shots bend toward the target</td>
+<td><code>assist</code> in <code>content/Gun</code>, and <code>softLock</code> in <code>core/Targeting</code> for when they do</td>
+</tr>
+<tr>
+<td>Which enemies come in which survival wave</td>
+<td><code>core/Survival</code></td>
+</tr>
+<tr>
+<td>Rounds, the hill, flags</td>
+<td><code>core/Duel</code>, <code>core/Hill</code>, <code>core/Flags</code></td>
+</tr>
+</tbody>
+</table>
+<h2 id="controls">Controls<a class="headerlink" href="#controls" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>To change</th>
+<th>Look in</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>How the stick feels</td>
+<td><code>game/Stick</code></td>
+</tr>
+<tr>
+<td>What rests in menus to save battery</td>
+<td><code>game/Power</code></td>
+</tr>
+<tr>
+<td>How tilting feels</td>
+<td><code>shapeTilt</code> in <code>game/Controls</code>, and <code>game/Tilt</code> for reading the phone</td>
+</tr>
+<tr>
+<td>Where the round buttons are</td>
+<td><code>place</code> in <code>game/Controls</code>. <code>game/Gauges</code> draws them.</td>
+</tr>
+<tr>
+<td>Shaking to roll</td>
+<td><code>jolt</code> in <code>game/Tilt</code></td>
+</tr>
+</tbody>
+</table>
+<h2 id="screens">Screens<a class="headerlink" href="#screens" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>To change</th>
+<th>Look in</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Title, briefing, daily patrol, instructions</td>
+<td><code>game/Menus</code></td>
+</tr>
+<tr>
+<td>The campaign map</td>
+<td><code>game/MissionMap</code></td>
+</tr>
+<tr>
+<td>The hangar</td>
+<td><code>game/Hangar</code>, with the lists of parts in <code>game/Picker</code> and saved loadouts in <code>game/Loadouts</code></td>
+</tr>
+<tr>
+<td>Settings</td>
+<td><code>game/Settings</code>. A new one also needs a field, a line for reading and one for writing in <code>game/Prefs</code>.</td>
+</tr>
+<tr>
+<td>Bot Battle and the host's lobby</td>
+<td><code>game/SetupScreen</code></td>
+</tr>
+<tr>
+<td>Hosting, joining, the lobby, the rematch vote</td>
+<td><code>game/Multiplayer</code></td>
+</tr>
+<tr>
+<td>What you see while flying</td>
+<td><code>game/Hud</code>, and a file for each piece: <code>Crosshair</code>, <code>Markers</code>, <code>Gauges</code>, <code>Radar</code>, <code>Comms</code>, <code>KillBanner</code>, <code>ZoneWarning</code></td>
+</tr>
+<tr>
+<td>The pause menu</td>
+<td><code>pauseMenu</code> in <code>game/App</code></td>
+</tr>
+<tr>
+<td>The score sheet and the leaderboard</td>
+<td><code>game/EndScreen</code>. The remarks are in <code>core/Remark</code>.</td>
+</tr>
+<tr>
+<td>Buttons, rows, headers and sliders everywhere</td>
+<td><code>game/Part</code></td>
+</tr>
+<tr>
+<td>Colors, letters, panels</td>
+<td><code>render/Ui</code></td>
+</tr>
+</tbody>
+</table>
+<p>Sizes are not pixels. The screen counts as about 360 units high, and <code>ui.w</code> and <code>ui.h</code> say how big it is.</p>
+<h2 id="looks-and-sound">Looks and sound<a class="headerlink" href="#looks-and-sound" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>To change</th>
+<th>Look in</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A ship</td>
+<td><code>render/models</code>: <code>Dart</code>, <code>Talon</code>, <code>Broadside</code>, <code>Bulwark</code> and <code>HollowShips</code></td>
+</tr>
+<tr>
+<td>The big ones</td>
+<td><code>render/models</code>: <code>Freighter</code>, <code>Frigate</code>, <code>Fortress</code>, <code>Generator</code>, <code>Yard</code>, and <code>Capital</code> for the dreadnought. If the shape changes, change its solid parts in <code>core/Hulls</code> too.</td>
+</tr>
+<tr>
+<td>The parts they are made of</td>
+<td><code>render/models/Kit</code></td>
+</tr>
+<tr>
+<td>Exhaust, shots, trails, flags</td>
+<td><code>render/Scene</code>, under Glow</td>
+</tr>
+<tr>
+<td>Explosions, sparks and smoke</td>
+<td><code>render/Particles</code></td>
+</tr>
+<tr>
+<td>The inside of the cockpit</td>
+<td><code>render/models/Cockpit</code></td>
+</tr>
+<tr>
+<td>Planets</td>
+<td><code>planet.frag</code>, with the other shaders in <code>app/src/main/resources/shaders</code></td>
+</tr>
+<tr>
+<td>Which sound plays when</td>
+<td><code>game/Sounds</code></td>
+</tr>
+<tr>
+<td>How a sound sounds</td>
+<td><code>tools/sounds/SoundRecipes.java</code></td>
+</tr>
+<tr>
+<td>The music</td>
+<td><code>sound/Score</code> for the notes, <code>sound/Music</code> for the instruments</td>
+</tr>
+</tbody>
+</table>
+<h2 id="how-the-files-are-laid-out">How the files are laid out<a class="headerlink" href="#how-the-files-are-laid-out" title="Permanent link">#</a></h2>
+<ul>
+<li>The comment at the top says what the class is for.</li>
+<li>Then come its numbers and what it remembers, then its methods.</li>
+<li>Longer files are split by lines like <code>// ---- Buttons and rows ----</code>. Search for <code>----</code> to jump from one to the next.</li>
+<li>A big step is a short method that calls others in order, so start reading at <code>App.frame</code>, <code>World.step</code>, <code>Bot.think</code> or
+  <code>Scene.drawWorld</code>.</li>
+</ul>
+<p>Angles are in radians, distances in meters and times in seconds, unless a comment says otherwise. Forward is -Z and up is
++Y.</p>
+    <p class="edit"><a href="https://github.com/lionblaze55/cobalt-wing/edit/main/docs/Finding-your-way.md">Edit this page on GitHub</a></p>
+  </article>
+</div>
+</main>
+<footer class="foot">
+  <div class="wrap foot-row">
+    <p>Cobalt Wing is free software under the <a href="https://github.com/lionblaze55/cobalt-wing/blob/main/LICENSE">GPL-3.0</a>.</p>
+    <p><a href="https://github.com/lionblaze55/cobalt-wing">Source</a> / <a href="https://github.com/lionblaze55/cobalt-wing/issues">Report a bug</a> / <a href="../privacy.html">Privacy</a> / <a href="https://ko-fi.com/lionblaze55">Support on Ko-fi</a></p>
+  </div>
+</footer>
+<script src="../assets/site.js" defer></script>
+</body>
+</html>

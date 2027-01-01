@@ -1,0 +1,561 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Download · Cobalt Wing</title>
+<meta name="description" content="A free, open-source space dogfighting game for Android: tilt or touch controls, a campaign, ship loadouts, and local multiplayer with no internet.">
+<meta name="theme-color" content="#020814">
+<meta property="og:title" content="Download · Cobalt Wing">
+<meta property="og:description" content="A free, open-source space dogfighting game for Android: tilt or touch controls, a campaign, ship loadouts, and local multiplayer with no internet.">
+<meta name="twitter:card" content="summary_large_image">
+<meta property="og:image" content="https://lionblaze55.github.io/cobalt-wing/assets/shots/saturn.webp">
+<link rel="icon" href="assets/favicon.png" type="image/png">
+<link rel="stylesheet" href="assets/style.css">
+
+</head>
+<body>
+<header class="top">
+  <div class="wrap top-row">
+    <a class="brand" href="index.html"><img src="assets/icon.png" alt="" width="28" height="28"><span class="gt"><span class="vh">Cobalt Wing</span><svg viewBox="0 0 31.6 6" style="width:5.267em" aria-hidden="true"><path d="M4 1L3 0L1 0L0 1L0 5L1 6L3 6L4 5M6.52 0L8.52 0L9.52 1L9.52 5L8.52 6L6.52 6L5.52 5L5.52 1L6.52 0M11.04 0L11.04 6M11.04 0L14.04 0L15.04 1L15.04 2L14.04 3L11.04 3M14.04 3L15.04 4L15.04 5L14.04 6L11.04 6L11.04 6M16.56 6L16.56 2L18.56 0L20.56 2L20.56 6M16.56 3L20.56 3M22.08 0L22.08 6L26.08 6M27.6 0L31.6 0M29.6 0L29.6 6"/></svg><svg viewBox="0 0 20.56 6" style="width:3.427em" aria-hidden="true"><path d="M0 0L1 6L2 3L3 6L4 0M6.52 0L8.52 0M7.52 0L7.52 6M6.52 6L8.52 6M11.04 6L11.04 0L15.04 6L15.04 0M20.56 1L19.56 0L17.56 0L16.56 1L16.56 5L17.56 6L19.56 6L20.56 5L20.56 3L18.56 3"/></svg></span></a>
+    <nav class="top-nav" aria-label="Main">
+      <a href="index.html#features"><span class="gt"><span class="vh">Features</span><svg viewBox="0 0 42.64 6" style="width:7.107em" aria-hidden="true"><path d="M4 0L0 0L0 6M0 3L3 3M9.52 0L5.52 0L5.52 6L9.52 6M5.52 3L8.52 3M11.04 6L11.04 2L13.04 0L15.04 2L15.04 6M11.04 3L15.04 3M16.56 0L20.56 0M18.56 0L18.56 6M22.08 0L22.08 5L23.08 6L25.08 6L26.08 5L26.08 0M27.6 6L27.6 0L30.6 0L31.6 1L31.6 2L30.6 3L27.6 3M29.6 3L31.6 6M37.12 0L33.12 0L33.12 6L37.12 6M33.12 3L36.12 3M42.64 1L41.64 0L39.64 0L38.64 1L38.64 2L39.64 3L41.64 3L42.64 4L42.64 5L41.64 6L39.64 6L38.64 5"/></svg></span></a>
+      <a href="wiki/index.html"><span class="gt"><span class="vh">Wiki</span><svg viewBox="0 0 20.56 6" style="width:3.427em" aria-hidden="true"><path d="M0 0L1 6L2 3L3 6L4 0M6.52 0L8.52 0M7.52 0L7.52 6M6.52 6L8.52 6M11.04 0L11.04 6M15.04 0L11.04 3M11.04 3L15.04 6M17.56 0L19.56 0M18.56 0L18.56 6M17.56 6L19.56 6"/></svg></span></a>
+      <a href="changelog.html"><span class="gt"><span class="vh">Changelog</span><svg viewBox="0 0 48.16 6" style="width:8.027em" aria-hidden="true"><path d="M4 1L3 0L1 0L0 1L0 5L1 6L3 6L4 5M5.52 0L5.52 6M9.52 0L9.52 6M5.52 3L9.52 3M11.04 6L11.04 2L13.04 0L15.04 2L15.04 6M11.04 3L15.04 3M16.56 6L16.56 0L20.56 6L20.56 0M26.08 1L25.08 0L23.08 0L22.08 1L22.08 5L23.08 6L25.08 6L26.08 5L26.08 3L24.08 3M31.6 0L27.6 0L27.6 6L31.6 6M27.6 3L30.6 3M33.12 0L33.12 6L37.12 6M39.64 0L41.64 0L42.64 1L42.64 5L41.64 6L39.64 6L38.64 5L38.64 1L39.64 0M48.16 1L47.16 0L45.16 0L44.16 1L44.16 5L45.16 6L47.16 6L48.16 5L48.16 3L46.16 3"/></svg></span></a>
+      <a href="download.html" aria-current="page"><span class="gt"><span class="vh">Download</span><svg viewBox="0 0 42.64 6" style="width:7.107em" aria-hidden="true"><path d="M0 0L3 0L4 1L4 5L3 6L0 6L0 0M6.52 0L8.52 0L9.52 1L9.52 5L8.52 6L6.52 6L5.52 5L5.52 1L6.52 0M11.04 0L12.04 6L13.04 3L14.04 6L15.04 0M16.56 6L16.56 0L20.56 6L20.56 0M22.08 0L22.08 6L26.08 6M28.6 0L30.6 0L31.6 1L31.6 5L30.6 6L28.6 6L27.6 5L27.6 1L28.6 0M33.12 6L33.12 2L35.12 0L37.12 2L37.12 6M33.12 3L37.12 3M38.64 0L41.64 0L42.64 1L42.64 5L41.64 6L38.64 6L38.64 0"/></svg></span></a>
+      <a class="gh" href="https://github.com/lionblaze55/cobalt-wing" aria-label="Source code on GitHub"><svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg></a>
+    </nav>
+  </div>
+</header>
+<main>
+<section class="wrap narrow prose-page">
+<h1><span class="gt"><span class="vh">Download</span><svg viewBox="0 0 42.64 6" style="width:7.107em" aria-hidden="true"><path d="M0 0L3 0L4 1L4 5L3 6L0 6L0 0M6.52 0L8.52 0L9.52 1L9.52 5L8.52 6L6.52 6L5.52 5L5.52 1L6.52 0M11.04 0L12.04 6L13.04 3L14.04 6L15.04 0M16.56 6L16.56 0L20.56 6L20.56 0M22.08 0L22.08 6L26.08 6M28.6 0L30.6 0L31.6 1L31.6 5L30.6 6L28.6 6L27.6 5L27.6 1L28.6 0M33.12 6L33.12 2L35.12 0L37.12 2L37.12 6M33.12 3L37.12 3M38.64 0L41.64 0L42.64 1L42.64 5L41.64 6L38.64 6L38.64 0"/></svg></span></h1>
+
+<div class="release-card latest">
+  <div class="release-head">
+    <div>
+      <p class="eyebrow"><span class="gt"><span class="vh">Latest version</span><svg viewBox="0 0 31.6 6" style="width:5.267em" aria-hidden="true"><path d="M0 0L0 6L4 6M5.52 6L5.52 2L7.52 0L9.52 2L9.52 6M5.52 3L9.52 3M11.04 0L15.04 0M13.04 0L13.04 6M20.56 0L16.56 0L16.56 6L20.56 6M16.56 3L19.56 3M26.08 1L25.08 0L23.08 0L22.08 1L22.08 2L23.08 3L25.08 3L26.08 4L26.08 5L25.08 6L23.08 6L22.08 5M27.6 0L31.6 0M29.6 0L29.6 6"/></svg><svg viewBox="0 0 37.12 6" style="width:6.187em" aria-hidden="true"><path d="M0 0L2 6L4 0M9.52 0L5.52 0L5.52 6L9.52 6M5.52 3L8.52 3M11.04 6L11.04 0L14.04 0L15.04 1L15.04 2L14.04 3L11.04 3M13.04 3L15.04 6M20.56 1L19.56 0L17.56 0L16.56 1L16.56 2L17.56 3L19.56 3L20.56 4L20.56 5L19.56 6L17.56 6L16.56 5M23.08 0L25.08 0M24.08 0L24.08 6M23.08 6L25.08 6M28.6 0L30.6 0L31.6 1L31.6 5L30.6 6L28.6 6L27.6 5L27.6 1L28.6 0M33.12 6L33.12 0L37.12 6L37.12 0"/></svg></span></p>
+      <h2><span class="gt"><span class="vh">Cobalt Wing 0.18.0</span><svg viewBox="0 0 31.6 6" style="width:5.267em" aria-hidden="true"><path d="M4 1L3 0L1 0L0 1L0 5L1 6L3 6L4 5M6.52 0L8.52 0L9.52 1L9.52 5L8.52 6L6.52 6L5.52 5L5.52 1L6.52 0M11.04 0L11.04 6M11.04 0L14.04 0L15.04 1L15.04 2L14.04 3L11.04 3M14.04 3L15.04 4L15.04 5L14.04 6L11.04 6L11.04 6M16.56 6L16.56 2L18.56 0L20.56 2L20.56 6M16.56 3L20.56 3M22.08 0L22.08 6L26.08 6M27.6 0L31.6 0M29.6 0L29.6 6"/></svg><svg viewBox="0 0 20.56 6" style="width:3.427em" aria-hidden="true"><path d="M0 0L1 6L2 3L3 6L4 0M6.52 0L8.52 0M7.52 0L7.52 6M6.52 6L8.52 6M11.04 6L11.04 0L15.04 6L15.04 0M20.56 1L19.56 0L17.56 0L16.56 1L16.56 5L17.56 6L19.56 6L20.56 5L20.56 3L18.56 3"/></svg><svg viewBox="0 0 31.6 6" style="width:5.267em" aria-hidden="true"><path d="M1 0L3 0L4 1L4 5L3 6L1 6L0 5L0 1L1 0M3 1L1 5M7.52 5L7.52 6M12.04 1L13.04 0M13.04 0L13.04 6M12.04 6L14.04 6M17.56 0L19.56 0L20.56 1L20.56 2L19.56 3L17.56 3L16.56 2L16.56 1L17.56 0M17.56 3L16.56 4L16.56 5L17.56 6L19.56 6L20.56 5L20.56 4L19.56 3M24.08 5L24.08 6M28.6 0L30.6 0L31.6 1L31.6 5L30.6 6L28.6 6L27.6 5L27.6 1L28.6 0M30.6 1L28.6 5"/></svg></span></h2>
+      <p class="muted">January 1, 2027</p>
+    </div>
+    <div class="cta"><a class="btn primary" href="https://github.com/lionblaze55/cobalt-wing/releases/download/v0.18.0/CobaltWing-0.18.0.apk" data-download><span class="gt"><span class="vh">Download for Android</span><svg viewBox="0 0 42.64 6" style="width:7.107em" aria-hidden="true"><path d="M0 0L3 0L4 1L4 5L3 6L0 6L0 0M6.52 0L8.52 0L9.52 1L9.52 5L8.52 6L6.52 6L5.52 5L5.52 1L6.52 0M11.04 0L12.04 6L13.04 3L14.04 6L15.04 0M16.56 6L16.56 0L20.56 6L20.56 0M22.08 0L22.08 6L26.08 6M28.6 0L30.6 0L31.6 1L31.6 5L30.6 6L28.6 6L27.6 5L27.6 1L28.6 0M33.12 6L33.12 2L35.12 0L37.12 2L37.12 6M33.12 3L37.12 3M38.64 0L41.64 0L42.64 1L42.64 5L41.64 6L38.64 6L38.64 0"/></svg><svg viewBox="0 0 15.04 6" style="width:2.507em" aria-hidden="true"><path d="M4 0L0 0L0 6M0 3L3 3M6.52 0L8.52 0L9.52 1L9.52 5L8.52 6L6.52 6L5.52 5L5.52 1L6.52 0M11.04 6L11.04 0L14.04 0L15.04 1L15.04 2L14.04 3L11.04 3M13.04 3L15.04 6"/></svg><svg viewBox="0 0 37.12 6" style="width:6.187em" aria-hidden="true"><path d="M0 6L0 2L2 0L4 2L4 6M0 3L4 3M5.52 6L5.52 0L9.52 6L9.52 0M11.04 0L14.04 0L15.04 1L15.04 5L14.04 6L11.04 6L11.04 0M16.56 6L16.56 0L19.56 0L20.56 1L20.56 2L19.56 3L16.56 3M18.56 3L20.56 6M23.08 0L25.08 0L26.08 1L26.08 5L25.08 6L23.08 6L22.08 5L22.08 1L23.08 0M28.6 0L30.6 0M29.6 0L29.6 6M28.6 6L30.6 6M33.12 0L36.12 0L37.12 1L37.12 5L36.12 6L33.12 6L33.12 0"/></svg></span> <small data-size>5435 KB</small></a></div>
+  </div>
+  <div class="prose"><ul>
+<li><strong>New tutorials you learn by doing.</strong> Boot Camp and Dogfighting used to be drones to shoot while tips scrolled by. Now they
+  are twelve short lessons that wait until you have done what they ask.</li>
+<li>Fly through rings to learn steering. A picture of a phone or a thumb shows which way to go for the next one.</li>
+<li>Controls appear one at a time, and a ring closes in on the one the lesson is about.</li>
+<li>Time slows down when a missile gets close, so there is a moment to find ROLL. Each one you dodge comes faster.</li>
+<li>Overheat your guns on purpose, and reset them while the needle moves at half speed.</li>
+<li>You can't fail or be shot down before the last fight, and any lesson can be skipped.</li>
+<li>The first lesson lets you switch between tilting and the touch stick, to find out which one you like.</li>
+<li>New players are offered Boot Camp when they first open the game. How to Fly has buttons for both tutorials.</li>
+</ul>
+<p><strong>Install:</strong> download <code>CobaltWing-0.18.0.apk</code> on your phone and open it. Updates install over earlier versions and keep your progress.</p>
+<p>SHA-256: <code>819364b92554ddabb542d2460127d0c73d10ab1999f12f9af46954a4955a7b85</code></p></div>
+</div>
+
+<h2><span class="gt"><span class="vh">Installing</span><svg viewBox="0 0 53.68 6" style="width:8.947em" aria-hidden="true"><path d="M1 0L3 0M2 0L2 6M1 6L3 6M5.52 6L5.52 0L9.52 6L9.52 0M15.04 1L14.04 0L12.04 0L11.04 1L11.04 2L12.04 3L14.04 3L15.04 4L15.04 5L14.04 6L12.04 6L11.04 5M16.56 0L20.56 0M18.56 0L18.56 6M22.08 6L22.08 2L24.08 0L26.08 2L26.08 6M22.08 3L26.08 3M27.6 0L27.6 6L31.6 6M33.12 0L33.12 6L37.12 6M39.64 0L41.64 0M40.64 0L40.64 6M39.64 6L41.64 6M44.16 6L44.16 0L48.16 6L48.16 0M53.68 1L52.68 0L50.68 0L49.68 1L49.68 5L50.68 6L52.68 6L53.68 5L53.68 3L51.68 3"/></svg></span></h2>
+<ol>
+  <li>Download the APK on your phone.</li>
+  <li>Open it. Android asks once if your browser may install apps. Allow it.</li>
+  <li>Updates install over the top and keep your progress.</li>
+</ol>
+<p class="muted">Needs Android 8.0 or newer. No Google Play Services required.</p>
+<h2><span class="gt"><span class="vh">Earlier versions</span><svg viewBox="0 0 37.12 6" style="width:6.187em" aria-hidden="true"><path d="M4 0L0 0L0 6L4 6M0 3L3 3M5.52 6L5.52 2L7.52 0L9.52 2L9.52 6M5.52 3L9.52 3M11.04 6L11.04 0L14.04 0L15.04 1L15.04 2L14.04 3L11.04 3M13.04 3L15.04 6M16.56 0L16.56 6L20.56 6M23.08 0L25.08 0M24.08 0L24.08 6M23.08 6L25.08 6M31.6 0L27.6 0L27.6 6L31.6 6M27.6 3L30.6 3M33.12 6L33.12 0L36.12 0L37.12 1L37.12 2L36.12 3L33.12 3M35.12 3L37.12 6"/></svg><svg viewBox="0 0 42.64 6" style="width:7.107em" aria-hidden="true"><path d="M0 0L2 6L4 0M9.52 0L5.52 0L5.52 6L9.52 6M5.52 3L8.52 3M11.04 6L11.04 0L14.04 0L15.04 1L15.04 2L14.04 3L11.04 3M13.04 3L15.04 6M20.56 1L19.56 0L17.56 0L16.56 1L16.56 2L17.56 3L19.56 3L20.56 4L20.56 5L19.56 6L17.56 6L16.56 5M23.08 0L25.08 0M24.08 0L24.08 6M23.08 6L25.08 6M28.6 0L30.6 0L31.6 1L31.6 5L30.6 6L28.6 6L27.6 5L27.6 1L28.6 0M33.12 6L33.12 0L37.12 6L37.12 0M42.64 1L41.64 0L39.64 0L38.64 1L38.64 2L39.64 3L41.64 3L42.64 4L42.64 5L41.64 6L39.64 6L38.64 5"/></svg></span></h2>
+
+<details class="release-card">
+  <summary><span><strong>0.17.3</strong></span>
+    <span class="muted">December 31, 2026</span></summary>
+  <div class="prose"><ul>
+<li><strong>Green means on target.</strong> The box ahead of your target used to turn green as soon as your shots bent toward it, and many
+  of those were never going to hit, above all from far away. Now it is green when a shot fired at that moment is on course.
+  It can still miss if the target turns away. Your shots bend just as much as before.</li>
+<li><strong>The railgun says the same.</strong> While it charges, the box sits right on your target and is green when your aim is good. The
+  ring is thin and shows the charge: blue while it fills, bright green for full damage, and dim once that moment has
+  passed. Both green means fire.</li>
+<li><strong>The railgun marks whoever you point at</strong> while it charges. Before, it could hold on to an enemy off to the side.</li>
+<li>The four lines that closed in on the crosshair while the railgun charged are gone. The ring shows the same thing.</li>
+<li><strong>A touch of aim help for the railgun:</strong> a slug turns by up to half a degree if that is enough to hit your target.
+  Computer pilots don't get it.</li>
+<li><strong>Less battery:</strong> menus draw at most about 60 times a second and a paused match 30, unless you touch it. The motion
+  sensors only run while you fly with tilt. The screen can switch itself off in menus, but not in flight or in a lobby.
+  With the sound at zero, no sound is worked out. Flying is as smooth as before.</li>
+<li><strong>Balance:</strong> every ship, gun, missile, module and survival upgrade was compared in thousands of simulated fights, and
+  what stood out was brought closer to the rest. The Talon, the pulse cannon, homing missiles and how fast anything locks
+  are as before. So is the railgun, apart from its aim.</li>
+<li><strong>Ships:</strong> the Dart is tougher (hull 70 to 78, shield 60 to 68). The Bulwark is a little faster and turns 5% faster.
+    The Broadside, with its four guns, is less tough (hull 110 to 95, shield 85 to 72).</li>
+<li><strong>Guns:</strong> beam laser 26 to 20 damage, lance laser 85 to 68, scatter gun 6 to 7 for each bolt.</li>
+<li><strong>Anti-matter missile:</strong> its own blast no longer hurts the ship it hit a second time, and it takes 25 s to reload
+    instead of 20. Torpedoes don't hit a ship twice either. Against stations and turrets nothing changes.</li>
+<li><strong>Cloaking device:</strong> shooting ends it. It lasts 4 s instead of 6, and is ready again after 30 s instead of 20.</li>
+<li><strong>Defense matrix:</strong> takes 40% off every missile hit. Before, it took 25% off blasts only, so homing missiles got
+    through in full. Rolls come back faster too.</li>
+<li><strong>Armor plate</strong> gives 50% more hull instead of 40%. The <strong>afterburner</strong> has a little more boost and refills faster.</li>
+<li><strong>Shield generator</strong> gives 40% more shield instead of 45%, and its recharge is a little slower. A <strong>shield battery</strong>
+    gives back 65% of the shield each time instead of all of it.</li>
+<li><strong>Survival upgrades:</strong> Rapid Fire 18% to 20%, Bigger Shield 25% to 20%.</li>
+<li>In a multiplayer match, all phones should have the same version.</li>
+</ul>
+<p><strong>Install:</strong> download <code>CobaltWing-0.17.3.apk</code> on your phone and open it. Updates install over earlier versions and keep your progress.</p>
+<p>SHA-256: <code>a77c249035f16e626637390e7aabe3249e32427ca9e5da30aa87c753e3f9aff4</code></p></div>
+  <p><a href="https://github.com/lionblaze55/cobalt-wing/releases/download/v0.17.3/CobaltWing-0.17.3.apk">CobaltWing-0.17.3.apk</a> · 5424 KB</p>
+</details>
+
+<details class="release-card">
+  <summary><span><strong>0.17.2</strong></span>
+    <span class="muted">December 31, 2026</span></summary>
+  <div class="prose"><ul>
+<li><strong>Tilt steering works on tablets.</strong> Many tablets count landscape as upright, and the game took that for a hard turn to
+  the side. Phones steer as before.</li>
+<li>Sound no longer risks playing twice at once when you leave the game and come straight back while headphones disconnect.</li>
+<li>An exported save is no longer empty if Android closes the game while you pick where to put it.</li>
+<li>An imported save is stored right away.</li>
+</ul>
+<p><strong>Install:</strong> download <code>CobaltWing-0.17.2.apk</code> on your phone and open it. Updates install over earlier versions and keep your progress.</p>
+<p>SHA-256: <code>f8d4bb367d350a451ca4e208b5af31c026eef04adb136ffd40da4afde7b52ed6</code></p></div>
+  <p><a href="https://github.com/lionblaze55/cobalt-wing/releases/download/v0.17.2/CobaltWing-0.17.2.apk">CobaltWing-0.17.2.apk</a> · 5421 KB</p>
+</details>
+
+<details class="release-card">
+  <summary><span><strong>0.17.1</strong></span>
+    <span class="muted">December 31, 2026</span></summary>
+  <div class="prose"><ul>
+<li><strong>Pick parts from a list:</strong> tap a gun, pylon, bay or paint to see everything that fits there, with what it does. The bars
+  show what you gain in green and what you lose in red, and holding a finger on a part shows that without fitting it.</li>
+<li><strong>Reset to default:</strong> a button in the hangar puts back the gun, pylon and bays a ship came with. Your paint and saved
+  loadouts stay.</li>
+<li><strong>Interceptor and fighter are only a button in flight now.</strong> They are two ways to fly any ship, but the hangar made them
+  look like two kinds of ship. Your next flight starts the way you last flew.</li>
+<li><strong>A screen for your loadouts:</strong> SAVE AS LOADOUT is under the list, and each one can be renamed, duplicated or deleted.
+  The hangar shows the name of the one you are flying.</li>
+<li><strong>Save changes to a loadout:</strong> when you change something, every loadout gets a SAVE button. The one you started from saves
+  at once, and overwriting any other asks first.</li>
+<li><strong>Undo:</strong> tapping another loadout replaces changes you haven't saved, and UNDO brings them back.</li>
+<li><strong>Names stay unique:</strong> if a name is taken, you can overwrite the old loadout or pick another name.</li>
+<li><strong>Smoother:</strong> the game makes up to two thirds less throwaway memory each frame in a fight, and sends the graphics chip
+  about half as many commands in arenas with rocks and girders. How it plays hasn't changed.</li>
+<li>Kicking a player and importing a save file now ask in the same box as everything else.</li>
+<li>A railgun trail from the last match no longer shows up at the start of the next.</li>
+<li>For anyone who works on the code: it is sorted into smaller files with sections and comments, the wiki has a page on
+  where to change what, unused code is gone, and there are new checks for that.</li>
+</ul>
+<p><strong>Install:</strong> download <code>CobaltWing-0.17.1.apk</code> on your phone and open it. Updates install over earlier versions and keep your progress.</p>
+<p>SHA-256: <code>95bb2556469074739e74e7114d954fa992d9307f076f8dc40cfae89c8a4c63d3</code></p></div>
+  <p><a href="https://github.com/lionblaze55/cobalt-wing/releases/download/v0.17.1/CobaltWing-0.17.1.apk">CobaltWing-0.17.1.apk</a> · 5421 KB</p>
+</details>
+
+<details class="release-card">
+  <summary><span><strong>0.17.0</strong></span>
+    <span class="muted">December 31, 2026</span></summary>
+  <div class="prose"><ul>
+<li><strong>Change between interceptor and fighter in flight.</strong> Tap the button at the top left: interceptor to follow, escort and
+  strike, fighter for tight dogfights. You get a short sound and a message. The hangar still sets how a mission starts.</li>
+<li><strong>Railgun</strong>, for the missile slot. Hold to charge, let go to fire. The slug hits at once, goes through ships and does 120
+  damage, or 180 if you let go while the ring is green. No lock, no aim assist, two slugs per pylon.</li>
+<li><strong>Lance laser</strong>, a new main gun: one heavy shot at a time, nearly instant, from very far away.</li>
+<li><strong>The fusion torpedo is now the siege torpedo:</strong> slower, with double damage and a wider blast against turrets, stations
+  and dreadnoughts.</li>
+<li><strong>A line about every pilot</strong> in the table after a match: longest hit, best aim, who they kept shooting down and more.</li>
+<li><strong>Saved loadouts:</strong> keep up to five for each ship under a name, in the hangar.</li>
+<li><strong>Save file:</strong> export your settings, loadouts and progress to a file and import them again, in Settings.</li>
+<li><strong>The touch stick is invisible until you touch the screen.</strong> It appears under your thumb and goes away when you lift it.</li>
+<li><strong>Stick size</strong> is a new setting, from 50% to 200%. The edge of the ring is a full turn at any size. Sensitivity no longer
+  changes how big the ring is: above 100% you reach a full turn before the edge, and below 100% the middle is gentler.</li>
+<li><strong>Fairer multiplayer:</strong> guests saw other ships a little behind where they really were, so many good shots missed. Now
+  the host judges a guest's shots by what was on that guest's screen, and ships move without trailing behind.</li>
+<li>The warning sound for getting close to the edge of the zone is back. It had gone missing in 0.16.0.</li>
+<li>The second tutorial lends you homing missiles if your ship carries something that doesn't lock on.</li>
+<li>Everyone in a multiplayer game needs this version.</li>
+</ul>
+<p><strong>Install:</strong> download <code>CobaltWing-0.17.0.apk</code> on your phone and open it. Updates install over earlier versions and keep your progress.</p>
+<p>SHA-256: <code>37b264873efcbf692c943fe6612ae5b27d06c1ec7e37e02b112695755a444356</code></p></div>
+  <p><a href="https://github.com/lionblaze55/cobalt-wing/releases/download/v0.17.0/CobaltWing-0.17.0.apk">CobaltWing-0.17.0.apk</a> · 5405 KB</p>
+</details>
+
+<details class="release-card">
+  <summary><span><strong>0.16.0</strong></span>
+    <span class="muted">December 30, 2026</span></summary>
+  <div class="prose"><ul>
+<li><strong>The touch stick stays put.</strong> It still appears wherever your thumb lands, but it no longer slides along when you push past
+  its edge, so center and full turn stay in the same place until you let go. If a palm rests on the screen too, the finger
+  that moves most steers.</li>
+<li><strong>Faster start.</strong> The sound effects come ready-made with the app. Before, the phone made them all again every time you
+  opened the game, and the first ones could be missing. The app is about 5 MB for it.</li>
+<li><strong>The code was reorganized</strong> to make it easier to keep going for years: a current Java and current build tools, one
+  layout for all of it, files split by topic, and more checks before a release. Flying, fighting and looks are the same.</li>
+<li>0.16.0 and 0.15.0 can play together.</li>
+</ul>
+<p><strong>Install:</strong> download <code>CobaltWing-0.16.0.apk</code> on your phone and open it. Updates install over earlier versions and keep your progress.</p>
+<p>SHA-256: <code>199b95dd5f20f704e3a392fea6ece677e73d0ff983c181b046af9712ffb75acc</code></p></div>
+  <p><a href="https://github.com/lionblaze55/cobalt-wing/releases/download/v0.16.0/CobaltWing-0.16.0.apk">CobaltWing-0.16.0.apk</a> · 4786 KB</p>
+</details>
+
+<details class="release-card">
+  <summary><span><strong>0.15.0</strong></span>
+    <span class="muted">December 30, 2026</span></summary>
+  <div class="prose"><ul>
+<li><strong>A proper leaderboard after every match:</strong> kills, ships lost, damage, how many shots hit and best streak for every pilot,
+  plus flags captured or time on the hill in those modes. Nothing that happens after the end counts anymore.</li>
+<li><strong>A new lobby for multiplayer.</strong> Everyone sees who flies on which side. The host can add bots to either side, move bots
+  and players across, set each bot's skill on its own, and kick a bot or a player.</li>
+<li><strong>Rematch votes in multiplayer.</strong> Everyone can vote on the score sheet. The rematch starts at once if everybody wants
+  it, or after ten seconds if more than half do. Before, only the host could start again, from the lobby.</li>
+<li><strong>After a mission</strong> you see what each medal takes and what the next mission is. PLAY AGAIN starts the same
+  mission over at once, also after a win.</li>
+<li><strong>Bot Battle has the same setup as the lobby.</strong> Pick the sides, add or remove bots, and set how good each one is. Up to
+  eight a side.</li>
+<li><strong>All the menus match now.</strong> Same margins, rows and buttons everywhere, and on long phones everything stays clear of the
+  camera hole. Briefings list what each medal takes in the same words as the score sheet.</li>
+<li><strong>Smoother flying.</strong> The game makes about half as much garbage for Android to clean up in a fight, which is what causes
+  small hitches, and it no longer overwrites drawing data the graphics chip may still be reading.</li>
+<li><strong>A simpler pause menu:</strong> Resume, Restart, Settings and Exit. The controls and field of view it used to repeat are in
+  Settings, one tap away.</li>
+<li>0.15.0 and 0.14.2 can play together, but a phone on 0.14.2 can't vote and doesn't have the new lobby.</li>
+</ul>
+<p><strong>Install:</strong> download <code>CobaltWing-0.15.0.apk</code> on your phone and open it. Updates install over earlier versions and keep your progress.</p>
+<p>SHA-256: <code>5cbd7f7c9d0061dc2f1cb1c7461a4074cf5e8f5b6e86aeaabcc864423859b5ef</code></p></div>
+  <p><a href="https://github.com/lionblaze55/cobalt-wing/releases/download/v0.15.0/CobaltWing-0.15.0.apk">CobaltWing-0.15.0.apk</a> · 262 KB</p>
+</details>
+
+<details class="release-card">
+  <summary><span><strong>0.14.2</strong></span>
+    <span class="muted">December 30, 2026</span></summary>
+  <div class="prose"><ul>
+<li><strong>A simpler aiming box.</strong> It is green while the soft lock is on and amber when it isn't. The filled version is gone.</li>
+<li><strong>Shots fly 40% faster,</strong> back to the speed they had before 0.13.0, and reach as far as before. That goes for everyone.</li>
+<li><strong>The soft lock is weaker</strong> to make up for it. You have to aim a bit closer to the box, and shots bend at most half of the
+  way.</li>
+<li><strong>Computer pilots aim like people.</strong> They used to know your exact course at every moment. Now they notice a turn a moment
+  late and their hands aren't perfectly steady, so hard turns throw off their aim. Better pilots are quicker and steadier.</li>
+<li><strong>The edge of the combat zone is solid.</strong> Fly into it and you bounce off and take some damage. At a shallow angle you slide
+  along it. Shots and missiles stop there too.</li>
+<li><strong>Ramming.</strong> Ships no longer fly through each other. Hit an enemy head-on and you both take the same damage, more the
+  faster you close: about half a ship at cruising speed, both ships if you're both boosting. You get the kill if they don't make it.
+  Teammates just bump. Computer pilots try to swerve out of the way.</li>
+<li>Multiplayer needs 0.14.2 on every phone.</li>
+</ul>
+<p><strong>Install:</strong> download <code>CobaltWing-0.14.2.apk</code> on your phone and open it. Updates install over earlier versions and keep your progress.</p>
+<p>SHA-256: <code>d4d2a9d710db9e28140976126acfb06d436f5cde0333acc83b43c916a38aacb0</code></p></div>
+  <p><a href="https://github.com/lionblaze55/cobalt-wing/releases/download/v0.14.2/CobaltWing-0.14.2.apk">CobaltWing-0.14.2.apk</a> · 251 KB</p>
+</details>
+
+<details class="release-card">
+  <summary><span><strong>0.14.1</strong></span>
+    <span class="muted">December 30, 2026</span></summary>
+  <div class="prose"><ul>
+<li><strong>All settings from the pause menu.</strong> Pause a battle and tap SETTINGS to change the sensitivity or anything else, then go
+  straight back in. Difficulty and callsign count from your next mission.</li>
+<li><strong>Taps on the pause menu</strong> no longer reach the flight buttons behind it.</li>
+<li><strong>Medals</strong> go by the difficulty you started the mission on.</li>
+<li>0.14.1 and 0.14.0 can play together.</li>
+</ul>
+<p><strong>Install:</strong> download <code>CobaltWing-0.14.1.apk</code> on your phone and open it. Updates install over earlier versions and keep your progress.</p>
+<p>SHA-256: <code>66e2ea6d1762eb1fa758c162dacd655632eb6d21d4614747f16c51ebe36210d4</code></p></div>
+  <p><a href="https://github.com/lionblaze55/cobalt-wing/releases/download/v0.14.1/CobaltWing-0.14.1.apk">CobaltWing-0.14.1.apk</a> · 249 KB</p>
+</details>
+
+<details class="release-card">
+  <summary><span><strong>0.14.0</strong></span>
+    <span class="muted">December 30, 2026</span></summary>
+  <div class="prose"><ul>
+<li><strong>Guns are more forgiving.</strong> Aim within a few degrees of the box ahead of your target and your shots bend part of the
+  way toward it. The box turns green when it helps. It never turns your ship, and wild shots still miss. Computer
+  pilots don't get it.</li>
+<li><strong>Guns overheat.</strong> Hold the trigger too long and they cook off for a few seconds. Pulse cannons last 3.4 seconds, beam
+  lasers 3 and scatter guns 2.4, and each cools at its own pace. Computer pilots have to live with it too.</li>
+<li><strong>Quick reset.</strong> While your guns are out, a needle crosses a gauge under the crosshair and around the gun button. Lift
+  and tap GUN in the green and they are back at once. You get one try. Comes with its own sounds.</li>
+<li><strong>Steering no longer dies in a steep climb or dive.</strong> Interceptors used to stop dead at 80 degrees, and turning up there
+  mostly spun the view. Now they turn at full speed in every direction. Pull right over the top and you loop. Let go
+  while upside down and the ship rolls itself level.</li>
+<li><strong>Touch steering no longer gets lost</strong> when one thumb lands just as the other lifts, or when a palm or a resting finger
+  touches the screen before your thumb does. A palm at the very edge no longer pulls the ship to one side. Starting a drag near the middle or near the top of the screen now steers too.</li>
+<li><strong>Tilt restarts itself</strong> if the phone's motion sensor goes quiet.</li>
+<li><strong>The box ahead of your target is exact now,</strong> also when the target is turning or you are closing in on it. Well-aimed
+  shots land about half again as often. It is green while your shots bend, whether you have missiles or not, and its middle fills in
+  when a shot should land. It is amber when a hull or a rock is in the way.</li>
+<li><strong>Enemy missiles steer properly.</strong> Unless fired at you head on, they used to sail past even if you flew dead straight.
+  Now flying straight gets you hit from any side. A roll still always works, and a hard turn with BOOST beats at least half of them.</li>
+<li><strong>Cover breaks locks.</strong> A rock, a hull, a wreck or a hill between you and your target breaks the missile lock and the gun
+  assist at once, and BLOCKED shows under the target. Enemies can't lock on to you through cover either.</li>
+<li><strong>Around a dreadnought,</strong> parts on the far side no longer take the target from the ones you can hit.</li>
+<li><strong>Out of missiles,</strong> the time to the next one shows under your target. Without a missile there is nothing to lock.</li>
+<li><strong>Fewer missiles, and they come back.</strong> 4 homing missiles per pylon in place of 20, 2 anti-matter in place of 6, and 2
+  torpedoes in place of 4. Used ones return one at a time: every 10 seconds, 20 for anti-matter and 15 for torpedoes. The
+  ring on the missile button shows the next one, and a kill gives you one right away.</li>
+<li>The Computer module widens the gun assist. Its "better lead marker" never did much.</li>
+<li>Multiplayer needs 0.14.0 on every phone.</li>
+</ul>
+<p><strong>Install:</strong> download <code>CobaltWing-0.14.0.apk</code> on your phone and open it. Updates install over earlier versions and keep your progress.</p>
+<p>SHA-256: <code>3af623e7719bed1c01b0795df23693849a54cee4ca0577d9b0764321e89adb21</code></p></div>
+  <p><a href="https://github.com/lionblaze55/cobalt-wing/releases/download/v0.14.0/CobaltWing-0.14.0.apk">CobaltWing-0.14.0.apk</a> · 248 KB</p>
+</details>
+
+<details class="release-card">
+  <summary><span><strong>0.13.0</strong></span>
+    <span class="muted">December 29, 2026</span></summary>
+  <div class="prose"><ul>
+<li><strong>A calmer pace, closer to StarPagga.</strong> Measured against footage of the original, our ships turned almost twice as
+  fast as its hardest steady turns. Everything now flies 30% slower and turns 35% slower, so your aim, the width of
+  your turns and how far you tilt or push the stick stay as they were. Shots and missiles slowed down by the same share.</li>
+<li><strong>Boost adds 45%</strong> to your speed and no longer 65%.</li>
+<li>Missions start with the two sides a little closer together, so the first shots come about as soon as before.</li>
+<li>The breaks between missile locks grew to match: 25 seconds on Cadet, 16 on Pilot, 9 on Ace.</li>
+<li>Multiplayer needs 0.13.0 on every phone.</li>
+</ul>
+<p><strong>Install:</strong> download <code>CobaltWing-0.13.0.apk</code> on your phone and open it. Updates install over earlier versions and keep your progress.</p>
+<p>SHA-256: <code>3cba3510261a45183b1aac0ae52c47d52880b4a3ef447079f10b57780dc71912</code></p></div>
+  <p><a href="https://github.com/lionblaze55/cobalt-wing/releases/download/v0.13.0/CobaltWing-0.13.0.apk">CobaltWing-0.13.0.apk</a> · 243 KB</p>
+</details>
+
+<details class="release-card">
+  <summary><span><strong>0.12.1</strong></span>
+    <span class="muted">December 29, 2026</span></summary>
+  <div class="prose"><ul>
+<li><strong>Enemies take turns.</strong> Every Hollow pilot in range used to lock on to you at once, in under a second, and start over
+  the moment you shook one off. Now only one at a time may go for a lock, it takes them longer, and after a missile, a
+  roll or a broken lock nobody tries again for a while: 18 seconds on Cadet, 11 on Pilot, 6 on Ace.</li>
+<li><strong>You can outfly a missile.</strong> Turning hard as it closes in gets you clear some of the time, turning hard with BOOST
+  most of the time, and one that flies past you is gone for good. Before, only a roll helped.</li>
+<li><strong>Three rolls</strong> in place of two, and they come back in 7 seconds instead of 9.</li>
+<li><strong>Fewer guns on you at once:</strong> one enemy on Cadet, two on Pilot, three on Ace. The rest look for someone else.</li>
+<li>All of this is about computer pilots against people. Your own lock and missiles are unchanged, and so are matches
+  between people.</li>
+</ul>
+<p><strong>Install:</strong> download <code>CobaltWing-0.12.1.apk</code> on your phone and open it. Updates install over earlier versions and keep your progress.</p>
+<p>SHA-256: <code>99772644712fca2dc6ed36a3ce963d399ce193d85986f462f42cb9ffa7c57269</code></p></div>
+  <p><a href="https://github.com/lionblaze55/cobalt-wing/releases/download/v0.12.1/CobaltWing-0.12.1.apk">CobaltWing-0.12.1.apk</a> · 243 KB</p>
+</details>
+
+<details class="release-card">
+  <summary><span><strong>0.12.0</strong></span>
+    <span class="muted">December 29, 2026</span></summary>
+  <div class="prose"><ul>
+<li><strong>The ship no longer flips by itself.</strong> Two bugs caused it. With tilt controls, the phone buzzing when you were hit
+  could be taken for you shaking it, which set off a barrel roll and spent one. And touching a wall, a rock or a hull
+  threw the nose around by up to 20 degrees at once, again on every bounce. The game now ignores its own vibration, and
+  a knock turns you smoothly along the surface. Barrel rolls when you ask for one, and free rolling in Fighter flight,
+  are as before.</li>
+<li><strong>Settings has a SHAKE TO ROLL switch</strong> next to the sensitivity.</li>
+<li><strong>Dreadnoughts are two and a half times the size,</strong> almost 1.2 kilometers from the jaws to the engines, with a trench
+  over 100 meters wide.</li>
+<li><strong>They are rebuilt in far more detail:</strong> machinery over every deck and wall, lit windows, armor seams, gun decks along
+  the flanks, a hangar under the belly, fighters parked in the side bays, two smaller towers, dishes, and a great gun
+  under the bow. They carry fourteen flak turrets, which turn to follow you.</li>
+<li><strong>In survival they jump in,</strong> out of a flash of light, wherever there is the most room.</li>
+<li><strong>New planets.</strong> The mission map had flat circles for planets. It now has real ones: Earth, the Moon, Mars, Saturn
+  with its rings and their shadow, Titan and two worlds further out, and none of them sits behind a button any more.
+  The Earth, Moon and Saturn you fly past are redone the same way, sharp at any resolution, and the Moon over the
+  shipyard is lit.</li>
+<li><strong>New transports.</strong> The freighters in Convoy Home have a cockpit, a long frame hung with containers and fuel tanks,
+  and four engines, and they fly nose first.</li>
+<li><strong>New frigates, generators, turrets and citadel,</strong> in the style of the dreadnought. Cranes, half-built ships and
+  habitats float around the shipyard where there used to be girders and boxes.</li>
+<li><strong>What looks solid is solid.</strong> You collided with an invisible ball inside the citadel, its forts, transports, frigates,
+  generators and shipyard pieces, so you could fly through their corners and spires, and shots stopped in empty space
+  beside them. All of them now have shapes that follow the model, and so do the dreadnought's spires and wingtips.</li>
+<li><strong>Crashing matters.</strong> Flying straight into something big stops you and costs more the faster you go: under half of a
+  full ship at cruising speed, and up to all of it at full boost. Brushing along a wall still costs next to nothing.</li>
+<li><strong>You hear a lock coming.</strong> While an enemy closes a missile lock on you there are low blips that speed up, a bar under
+  the reticle and an arrow toward whoever it is. They stop the moment you break away. Until now the first warning came
+  when the missile was already on its way.</li>
+<li><strong>Heart of the Citadel is a mission now</strong> and not a single volley. Six turrets on the forts hold a shield around the
+  core, and all of them have to go before you can touch it.</li>
+<li>The last two drones in Dogfighting carry missiles, so the lesson about breaking locks has something to break.</li>
+<li>Turrets at the citadel stand on the roofs of the forts and no longer float beside them.</li>
+<li>The kill cam no longer cuts from a dreadnought blowing up to somebody caught in the blast.</li>
+<li>Multiplayer needs 0.12.0 on every phone, because the dreadnought changed shape.</li>
+</ul>
+<p><strong>Install:</strong> download <code>CobaltWing-0.12.0.apk</code> on your phone and open it. Updates install over earlier versions and keep your progress.</p>
+<p>SHA-256: <code>ef413d60ad0f828a7b11d9719536221ec738649a5293993169eb43395227e774</code></p></div>
+  <p><a href="https://github.com/lionblaze55/cobalt-wing/releases/download/v0.12.0/CobaltWing-0.12.0.apk">CobaltWing-0.12.0.apk</a> · 241 KB</p>
+</details>
+
+<details class="release-card">
+  <summary><span><strong>0.11.1</strong></span>
+    <span class="muted">December 28, 2026</span></summary>
+  <div class="prose"><ul>
+<li><strong>King of the Hill:</strong> you come back after being shot down. In 0.11.0 one death took you out for the rest of the match.</li>
+<li><strong>A tied match is a draw.</strong> Before, blue won every tie.</li>
+<li><strong>The mission map no longer covers its own back button.</strong> For anyone who had finished the first fourteen missions,
+  the map opened with a mission sitting on top of the back button and the title. The map now scrolls sideways only,
+  and the back button on every screen answers to the whole corner.</li>
+<li><strong>Quieter menu sounds.</strong> A tap is now a soft, low tock in place of a sharp click, at half the volume. Buttons that
+  start something play two soft notes, and no longer play the tap on top of them.</li>
+<li><strong>Pausing is quiet.</strong> The engine, lock tones and missile alarm used to keep going behind the pause menu, and radio
+  messages ran out unread.</li>
+<li><strong>Ships left</strong> are shown at the top in missions and survival, along with the enemies left in a wave.</li>
+<li><strong>RESTART</strong> in the pause menu and <strong>PLAY AGAIN</strong> after a bot battle. Quitting takes you back to where you picked the
+  match, and quitting a survival run still saves your best wave.</li>
+<li><strong>After a match,</strong> the buttons ignore thumbs that are still flying, Android's back button works, and guests can leave
+  without waiting for the host.</li>
+<li><strong>Kill cam:</strong> it stays on the ship you shot down when something else blows up, and names the right one.</li>
+<li><strong>Tablets and open foldables</strong> get a layout that fits. Unfolding a phone or changing its text size no longer restarts
+  the game.</li>
+<li><strong>Multiplayer:</strong> joining a phone that doesn't answer gives up after 12 seconds and says why, where it used to show
+  CONNECTING forever. Guests now hear when a dreadnought arrives.</li>
+<li><strong>Sound</strong> comes back by itself if the audio output changes.</li>
+<li><strong>Updates:</strong> a failed download is always reported, and the installer popup can be closed.</li>
+<li>Settings has a vibration switch, and Bot Battle shows the difficulty.</li>
+<li>Small buttons at the top of the flight display are easier to hit, messages there no longer print over each other, and
+  menu text is easier to read over the planet.</li>
+</ul>
+<p><strong>Install:</strong> download <code>CobaltWing-0.11.1.apk</code> on your phone and open it. Updates install over earlier versions and keep your progress.</p>
+<p>SHA-256: <code>e2b8941e7a61d07438252ba75fe7847200a00e1734b4b199058a8ede43a00565</code></p></div>
+  <p><a href="https://github.com/lionblaze55/cobalt-wing/releases/download/v0.11.1/CobaltWing-0.11.1.apk">CobaltWing-0.11.1.apk</a> · 208 KB</p>
+</details>
+
+<details class="release-card">
+  <summary><span><strong>0.11.0</strong></span>
+    <span class="muted">December 28, 2026</span></summary>
+  <div class="prose"><ul>
+<li><strong>Dreadnoughts.</strong> A Hollow warship almost five hundred meters long, with ten flak turrets. Two jaws reach out ahead
+  of its bow, a crowned tower stands over the stern, and a trench runs down its back under a row of ribs, along the
+  ship's spine, to the reactor. Shoot off its three engines and the shield around the reactor drops. Two new
+  missions, Flagship and Shadow over Titan, are built around one.</li>
+<li><strong>Every ship is redesigned.</strong> None of them is shaped like an airplane any more.</li>
+<li>The Dart is a needle of a cockpit in front of one great engine, with three fins.</li>
+<li>The Talon is a cockpit pod set back between two booms, each with a missile launcher at the front and an engine
+    at the back. Its wings sweep forward.</li>
+<li>The Broadside is an armored wedge under bent wings, with two heavy cannons at each bend.</li>
+<li>The Bulwark is three overlapping shells of armor with a shield emitter ring held out on each side.</li>
+<li>The Hollow drone is an eye gripped by three claws, the raider has jaws that reach past its nose, and the hunter
+    has more blades.</li>
+<li>Hulls have sharp edges, panel lines, painted bands, intakes, vents and guns you can see.</li>
+<li>Shots now leave the gun barrels on each ship, one barrel after the other.</li>
+<li><strong>Survival upgrades.</strong> After each wave you get a quarter of your hull back and choose one of three upgrades: faster
+  or harder guns, more hull, missiles in pairs and so on. A dreadnought joins every fifth wave. The game remembers
+  the furthest wave you've reached.</li>
+<li><strong>Daily patrol.</strong> A new mission every day with a twist, such as no shields or a borrowed ship. It is the same on
+  every phone, so you can compare scores. One ship, one life, as many tries as you like.</li>
+<li><strong>Wing orders.</strong> Tap WING to have your wingmen attack your target, cover you or form up.</li>
+<li><strong>King of the Hill and Duel,</strong> alone or with friends.</li>
+<li><strong>Kill cam.</strong> The game slows down when you bring down an ace or a dreadnought, and when the match is decided. If
+  you're shot down you see how it happened while you wait. Tap to skip it, or turn it off in Settings.</li>
+<li><strong>Controls:</strong></li>
+<li>BOOST is on the left with tilt controls, so you can boost and fire together. Tap it and it keeps running, or hold
+    it as before.</li>
+<li>A button stays pressed when your thumb drifts off its edge, and a thumb on the stick or the speed gauge no
+    longer sets off a button it slides over.</li>
+<li>ROLL or a missile pressed a moment too early goes off as soon as it can, instead of doing nothing.</li>
+<li>The stick no longer jerks the ship when you touch down near the edge of the screen.</li>
+<li>Tilt works lying on your back, feels the same on every phone, and starts from however you hold the phone when
+    you leave the pause menu. CENTER now also resets left and right.</li>
+<li>Shaking to roll takes a real back-and-forth shake. One hard turn doesn't set it off.</li>
+<li>Android's back swipe no longer interrupts a flight, and buttons can't get stuck when Android takes over the screen.</li>
+<li>Missile lock time and tilt sensitivity haven't changed.</li>
+<li>Multiplayer needs 0.11.0 on every phone.</li>
+</ul>
+<p><strong>Install:</strong> download <code>CobaltWing-0.11.0.apk</code> on your phone and open it. Updates install over earlier versions and keep your progress.</p>
+<p>SHA-256: <code>e751844d23231a2947fa84bdd3deb8ea788534916ff7234e742c437ec4a6a263</code></p></div>
+  <p><a href="https://github.com/lionblaze55/cobalt-wing/releases/download/v0.11.0/CobaltWing-0.11.0.apk">CobaltWing-0.11.0.apk</a> · 206 KB</p>
+</details>
+
+<details class="release-card">
+  <summary><span><strong>0.10.0</strong></span>
+    <span class="muted">December 27, 2026</span></summary>
+  <div class="prose"><ul>
+<li><strong>New music.</strong> Nine pieces in place of the single loop: a title theme, hangar, briefing, four battle pieces for
+  different arenas, a fanfare for a win and a quiet piece for a loss. Each has a melody, bass, arpeggio and drums.
+  The mood is dark and tense: minor keys, low leads and bass that holds its ground.</li>
+<li><strong>New sound effects.</strong> All of them are rebuilt to hit harder: a sharp start, a gritty body and a tail, with far more
+  of their energy where a phone speaker can play it.</li>
+<li><strong>A sound for everything you do.</strong> There are 36 now, up from 17. Shots landing on a shield zap and on a hull crunch,
+  and the same goes for hits on you. Your shield going down, coming back and being refilled each have a sound, as do
+  bumping into things, shots that just miss, boost running out, the cloak, torpedoes, your ship dying and coming back,
+  the hull alarm, the zone edge, the radio, and pressing ROLL or the missile button when it can't do anything.</li>
+<li>Enemy guns sound different by ship: drones high, hunters and aces low, turrets lowest. Kills in a row ring higher,
+  lock pips climb as the lock closes, and explosions push the music down for a moment.</li>
+<li><strong>Battle music follows the fight.</strong> It starts with a few instruments and adds bass, drums and the lead as enemies
+  close in or a missile chases you. An enemy ace or a badly damaged ship adds an edge.</li>
+<li>The music is muffled behind the pause menu, and pieces fade into each other.</li>
+<li><strong>The edge of the combat zone makes sense.</strong> The grid now shows on the ceiling and floor as well as the four
+  walls, from twice as far away, and turns amber as you close on it. A warning gives the distance before you reach
+  the edge, and an arrow points back to the middle. Before, flying up or down out of the zone turned you around
+  with no grid in front of you.</li>
+<li><strong>The edge no longer takes the controls.</strong> Past it the ship is pulled back toward the middle, harder the further out
+  you go, and you keep steering the whole time.</li>
+<li><strong>Ships have new names.</strong> Scout is now Dart, Avenger is Talon, Battlestar is Broadside and Resilient is Bulwark.
+  Your loadouts carry over.</li>
+<li><strong>Paint.</strong> Six paint jobs to earn with campaign medals: 1 point for bronze, 2 for silver, 3 for gold. Medals you
+  already have count. The briefing shows what each medal needs.</li>
+<li><strong>Tutorials cover boost, rolls and the zone edge.</strong></li>
+<li><strong>Music test</strong> in Settings plays all nine pieces.</li>
+<li>The flight display has a dark backing over Titan, where it used to fade into the sky, and the kill banner no longer covers
+  your ship.</li>
+<li>Multiplayer needs 0.10.0 on every phone.</li>
+<li><strong>New website.</strong> It is built from the game's own menu parts: cut-corner plates, rows, and the game's lettering.</li>
+</ul>
+<p><strong>Install:</strong> download <code>CobaltWing-0.10.0.apk</code> on your phone and open it. Updates install over earlier versions and keep your progress.</p>
+<p>SHA-256: <code>76b77ea5eb5f2e28d67b7ac4c048428d3bd0b51c7c2ff6a565e5560e9a0355fa</code></p></div>
+  <p><a href="https://github.com/lionblaze55/cobalt-wing/releases/download/v0.10.0/CobaltWing-0.10.0.apk">CobaltWing-0.10.0.apk</a> · 166 KB</p>
+</details>
+
+<details class="release-card">
+  <summary><span><strong>0.9.0</strong></span>
+    <span class="muted">December 27, 2026</span></summary>
+  <div class="prose"><ul>
+<li><strong>New ships.</strong> All seven keep their shapes but are rebuilt as solid models: thick wings, canopies, intakes,
+  guns, missiles, clean paint, lit trim and smoother shading. The Avenger is now a cockpit pod between two engine
+  booms.</li>
+<li><strong>Ring exhaust.</strong> Engines leave a trail of glowing rings that shrink as they go. The trail gets longer and
+  brighter with the throttle.</li>
+<li><strong>New sound.</strong> Every effect and the music are redone to be softer and rounder, and sound is now in stereo:
+  shots and explosions come from the side they happen on.</li>
+<li><strong>New engine sound.</strong> A deep, smooth thrum that rises and throbs faster as you speed up, with a thump and a
+  roar when the afterburner lights.</li>
+<li><strong>Invert either direction.</strong> Up/down and left/right can each be inverted, separately for tilt and for the
+  touch stick, in Settings or from the pause menu.</li>
+<li><strong>Boost for every ship.</strong> A BOOST button gives a burst of speed that recharges. The afterburner module doubles it.</li>
+<li><strong>Barrel roll.</strong> EVADE is now ROLL: a quick roll that slides you sideways, shakes off missiles and breaks locks.
+  Rolls recharge instead of running out.</li>
+<li><strong>Kills pay.</strong> Destroying an enemy restores shield, missiles and boost, more for kills in a row.</li>
+<li><strong>Hit feedback.</strong> Ticks around the crosshair and a sound when your shots land, and a banner on a kill.</li>
+<li><strong>Smarter enemies.</strong> They fly in pairs, jink when hit, break away when you sit on their tail, and roll away from
+  some missiles. Later missions end with a named ace.</li>
+<li><strong>Flatter menus.</strong> Cut-corner plates and hairlines in place of the rounded, glowing buttons.</li>
+<li><strong>New flight display.</strong> Shield, hull, boost and rolls are arcs around the reticle. Slimmer gauge, radar and
+  buttons, health bars on your target, and a new cockpit with a lit instrument panel.</li>
+<li><strong>Touch stick fixes.</strong> Full deflection is always reachable (the stick no longer starts half off the screen), the
+  base follows your thumb, a resting finger is picked up, and sensitivity changes the travel instead of capping
+  the turn. Turns no longer slow down when the nose is pointing steeply up or down.</li>
+<li><strong>Callsign.</strong> The game asks for one the first time it opens.</li>
+<li>Missiles leave a joined-up smoke trail.</li>
+<li>Multiplayer needs 0.9.0 on every phone.</li>
+</ul>
+<p><strong>Install:</strong> download <code>CobaltWing-0.9.0.apk</code> on your phone and open it. Updates install over earlier versions and keep your progress.</p>
+<p>SHA-256: <code>edba7a5b4392e971e2ce7e80a405e74336f1eea48b50d3e94d02de6b5ffc81fd</code></p></div>
+  <p><a href="https://github.com/lionblaze55/cobalt-wing/releases/download/v0.9.0/CobaltWing-0.9.0.apk">CobaltWing-0.9.0.apk</a> · 148 KB</p>
+</details>
+
+<details class="release-card">
+  <summary><span><strong>0.8.0</strong></span>
+    <span class="muted">December 26, 2026</span></summary>
+  <div class="prose"><p>The first public release.</p>
+<ul>
+<li><strong>Built-in updates.</strong> When the game opens it checks GitHub for a newer version, shows what changed and
+  installs it if you say so. You can turn the check off, or check by hand, in Settings.</li>
+<li><strong>Finding nearby phones:</strong> on Android 12 and newer the game may never have asked for the location permission
+  that Wi-Fi Direct needs. Now it does.</li>
+<li>Settings now shows the installed version and links to Ko-fi.</li>
+<li><strong>Test builds install separately.</strong> The app has a new ID and signing key, so 0.7.0 and older can't be
+  updated to this one. Uninstall the old one when you're ready; its medals and loadouts don't carry over.</li>
+</ul>
+<p><strong>Install:</strong> download <code>CobaltWing-0.8.0.apk</code> on your phone and open it. Updates install over earlier versions and keep your progress.</p>
+<p>SHA-256: <code>fe11ff64090604bbcd1b66ce68676ef28d380d10bf2f292baad508240b7058e2</code></p></div>
+  <p><a href="https://github.com/lionblaze55/cobalt-wing/releases/download/v0.8.0/CobaltWing-0.8.0.apk">CobaltWing-0.8.0.apk</a> · 129 KB</p>
+</details>
+<p class="muted small">Every release and its checksum is on <a href="https://github.com/lionblaze55/cobalt-wing/releases">GitHub</a>.</p>
+</section>
+</main>
+<footer class="foot">
+  <div class="wrap foot-row">
+    <p>Cobalt Wing is free software under the <a href="https://github.com/lionblaze55/cobalt-wing/blob/main/LICENSE">GPL-3.0</a>.</p>
+    <p><a href="https://github.com/lionblaze55/cobalt-wing">Source</a> / <a href="https://github.com/lionblaze55/cobalt-wing/issues">Report a bug</a> / <a href="privacy.html">Privacy</a> / <a href="https://ko-fi.com/lionblaze55">Support on Ko-fi</a></p>
+  </div>
+</footer>
+<script src="assets/site.js" defer></script>
+</body>
+</html>
