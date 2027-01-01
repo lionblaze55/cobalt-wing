@@ -436,6 +436,11 @@ public class ShotRec {
             setup.close();
             System.exit(0);
         }
+        if (a.length > 1 && a[1].equals("school")) {
+            school();
+            setup.close();
+            System.exit(0);
+        }
         if (a.length > 1 && a[1].equals("arsenal")) {
             arsenal();
             setup.close();
@@ -575,6 +580,47 @@ public class ShotRec {
         tap(vw() - 80, vh() - 40);
         app.debug.skipIntro();
         app.frame(1 / 60f);
+    }
+
+    /** Every lesson of the tutorials, with tilt and with the stick, and the offer to fly the first one. */
+    static void school() throws Exception {
+        for (int stick = 0; stick < 2; stick++) {
+            app.prefs.control = stick == 0 ? Prefs.CTRL_TILT : Prefs.CTRL_TOUCH;
+            String how = stick == 0 ? "t" : "s";
+            for (int m = Mission.BOOT_CAMP; m <= Mission.DOGFIGHTING; m++) {
+                app.debug.settings();
+                app.frame(.016f);
+                start(m, 1, 0, 60);
+                School s = app.debug.world().school;
+                for (int i = 0; i < s.count(); i++) {
+                    Lesson l = s.lesson();
+                    // To where there is something to see
+                    for (int t = 0; t < 900 && !(l == Lesson.DODGE ? s.rollNow : t > 130); t++) {
+                        if (l == Lesson.HEAT) {
+                            app.debug.me().heat = .7f;
+                        }
+                        app.frame(1 / 60f);
+                    }
+                    shot("s_" + how + "_" + l.ordinal() + "_" + l);
+                    if (l == Lesson.STEER) {
+                        s.done = 5;
+                        run(40);
+                        shot("s_" + how + "_good");
+                    }
+                    s.skip();
+                }
+            }
+        }
+        app.debug.open("HOWTO");
+        run(3);
+        shot("s_howto");
+        plat = new Fake();
+        plat.save = null;
+        app = new App(plat);
+        app.surfaceCreated();
+        app.surfaceChanged(W, H);
+        run(3);
+        shot("s_offer");
     }
 
     /** The railgun, the lance and torpedoes in flight, saved loadouts, the save file, and the table after a big match. */

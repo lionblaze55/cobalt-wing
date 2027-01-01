@@ -40,10 +40,14 @@ public class SimTest {
     }
 
     static World solo(int mission) {
+        return solo(mission, 5);
+    }
+
+    static World solo(int mission, int seed) {
         Config c = new Config();
         c.mode = World.MODE_CAMPAIGN;
         c.mission = mission;
-        c.seed = 5;
+        c.seed = seed;
         c.roster.add(new Slot("P", 0, new Loadout(1, 0, 0), false));
         World w = new World(c, true);
         w.ships.get(0).lives = 3;
@@ -1145,6 +1149,118 @@ public class SimTest {
                         + " ships 700 m away");
     }
 
+    /** Both tutorials, flown by someone who does what each lesson says, and by someone who does nothing at all. */
+    static void lessons() {
+        for (int m = Mission.BOOT_CAMP; m <= Mission.DOGFIGHTING; m++) {
+            int finished = 0;
+            float longest = 0, sum = 0;
+            StringBuilder stuck = new StringBuilder();
+            for (int seed = 0; seed < 12; seed++) {
+                World w = solo(m, seed);
+                w.ships.get(0).lives = -1;
+                w.ships.get(0).in.flight = Input.INTERCEPTOR;
+                float real = 0; // Lessons slow time down.
+                while (w.state == World.RUNNING && real < 600) {
+                    student(w, w.ships.get(0), seed);
+                    w.step();
+                    real += World.DT / w.school.pace;
+                }
+                finished += w.state == World.TEAM0_WON && !w.school.skipped ? 1 : 0;
+                if (w.state == World.RUNNING) {
+                    stuck.append(" ").append(w.school.lesson()).append(" ").append(w.school.done);
+                }
+                longest = Math.max(longest, real);
+                sum += real;
+            }
+            check(
+                    finished == 12 && sum / 12 < 240,
+                    Mission.ALL[m].name + " can be finished, in " + (int) (sum / 12) + " s on average and "
+                            + (int) longest + " s at most" + stuck);
+            World w = solo(m);
+            for (int t = 0; t < 60 * 12; t++) {
+                w.step();
+            }
+            Ship p = w.ships.get(0);
+            check(
+                    w.state == World.RUNNING && w.school.at == 0 && p.alive,
+                    Mission.ALL[m].name + " waits for a pilot who does nothing");
+            for (int i = 0; i < w.school.count() && w.state == World.RUNNING; i++) {
+                w.school.skip();
+                w.step();
+            }
+            w.step();
+            check(w.state == World.TEAM0_WON && w.school.skipped, "Every lesson can be skipped");
+        }
+        // Doing nothing about a missile gets you hit, and the lesson asks again without taking your ship.
+        World w = solo(Mission.DOGFIGHTING);
+        while (w.school.lesson() != Lesson.DODGE) {
+            w.school.skip();
+        }
+        boolean told = false, slowed = false;
+        for (int t = 0; t < 60 * 12; t++) {
+            w.step();
+            told |= w.school.part == 1;
+            slowed |= w.school.rollNow && w.school.pace < .3f;
+        }
+        check(
+                told && slowed && w.school.done == 0 && w.ships.get(0).deaths == 0,
+                "Missiles that hit in the lesson don't count as dodged, and do no harm (" + w.school.done + ")");
+    }
+
+    /** Does what the lesson says, with a hand that is not very steady. */
+    private static void student(World w, Ship p, int seed) {
+        School s = w.school;
+        Input in = p.in;
+        float t = w.tick / 60f;
+        in.buttons = 0;
+        in.pitch = in.roll = 0;
+        in.throttle = .7f;
+        V3 to = s.gate;
+        boolean marked = p.target >= 0 && w.targeting.alive(p.target);
+        Lesson l = s.lesson();
+        if (l == Lesson.DODGE) {
+            if (s.rollNow) {
+                in.buttons = w.tick % 8 < 4 ? Input.ROLL : 0;
+            }
+            return;
+        }
+        Ship foe = null;
+        for (Ship o : w.ships) {
+            if (o.alive && o.team != p.team && (foe == null || o.pos.dist(p.pos) < foe.pos.dist(p.pos))) {
+                foe = o;
+            }
+        }
+        if (to == null && foe != null) {
+            to = l == Lesson.LOCK || l == Lesson.MISSILE ? foe.pos : w.targeting.intercept(p, foe.id);
+            to = to == null ? foe.pos : to;
+        }
+        if (to != null) {
+            float shake = to.dist(p.pos) * .02f;
+            float[] stick = Bot.steer(
+                    p,
+                    to.plus(new V3((float) Math.sin(t * 2.1f + seed) * shake, (float) Math.sin(t * 1.7f) * shake, 0)));
+            in.pitch = stick[0];
+            in.roll = stick[1];
+        }
+        switch (l) {
+            case SPEED -> in.throttle = s.part == 0 ? 0 : 1;
+            case BOOST -> in.buttons = Input.BOOST;
+            case HEAT ->
+                in.buttons =
+                        p.ventT <= 0 ? Input.FIRE : Weapons.canReset(p) && seed % 3 != 0 ? Input.RESET | Input.FIRE : 0;
+            case MISSILE -> in.buttons = p.lockT >= 1 && w.tick % 8 == 0 ? Input.MISSILE : 0;
+            case ROLL -> in.buttons = w.tick % 90 < 5 ? Input.ROLL : 0;
+            case GUNS, LEAD, HUNT, FIGHT -> {
+                boolean fire = marked && w.targeting.onCourse(p, p.target) && p.heat < .9f;
+                in.buttons = fire ? Input.FIRE : 0;
+                if (w.missiles.stream().anyMatch(x -> x.target == p.id && x.pos.dist(p.pos) < 200)) {
+                    in.buttons |= w.tick % 8 < 4 ? Input.ROLL : 0;
+                }
+            }
+            default -> {}
+        }
+    }
+
     /** A cloak ends with the first shot, a warhead hits a ship once, and a defense matrix softens it. */
     static void modules() {
         World w = pair(1, 0, 0);
@@ -2240,7 +2356,7 @@ public class SimTest {
         }
         // Campaign, with a capable bot flying the player's slot.
         int wins = 0;
-        for (int m = 1; m < Mission.ALL.length; m++) {
+        for (int m = Mission.FIRST; m < Mission.ALL.length; m++) {
             Config c = new Config();
             c.mode = World.MODE_CAMPAIGN;
             c.mission = m;
@@ -2278,7 +2394,9 @@ public class SimTest {
                     m, Mission.ALL[m].name, won ? "win" : (w.state == World.RUNNING ? "TIME" : "lost"), t / 60, w.wave);
             nanCheck(w, Mission.ALL[m].name);
         }
-        check(wins >= 10, "A bot pilot on Cadet finished " + wins + "/" + (Mission.ALL.length - 1) + " missions");
+        check(
+                wins >= 8,
+                "A bot pilot on Cadet finished " + wins + "/" + (Mission.ALL.length - Mission.FIRST) + " missions");
         // Interceptor and fighter flight models respond the right way round.
         {
             Config c = new Config();
@@ -2305,6 +2423,7 @@ public class SimTest {
         slugAim();
         slugMark();
         modules();
+        lessons();
         lance();
         torpedoes();
         remarks();

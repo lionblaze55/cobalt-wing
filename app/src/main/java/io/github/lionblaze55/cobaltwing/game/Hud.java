@@ -56,6 +56,9 @@ final class Hud extends Part {
         if (me.alive) {
             crosshair.draw(dt);
         }
+        if (app.coach.on()) {
+            noticeY = app.coach.draw(dt) + 10;
+        }
         radar.draw();
         objectiveBar();
         topInfo(dt);
@@ -65,7 +68,9 @@ final class Hud extends Part {
         ui.outline = 0; // These have plates of their own.
         killBanner.draw(dt);
         gauges.draw();
-        comms.draw(dt);
+        if (!app.coach.on()) {
+            comms.draw(dt);
+        }
         cards.draw();
         awards.draw(dt);
         ui.outline = edge;
@@ -190,7 +195,9 @@ final class Hud extends Part {
                 line += "   SHIPS " + me.lives;
             }
         }
-        ui.text(line, W / 2, 56, 7, w.escapeT >= 0 ? Ui.RED : Ui.INK, .9f, 1);
+        if (!app.coach.on()) {
+            ui.text(line, W / 2, 56, 7, w.escapeT >= 0 ? Ui.RED : Ui.INK, .9f, 1);
+        }
         if (statusT > 0) {
             statusT -= dt;
             notice(statusLine, 9, Ui.AMBER, Math.min(1, statusT));

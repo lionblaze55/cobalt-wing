@@ -2,7 +2,6 @@ package io.github.lionblaze55.cobaltwing.core;
 
 import io.github.lionblaze55.cobaltwing.content.Difficulty;
 import io.github.lionblaze55.cobaltwing.content.Gun;
-import io.github.lionblaze55.cobaltwing.content.Mission;
 import io.github.lionblaze55.cobaltwing.content.Secondary;
 
 /** AI pilot. It only touches a ship's Input, so bots obey the same flight model as players. */
@@ -22,7 +21,7 @@ public final class Bot {
             s.thinkT = .8f + (s.id % 5) * .1f;
             s.goal = chooseGoal(w, s);
         }
-        boolean drone = w.mission != null && w.mission.objective == Mission.TRAINING && s.team == 1;
+        boolean drone = w.school != null && w.school.tame() && s.team == 1;
         in.throttle = .85f;
         Plan p = destination(w, s, dt);
         makePasses(s, p, dt);

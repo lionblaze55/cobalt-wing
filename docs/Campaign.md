@@ -6,13 +6,20 @@ contact in Earth orbit to the Hollow's citadel at the edge of the system.
 Drag the map sideways to look around and tap a mission to open its briefing. Every mission is open from the start, so you
 can skip one you're stuck on.
 
+## The tutorials
+
+The two tutorials teach one thing at a time. Each lesson goes on when you have done what it says, so there is no hurry, and
+you can't fail one. A control only appears when its lesson comes, with a ring that closes in on it. **SKIP** jumps to the
+next lesson, but then the best medal you can get is bronze. The first lesson has a button to switch between tilting and the
+touch stick, so you can try both.
+
 ## Missions
 
 | | Mission | Goal |
 |---|---|---|
 | Practice | Free Flight | Fly as long as you like, with no enemies. |
-| Tutorial | Boot Camp | Drones that don't shoot back. |
-| Tutorial | Dogfighting | Drones that do. |
+| Tutorial | Boot Camp | Seven short lessons: steering, speed, boost, guns, aiming ahead, heat, and three drones to hunt down. |
+| Tutorial | Dogfighting | Five more: locking on, missiles, rolling, dodging missiles, and a fight with drones that shoot back. |
 | 1 | First Contact | Intercept the first group. |
 | 2 | Outer Patrol | Clear two waves. |
 | 3 | Rock Hopping | Clear the asteroid field. |

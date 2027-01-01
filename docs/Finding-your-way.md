@@ -25,6 +25,7 @@ below are files in there. [Architecture](Architecture.md) explains how the parts
 | What modules and survival upgrades do | `core/Stats`. Their names are in `content/ShipModule` and `content/Perk`. |
 | How good and how pushy enemies are on each difficulty | `content/Difficulty` |
 | Missions: their text, arena, waves and wingmen | `content/Mission` |
+| The tutorials: the lessons, their order and their words | `content/Lesson`. What a lesson sets up and when it is done is in `core/School`, and how it looks in `game/Coach`. |
 | Arenas: sky, sun, fog, rocks, size | `content/Env` |
 | Paint jobs and what unlocks them | `content/PaintJob` |
 | The pace of the whole game, and boost | `PACE`, `TURN_PACE` and `BOOST` in `core/Flight` |

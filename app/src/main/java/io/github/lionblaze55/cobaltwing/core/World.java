@@ -89,6 +89,9 @@ public final class World {
     public final Hill hill = new Hill(this);
     public final Duel duel = new Duel(this);
     final Campaign campaign = new Campaign(this);
+    /** The lessons of a tutorial, or null. */
+    public final School school;
+
     public final Flags flags = new Flags(this);
 
     public World(Config c, boolean authoritative) {
@@ -96,6 +99,7 @@ public final class World {
         this.authoritative = authoritative;
         mission = c.mode != MODE_CAMPAIGN ? null : c.custom != null ? c.custom : Mission.ALL[c.mission];
         env = Env.ALL[mission != null ? mission.env : c.env];
+        school = mission != null && mission.lessons != null ? new School(this, mission.lessons) : null;
         rng = new Random(c.seed);
         timeLeft = c.mode == MODE_DUEL ? Duel.ROUND_TIME : c.timeLimit;
         builder.environment();

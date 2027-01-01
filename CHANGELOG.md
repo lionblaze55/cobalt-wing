@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.18.0
+
+- **New tutorials you learn by doing.** Boot Camp and Dogfighting used to be drones to shoot while tips scrolled by. Now they
+  are twelve short lessons that wait until you have done what they ask.
+  - Fly through rings to learn steering. A picture of a phone or a thumb shows which way to go for the next one.
+  - Controls appear one at a time, and a ring closes in on the one the lesson is about.
+  - Time slows down when a missile gets close, so there is a moment to find ROLL. Each one you dodge comes faster.
+  - Overheat your guns on purpose, and reset them while the needle moves at half speed.
+  - You can't fail or be shot down before the last fight, and any lesson can be skipped.
+- The first lesson lets you switch between tilting and the touch stick, to find out which one you like.
+- New players are offered Boot Camp when they first open the game. How to Fly has buttons for both tutorials.
+
 ## 0.17.3
 
 - **Green means on target.** The box ahead of your target used to turn green as soon as your shots bent toward it, and many

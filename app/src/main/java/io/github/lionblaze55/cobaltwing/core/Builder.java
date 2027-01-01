@@ -111,7 +111,7 @@ final class Builder {
         for (int[] w : m.waves) {
             most = Math.max(most, w[0] + w[1] + w[2]);
         }
-        world.spawner.reservePool(most);
+        world.spawner.reservePool(world.school != null ? School.DRONES : most);
         transports(m.transports);
         generators(m.generators);
         turrets(m);

@@ -1,5 +1,6 @@
 package io.github.lionblaze55.cobaltwing.game;
 
+import io.github.lionblaze55.cobaltwing.content.Mission;
 import io.github.lionblaze55.cobaltwing.core.Names;
 import io.github.lionblaze55.cobaltwing.render.Ui;
 import io.github.lionblaze55.cobaltwing.sound.Synth;
@@ -217,6 +218,13 @@ final class Settings extends Part {
             askCallsign("Choose your callsign", "");
         }
         save();
+        app.question.offer(
+                "FIRST FLIGHT",
+                "Boot Camp teaches you to steer and shoot in about three minutes. It is also on the campaign map, for"
+                        + " later.",
+                "LATER",
+                "START",
+                () -> app.fly(Mission.BOOT_CAMP));
     }
 
     /** Opens Android's box to type a name in. */

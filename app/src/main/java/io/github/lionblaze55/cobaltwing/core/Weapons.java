@@ -364,7 +364,7 @@ public final class Weapons {
     }
 
     /** Drops one off a pylon. side moves it over, for the second of a pair. */
-    private void launch(Ship s, int k, float side) {
+    void launch(Ship s, int k, float side) {
         Missile m = new Missile();
         m.id = nextMissileId++;
         m.owner = s.id;

@@ -217,6 +217,15 @@ final class Menus extends Part {
             return;
         }
         float x = edge(), w = (ui.w - 2 * x - 24) / 2;
+        // Doing it teaches more than reading it.
+        if (button("DOGFIGHTING", ui.w - x - 130, 9, 130, 30, Ui.AMBER, true)) {
+            app.fly(Mission.DOGFIGHTING);
+            return;
+        }
+        if (button("BOOT CAMP", ui.w - x - 268, 9, 130, 30, Ui.AMBER, true)) {
+            app.fly(Mission.BOOT_CAMP);
+            return;
+        }
         topics(HOW_TO_FLY, x, w);
         topics(HOW_TO_FIGHT, x + w + 24, w);
     }

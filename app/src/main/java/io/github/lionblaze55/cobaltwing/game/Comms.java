@@ -41,15 +41,8 @@ final class Comms extends Part {
         float x = 126, y = 8, w = ui.w - x - 122, h = 42, a = Math.min(1, left * 2);
         ui.rect(x, y, w, h, 0x061226, .72f * a);
         ui.rect(x, y + h - 1, w, 1, Ui.COBALT, .8f * a);
-        // Portrait: a pilot in a helmet, drawn from a few shapes.
-        float px = x + 3, py = y + 3, ps = h - 6, mx = px + ps / 2;
-        ui.rect(px, py, ps, ps, 0x10305E, a);
-        ui.box(px, py, ps, ps, 1, Ui.COBALT, a);
-        ui.quad(mx - 13, py + ps, mx - 8, py + ps - 10, mx + 8, py + ps - 10, mx + 13, py + ps, 0x2A4F8A, a);
-        ui.disc(mx, py + 15, 8.5f, 0xE8C9A8, a);
-        ui.arc(mx, py + 14, 10, 3.3f, 6.12f, 4, Ui.INK, a);
-        ui.rect(mx - 6, py + 13, 12, 2.2f, 0x10305E, a);
-        ui.line(mx + 6, py + 19, mx + 2, py + 22, 1, Ui.INK, a); // Headset mic
+        float ps = h - 6;
+        portrait(x + 3, y + 3, ps, a);
         String who = "CMDR VARGA", body = now;
         int colon = now.indexOf(": ");
         if (colon > 0 && colon < 14) {
@@ -65,6 +58,18 @@ final class Comms extends Part {
         if (!queue.isEmpty() && ((int) (app.time * 3)) % 2 == 0) {
             ui.text(">>>", x + w - 6, y + h - 11, 7, Ui.INK, a, 2);
         }
+    }
+
+    /** A pilot in a helmet, drawn from a few shapes. ps is the size. */
+    void portrait(float px, float py, float ps, float a) {
+        float mx = px + ps / 2;
+        ui.rect(px, py, ps, ps, 0x10305E, a);
+        ui.box(px, py, ps, ps, 1, Ui.COBALT, a);
+        ui.quad(mx - 13, py + ps, mx - 8, py + ps - 10, mx + 8, py + ps - 10, mx + 13, py + ps, 0x2A4F8A, a);
+        ui.disc(mx, py + 15, 8.5f, 0xE8C9A8, a);
+        ui.arc(mx, py + 14, 10, 3.3f, 6.12f, 4, Ui.INK, a);
+        ui.rect(mx - 6, py + 13, 12, 2.2f, 0x10305E, a);
+        ui.line(mx + 6, py + 19, mx + 2, py + 22, 1, Ui.INK, a); // Headset mic
     }
 
     /** Picks up what was said in the match since the last frame. */

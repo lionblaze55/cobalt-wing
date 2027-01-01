@@ -1,5 +1,6 @@
 package io.github.lionblaze55.cobaltwing.game;
 
+import io.github.lionblaze55.cobaltwing.content.Lesson.Tool;
 import io.github.lionblaze55.cobaltwing.content.Secondary;
 import io.github.lionblaze55.cobaltwing.core.Input;
 import io.github.lionblaze55.cobaltwing.core.V3;
@@ -68,7 +69,7 @@ final class Controls extends Part {
             in.roll = shapeTilt(tilt[1]) * (prefs.tiltInvX ? -1 : 1);
             // Shaking the phone breaks missile locks.
             if (plat.consumeShake() && prefs.shakeRoll) {
-                buttons |= Input.ROLL;
+                buttons |= app.coach.has(Tool.ROLL) ? Input.ROLL : 0;
             }
         } else {
             stick.update();
@@ -76,7 +77,9 @@ final class Controls extends Part {
             in.roll = stick.roll * (prefs.stickInvX ? -1 : 1);
         }
         in.throttle = throttleSet;
-        in.flight = prefs.fighter ? Input.FIGHTER : Input.INTERCEPTOR;
+        // The first lessons are about an interceptor.
+        boolean fighter = prefs.fighter && !(app.coach.on() && world.school.basics());
+        in.flight = fighter ? Input.FIGHTER : Input.INTERCEPTOR;
         buttons = boost(buttons, dt);
         if (app.debug.throttle >= 0) {
             in.pitch = 0;
@@ -153,8 +156,11 @@ final class Controls extends Part {
         return p == null ? 9 : (float) Math.hypot(t.x - p[0], t.y - p[1]) / p[2];
     }
 
-    /** Where a button is, as {x, y, radius}, or null if this ship or control doesn't have it. */
+    /** Where a button is, as {x, y, radius}, or null if this ship doesn't have it or a tutorial hasn't come to it. */
     float[] place(int button) {
+        if (app.coach.on() && !taught(button)) {
+            return null;
+        }
         float w = ui.w, h = ui.h;
         // With tilt, the left thumb is free: missiles go bottom left, as in the original, with boost above, so both
         // work while the right thumb fires. The stick needs the left thumb, so there they sit on the right.
@@ -169,18 +175,31 @@ final class Controls extends Part {
         };
     }
 
+    private boolean taught(int button) {
+        return switch (button) {
+            case B_GUN -> app.coach.has(Tool.GUN);
+            case B_MSL -> app.coach.has(Tool.MISSILE);
+            case B_ROLL -> app.coach.has(Tool.ROLL);
+            case B_BOOST -> app.coach.has(Tool.BOOST);
+            default -> false;
+        };
+    }
+
     // ---- What they do ----
 
     /** The speed gauge. A finger that lands on it stays with it. Pulling it well past full boosts. */
     private int gauge() {
         int buttons = 0;
+        if (!app.coach.has(Tool.THROTTLE)) {
+            return 0;
+        }
         for (Touch t : touches) {
             if (t.fresh && t.x > ui.w - 58 && t.y > GAUGE_Y - 12 && t.y < GAUGE_Y + GAUGE_H + 6) {
                 t.job = Touch.Job.GAUGE;
             }
             if (t.job == Touch.Job.GAUGE && t.down) {
                 throttleSet = V3.clamp(1 - (t.y - GAUGE_Y - GAUGE_H * .14f) / (GAUGE_H * .86f), 0, 1);
-                if (t.y < GAUGE_Y + GAUGE_H * .05f) {
+                if (t.y < GAUGE_Y + GAUGE_H * .05f && app.coach.has(Tool.BOOST)) {
                     buttons = Input.BOOST;
                 }
             }

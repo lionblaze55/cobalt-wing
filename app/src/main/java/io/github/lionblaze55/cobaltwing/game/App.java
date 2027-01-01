@@ -2,6 +2,7 @@ package io.github.lionblaze55.cobaltwing.game;
 
 import static android.opengl.GLES30.glViewport;
 
+import io.github.lionblaze55.cobaltwing.content.Gun;
 import io.github.lionblaze55.cobaltwing.content.Mission;
 import io.github.lionblaze55.cobaltwing.content.Secondary;
 import io.github.lionblaze55.cobaltwing.content.ShipClass;
@@ -40,6 +41,7 @@ public final class App extends Part {
     final Hud hud = new Hud(this);
     final KillCam cams = new KillCam(this);
     final EndScreen end = new EndScreen(this);
+    final Coach coach = new Coach(this);
     final Power power = new Power(this);
 
     /** For the tests and the screenshots. The game itself never sets anything here. */
@@ -307,7 +309,7 @@ public final class App extends Part {
             return false;
         }
         // The kill cam slows a solo game down. Networked games keep their pace.
-        float sim = dt * (!shared() && cams.slow() ? .3f : 1);
+        float sim = dt * (!shared() && cams.slow() ? .3f : coach.pace());
         acc += sim;
         int steps = 0;
         while (acc >= World.DT && steps < 6) {
@@ -365,6 +367,12 @@ public final class App extends Part {
 
     // ---- Starting and ending matches ----
 
+    /** Straight into a mission, from outside the campaign map. */
+    void fly(int m) {
+        missionIdx = m;
+        startMission(m);
+    }
+
     /** Starts a mission of the campaign with the ship as it is fitted. */
     void startMission(int m) {
         Config c = new Config();
@@ -373,13 +381,14 @@ public final class App extends Part {
         c.difficulty = prefs.difficulty;
         c.seed = 1000 + m;
         Loadout l = Loadout.decode(prefs.hangar[prefs.currentShip].encode());
-        if (m == Mission.DOGFIGHTING && Secondary.ALL[l.secondary].lock == 0) {
-            l.secondary = Secondary.MISSILE; // This one teaches how to lock on.
+        if (Mission.ALL[m].lessons != null) {
+            l.gun = Gun.PULSE; // The lessons are about these.
+            l.secondary = Secondary.MISSILE;
         }
         c.roster.add(new Slot(prefs.callsign, 0, l, false));
         World w = new World(c, true);
         Ship p = w.ships.get(0);
-        p.lives = w.mission.objective == Mission.FREE ? -1 : 3 - prefs.difficulty;
+        p.lives = w.school != null || w.mission.objective == Mission.FREE ? -1 : 3 - prefs.difficulty;
         beginMatch(w, p);
     }
 

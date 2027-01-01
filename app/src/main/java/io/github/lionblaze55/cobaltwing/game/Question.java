@@ -2,9 +2,10 @@ package io.github.lionblaze55.cobaltwing.game;
 
 import io.github.lionblaze55.cobaltwing.render.Ui;
 
-/** A yes-or-no box over a menu, for what can't be undone. The screen behind it waits. */
+/** A yes-or-no box over a menu. The screen behind it waits. */
 final class Question extends Part {
-    private String title, text, yes, other;
+    private String title, text, yes, no, other;
+    private int color;
     private Runnable then, instead;
     boolean open;
 
@@ -18,11 +19,23 @@ final class Question extends Part {
 
     /** With a second way out, between CANCEL and the yes. */
     void ask(String title, String text, String other, Runnable instead, String yes, Runnable then) {
-        this.title = title;
-        this.text = text;
+        set(title, text, "CANCEL", yes, Ui.RED, then);
         this.other = other;
         this.instead = instead;
+    }
+
+    /** For something that harms nobody, with its own word for no. */
+    void offer(String title, String text, String no, String yes, Runnable then) {
+        set(title, text, no, yes, Ui.AMBER, then);
+        other = null;
+    }
+
+    private void set(String title, String text, String no, String yes, int color, Runnable then) {
+        this.title = title;
+        this.text = text;
+        this.no = no;
         this.yes = yes;
+        this.color = color;
         this.then = then;
         open = true;
     }
@@ -35,12 +48,12 @@ final class Question extends Part {
         popupBox(title, x, y, w, h);
         ui.wrapped(text, x + 20, y + 48, w - 40, 8.5f, Ui.INK, 1);
         // Closed first, because an answer may ask the next question.
-        if (button("CANCEL", x + 20, by, bw, 38, Ui.COBALT, false) || back) {
+        if (button(no, x + 20, by, bw, 38, Ui.COBALT, false) || back) {
             open = false;
         } else if (n == 3 && button(other, x + 28 + bw, by, bw, 38, Ui.COBALT, false)) {
             open = false;
             instead.run();
-        } else if (button(yes, x + w - 20 - bw, by, bw, 38, Ui.RED, true)) {
+        } else if (button(yes, x + w - 20 - bw, by, bw, 38, color, true)) {
             open = false;
             then.run();
             save();

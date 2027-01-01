@@ -1,6 +1,7 @@
 package io.github.lionblaze55.cobaltwing.game;
 
 import io.github.lionblaze55.cobaltwing.content.Gun;
+import io.github.lionblaze55.cobaltwing.content.Lesson.Tool;
 import io.github.lionblaze55.cobaltwing.content.Secondary;
 import io.github.lionblaze55.cobaltwing.core.Input;
 import io.github.lionblaze55.cobaltwing.core.Orders;
@@ -18,11 +19,19 @@ final class Gauges extends Part {
     }
 
     void draw() {
-        throttle();
-        gunButton();
-        secondaryButton();
+        if (app.coach.has(Tool.THROTTLE)) {
+            throttle();
+        }
+        if (app.coach.has(Tool.GUN)) {
+            gunButton();
+        }
+        if (app.coach.has(Tool.MISSILE)) {
+            secondaryButton();
+        }
         rollAndBoost();
-        modules();
+        if (!app.coach.on()) {
+            modules();
+        }
         topButtons();
         if (!tilting()) {
             app.controls.stick.draw();
@@ -104,10 +113,14 @@ final class Gauges extends Part {
         float[] p = app.controls.place(Controls.B_ROLL);
         boolean can = me.evades > 0 && me.evadeCd <= 0, pressed = (me.in.buttons & Input.ROLL) != 0;
         float back = me.evades >= me.st.evades ? 1 : me.evadeRegen / me.st.evadeRegen;
-        labeled("ROLL", "" + me.evades, p[0], p[1], p[2], can ? Ui.INK : Ui.DIM, pressed, back);
+        if (p != null) {
+            labeled("ROLL", "" + me.evades, p[0], p[1], p[2], can ? Ui.INK : Ui.DIM, pressed, back);
+        }
         p = app.controls.place(Controls.B_BOOST);
         int c = me.boosting || me.fuel > .15f ? Ui.AMBER : Ui.DIM;
-        labeled("BOOST", null, p[0], p[1], p[2], c, me.boosting, me.fuel);
+        if (p != null) {
+            labeled("BOOST", null, p[0], p[1], p[2], c, me.boosting, me.fuel);
+        }
     }
 
     /** Buttons that are only there if the ship carries what they are for. */
@@ -197,7 +210,8 @@ final class Gauges extends Part {
             prefs.view = (prefs.view + 1) % 3;
             save();
         }
-        if (small(prefs.fighter ? "FIGHTER" : "INTERCEPTOR", 8, 36, 112, 22, 2, 2, 8)) {
+        if (!(app.coach.on() && world.school.basics())
+                && small(prefs.fighter ? "FIGHTER" : "INTERCEPTOR", 8, 36, 112, 22, 2, 2, 8)) {
             app.controls.changeFlight();
         }
         if (tilting() && small("CENTER", 66, 10, 54, 22, 10, 2, 2)) {

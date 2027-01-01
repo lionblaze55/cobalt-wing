@@ -72,6 +72,9 @@ final class EndScreen extends Part {
             if (app.cams.endDeaths == 0 && app.cams.endHull > me.st.hull * .5f && world.cfg.difficulty > 0) {
                 m = 3;
             }
+            if (world.school != null && world.school.skipped) {
+                m = 1;
+            }
             resultMedal = m;
             int before = PaintJob.medalPoints(prefs.medals);
             prefs.medals[app.missionIdx] = Math.max(prefs.medals[app.missionIdx], m);

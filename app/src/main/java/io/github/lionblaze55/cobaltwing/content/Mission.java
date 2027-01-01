@@ -5,13 +5,13 @@ import java.util.Arrays;
 /** The campaign, and what a mission is made of. The daily patrol builds its own from the same parts. */
 public final class Mission {
     /** What it takes to win. */
-    public static final int ELIMINATE = 0, DEFEND = 1, DESTROY = 2, CORE_RUN = 3, TRAINING = 4, FREE = 5, CAPITAL = 6;
+    public static final int ELIMINATE = 0, DEFEND = 1, DESTROY = 2, CORE_RUN = 3, FREE = 4, CAPITAL = 5;
 
     /** Missions before this index are free flight and the tutorials. */
     public static final int FIRST = 3;
 
-    /** The mission that teaches missiles and locks. Its last drones carry a few. */
-    public static final int DOGFIGHTING = 2;
+    /** The first tutorial. The second one follows it. */
+    public static final int BOOT_CAMP = 1, DOGFIGHTING = 2;
 
     public static final Mission[] ALL = {
         new Mission(
@@ -29,33 +29,18 @@ public final class Mission {
                                 + " way the arrow points."),
         new Mission(
                         "BOOT CAMP",
-                        "Welcome to Cobalt Squadron. Destroy the practice drones. They do not shoot back.",
-                        "Destroy all practice drones")
+                        "Welcome to Cobalt Squadron. Learn to steer, set your speed and shoot, one step at a time."
+                                + " Nothing here shoots back. It takes about three minutes.",
+                        "Finish the lessons")
                 .in(Env.ORBIT)
-                .objective(TRAINING)
-                .wave(4, 0, 0)
-                .tips(
-                        "Steer until a drone sits inside the ring.",
-                        "Hold the laser button, bottom right, and aim at the box ahead of the drone. Green means you"
-                                + " are on target.",
-                        "Hold BOOST to catch a drone that is getting away. It refills when you let go.",
-                        "Press ROLL while you steer to one side. You slide that way, out of the line of fire.",
-                        "The arrows at the edge of the ring point at drones you cannot see.",
-                        "Slide the speed gauge down to turn tighter."),
+                .lessons(Lesson.BOOT_CAMP),
         new Mission(
                         "DOGFIGHTING",
-                        "These drones shoot back. Use missiles, and break their locks when they fire at you.",
-                        "Destroy the live drones")
+                        "Lock on, fire missiles, and learn to shake off theirs. Then put it all to use against drones"
+                                + " that shoot back.",
+                        "Finish the lessons")
                 .in(Env.ORBIT)
-                .objective(ELIMINATE)
-                .wave(1, 0, 0)
-                .wave(2, 0, 0)
-                .tips(
-                        "Keep a drone inside the ring. White brackets will close on it.",
-                        "When the brackets stop flashing, press the missile button.",
-                        "Slow beeps mean someone is locking on to you. Turn away before they finish. If MISSILE"
-                                + " flashes, press ROLL, or turn hard and boost.",
-                        "Shields recharge when you stay out of fire for a few seconds."),
+                .lessons(Lesson.DOGFIGHTING),
         new Mission(
                         "FIRST CONTACT",
                         "Unknown craft crossed the lunar line. We call them the Hollow. Intercept them.",
@@ -224,8 +209,11 @@ public final class Mission {
     /** How many dreadnoughts are on the field. */
     public int capitals;
 
-    /** Radio hints spoken a few seconds apart. Used by the tutorials. */
+    /** Radio hints spoken a few seconds apart. */
     public String[] tips;
+
+    /** What a tutorial teaches, or null. */
+    public Lesson[] lessons;
 
     public Mission(String name, String brief, String goal) {
         this.name = name;
@@ -283,6 +271,11 @@ public final class Mission {
 
     public Mission capitals(int n) {
         capitals = n;
+        return this;
+    }
+
+    public Mission lessons(Lesson[] lessons) {
+        this.lessons = lessons;
         return this;
     }
 

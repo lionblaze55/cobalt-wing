@@ -21,7 +21,7 @@ final class ZoneWarning extends Part {
     /**
      * Says the edge of the combat zone is coming before the ship reaches it, with the distance, and points an
      * arrow back toward the middle. The edge is solid, so it turns red for a moment after a crash into it. In free
-     * flight and the tutorials, Varga explains it the first time.
+     * flight, Varga explains it the first time.
      */
     void draw() {
         if (!me.alive) {
@@ -52,12 +52,7 @@ final class ZoneWarning extends Part {
         if (!near && !hit) {
             return;
         }
-        if (!taught
-                && world.mission != null
-                && !app.menus.inDaily
-                && app.missionIdx < Mission.FIRST
-                && app.net.host == null
-                && app.net.client == null) {
+        if (!taught && world.mission != null && world.mission.objective == Mission.FREE) {
             taught = true;
             app.hud.comms.queue.add(
                     0,

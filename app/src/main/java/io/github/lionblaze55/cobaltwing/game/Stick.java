@@ -93,6 +93,11 @@ final class Stick extends Part {
         return Math.signum(v) * Math.max(0, (Math.abs(v) - STRAIGHT) / (1 - STRAIGHT));
     }
 
+    /** Nobody is steering. */
+    boolean idle() {
+        return thumb == null;
+    }
+
     /** Shows only while a thumb is on it. */
     void draw() {
         if (thumb == null) {

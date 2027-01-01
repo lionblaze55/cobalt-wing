@@ -58,11 +58,15 @@ public class ControlTest {
     }
 
     static void begin(int control) {
+        begin(control, 0);
+    }
+
+    static void begin(int control, int mission) {
         app.prefs.control = control;
         app.debug.settings();
         frames(1);
         app.debug.ship(1);
-        app.debug.mission(0);
+        app.debug.mission(mission);
         frames(1);
         ev(0, 5, W - 80, 320);
         frames(1);
@@ -493,6 +497,7 @@ public class ControlTest {
         tiltMaths();
         railgun();
         power();
+        tutorial();
         saveFile();
         loadouts();
         System.out.println(fails == 0 ? "ALL PASS" : fails + " FAILED");
@@ -1049,6 +1054,93 @@ public class ControlTest {
         frames(5);
         check(full && me.ammo == had - 1, "Pausing with a full charge doesn't fire it");
         app.prefs.hangar[1].secondary = Secondary.MISSILE;
+    }
+
+    private static School school() {
+        return app.debug.world().school;
+    }
+
+    /** The tutorials as a thumb meets them: what is on screen, what answers, and that doing it is what counts. */
+    static void tutorial() {
+        begin(Prefs.CTRL_TOUCH, Mission.BOOT_CAMP);
+        ev(0, 1, W - 74, 290); // The gun, which isn't there yet
+        ev(0, 2, W - 40, 228); // Nor is the throttle
+        frames(3);
+        boolean bare = !on(Input.FIRE) && in().throttle > .6f;
+        ev(3, 0, 0, 0);
+        frames(2);
+        check(bare && school().lesson() == Lesson.STEER, "The first lesson has nothing but steering");
+        press(W - 163, 50); // USE TILT
+        boolean tilt = app.prefs.control == Prefs.CTRL_TILT;
+        press(W - 163, 50);
+        check(tilt && app.prefs.control == Prefs.CTRL_TOUCH, "It lets you try tilt and the stick");
+        press(W - 163, 22);
+        check(school().lesson() == Lesson.SPEED, "A lesson can be skipped");
+        ev(0, 2, W - 30, 200);
+        frames(2);
+        ev(1, 2, W - 30, 240);
+        frames(50);
+        boolean half = school().done == 1;
+        ev(1, 2, W - 30, 90);
+        frames(50);
+        ev(2, 2, W - 30, 90);
+        check(half && school().done == 2 && school().praise > 0, "Sliding the throttle down and up is the second");
+        frames(110);
+        boolean next = school().lesson() == Lesson.BOOST;
+        ev(0, 3, W - 98, 210);
+        frames(3);
+        boolean boosts = on(Input.BOOST);
+        frames(150);
+        ev(2, 3, W - 98, 210);
+        frames(100);
+        check(
+                next && boosts && school().lesson() == Lesson.GUNS,
+                "Holding BOOST is the third, and then the guns come in");
+        while (school().lesson() != Lesson.HEAT) {
+            press(W - 163, 22);
+        }
+        ev(0, 4, W - 74, 290);
+        frames(60 * 5);
+        boolean cooked = school().part == 1 && app.debug.me().ventT > 0;
+        ev(2, 4, W - 74, 290);
+        for (int i = 0; i < 300 && !Weapons.canReset(app.debug.me()); i++) {
+            frames(1);
+        }
+        press(W - 74, 290);
+        check(cooked && school().praise > 0, "Overheating the guns and resetting them on the green is one more");
+        for (int i = 0; i < 9 && app.debug.screen().equals("PLAY"); i++) {
+            press(W - 163, 22);
+        }
+        frames(300);
+        check(app.debug.screen().equals("RESULT"), "After the last one it is over (" + app.debug.screen() + ")");
+        // Someone who opens the game for the first time
+        App old = app;
+        ShotRec.Fake was = plat;
+        plat = new ShotRec.Fake();
+        app = new App(plat);
+        app.surfaceCreated();
+        app.surfaceChanged(1560, 720);
+        frames(3);
+        press(W / 2 + 110, 360 / 2 + 42);
+        boolean lesson = app.debug.screen().equals("PLAY") && school() != null;
+        App again = new App(plat);
+        again.surfaceCreated();
+        again.surfaceChanged(1560, 720);
+        app = again;
+        frames(3);
+        press(W - 120, 40);
+        check(
+                lesson && app.debug.screen().equals("CAMPAIGN"),
+                "A new player is offered the first lesson, once (" + lesson + ", " + app.debug.screen() + ")");
+        app = old;
+        plat = was;
+        begin(Prefs.CTRL_TOUCH);
+        ev(0, 1, W - 74, 290);
+        frames(3);
+        boolean fires = on(Input.FIRE);
+        ev(2, 1, W - 74, 290);
+        frames(2);
+        check(school() == null && fires, "Any other flight has all of its buttons");
     }
 
     /** The phone works hard only while someone flies. */

@@ -22,6 +22,10 @@ final class Campaign {
         if (m.tips != null && tipIdx < m.tips.length && world.time > 6 + tipIdx * 9) {
             world.comm("VARGA: " + m.tips[tipIdx++]);
         }
+        if (world.school != null) {
+            world.school.step();
+            return;
+        }
         if (m.objective == Mission.FREE) {
             return;
         }
@@ -34,10 +38,6 @@ final class Campaign {
             }
         }
         switch (m.objective) {
-            case Mission.TRAINING -> {
-                holdFire();
-                end(wavesDone, false);
-            }
             case Mission.DEFEND -> {
                 int left = transportsLeft();
                 end(left > 0 && wavesDone, left == 0);
@@ -75,10 +75,6 @@ final class Campaign {
         Ship last = null;
         for (int i = 0; i < w[0]; i++) {
             last = world.spawner.spawnEnemy(ShipClass.DRONE);
-            // To teach what a lock on you sounds like
-            if (world.cfg.mission == Mission.DOGFIGHTING && world.wave > 1 && last != null) {
-                last.ammo = 3;
-            }
         }
         for (int i = 0; i < w[1]; i++) {
             last = world.spawner.spawnEnemy(ShipClass.RAIDER);
@@ -94,18 +90,6 @@ final class Campaign {
         }
         if (world.wave > 1) {
             world.comm("VARGA: More contacts inbound.");
-        }
-    }
-
-    /** Practice drones never shoot. */
-    private void holdFire() {
-        int first = world.spawner.firstEnemyPool;
-        for (int i = first; i < first + world.spawner.enemyPool; i++) {
-            Ship s = world.ships.get(i);
-            if (s.alive) {
-                s.in.buttons = 0;
-                s.aim = 0;
-            }
         }
     }
 
